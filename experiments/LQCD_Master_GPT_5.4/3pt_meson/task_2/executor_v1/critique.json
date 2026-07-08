@@ -1,0 +1,13 @@
+{
+  "summary": "Implementation is close to the approved meson 3pt workflow and uses generate_einsum-marked contraction code, but there is a clear output/submission mismatch for full production and a couple of physics/runtime risks that need human confirmation.",
+  "errors": [
+    "The Python output filename is hard-coded to ./d0_to_piminus_vx_3pt_tseq8_cfg10000.txt, while the full submission script runs a SLURM array over many configuration numbers. This will make every array task write to the same cfg10000-named file in the run directory, causing mislabeled outputs and likely overwrites in full production."
+  ],
+  "warnings": [
+    "The full submission script passes ${SLURM_ARRAY_TASK_ID} to main.py, but main.py does not incorporate n_cfg into out_path. Even if jobs run in separate allocations, the saved filename does not identify the actual configuration number, which is a submission-flow/data-management risk.",
+    "The meson 3pt code block is trusted because it is watermarked from generate_einsum, but the generated comments label the spectator as 'u' and the sequential flavor as 'd' while the actual implementation uses a degenerate light propagator/Dirac operator for both. This is acceptable at the action level per plan, but the flavor-role ambiguity should be checked carefully by a human.",
+    "main.py defines both dirac_l and dirac_d with identical light-quark parameters. This is not an execution error for degenerate d/u light quarks, but it is redundant and could obscure the intended flavor flow during review.",
+    "The shell scripts contain extensive environment/module setup. This is common on clusters, but beyond launch parameters and resource_path/config selection it is heavier than the target minimal submission style and should be kept under manual review."
+  ],
+  "notes": "Static analysis reported no direct parser-level errors in main.py or the submission scripts. The generate_einsum watermark is present in main.py, so the sink block/final contraction section is treated as trusted and not flagged for manual einsum generation risk."
+}

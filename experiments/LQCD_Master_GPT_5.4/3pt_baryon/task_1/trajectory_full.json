@@ -1,0 +1,278 @@
+{
+  "mode": "normal",
+  "task": "Calculate the three-point correlation function for proton to proton with vector current (u->u, gamma_x).\nUse the proton operator epsilon^{abc} (u^T Cg5(=C@gamma_5) d) u at both source and sink.\nUse the inserted current \\bar{u} gamma_x u.\nUse the projector Tmat = (I + gamma_t) / 2 to extract the positive-parity channel.\nUse the point source at position [0,0,0,0], zero momentum, and tseq = 8.\nInvert all propagators using stout-smeared gauge links with parameters (1, 0.125, 4).\nDo not compute the 2pt function.\nSave the final result without any header or extra text to a txt file in the run directory.",
+  "run_dir": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_1",
+  "started_at": "2026-06-08T12:39:41.842557",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "task:\n  name: proton_proton_vector_current_3pt_full\n  description: Compute the full proton-to-proton three-point correlator for the local flavor-diagonal vector current J_x = ubar gamma_x u at zero momentum with proton source and sink operators epsilon^{abc}(u^T C gamma_5 d)u, positive-parity projector Tmat=(I+gamma_t)/2, point source at [0,0,0,0], tseq=8, and stout-smeared inversion links; include both connected and disconnected contributions, but do not save any standalone 2pt correlator.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: proton_vector_3pt_full_ux\n      type: baryon_3pt\n      name: Full proton to proton three-point correlator with local current ubar gamma_x u\n    - id: proton_vector_3pt_connected_ux\n      type: baryon_3pt\n      name: Connected proton to proton three-point correlator with local current ubar gamma_x u\n    - id: proton_vector_3pt_disconnected_ux\n      type: custom\n      name: Disconnected proton to proton three-point contribution with local current ubar gamma_x u\n\n  hadrons:\n    - id: proton\n      name: proton\n      type: baryon\n      flavor: uud with isospin-symmetric light propagator reused for both u and d\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (u^{Ta} C gamma_5 d^b) u^c\n      subtype: octet_baryon_positive_parity\n\n  propagators:\n    - id: prop_l_point\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_forward\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward light propagator from the fixed point source; reused for both u and d lines by isospin symmetry and also reused internally for the disconnected baryon block at source-sink separation 8.\n      sink:\n        id: proton_sink_local\n        type: point\n\n    - id: prop_l_seq_t8_pplus\n      quark_flavor: light\n      source:\n        source_type: volume\n        source_position: [0, 0, 0, 8]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_sequential\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: This is not a literal point or wall source. Build the sequential source from the full proton sink block on the sink timeslice t_sink=8 with zero sink momentum, Tmat=(I+gamma_t)/2, diquark gamma Cg5 at source and sink, apply the two-dagger convention gamma_5 B^dagger gamma_5, and then invert the light Dirac operator on that sequential source.\n      sink:\n        id: current_insertion_local\n        type: other\n\n    - id: prop_l_loop_stochastic\n      quark_flavor: light\n      source:\n        source_type: volume\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_loop\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Stochastic light-quark volume-source solves for the disconnected loop estimator L_x(t)=sum_vecz Tr[gamma_x S_l(z,t;z,t)]. Use a fixed stochastic setup per configuration, e.g. Z4 noise with sufficient samples and spin-color treatment to make the disconnected term explicit; this contributes to the full flavor-diagonal correlator but is not saved as a standalone observable.\n      sink:\n        id: disconnected_loop_local\n        type: other\n\nmeasurement:\n  correlators:\n    - id: c3_proton_proton_vector_u_gammax_connected_t8\n      type: baryon_3pt\n      propagator: prop_l_seq_t8_pplus\n      observable: proton_vector_3pt_connected_ux\n      requires_runtime_objects:\n        - prop_l_point\n        - gamma_x current matrix\n        - spatial sum over insertion timeslice\n        - insertion window t_ins = 1..7\n      codegen:\n        tool: generate_einsum\n        args:\n          type: baryon_3pt\n          src_a: u\n          src_b: d\n          src_c: u\n          snk_a: u\n          snk_b: d\n          snk_c: u\n          current_quark: u\n          current_antiquark: u\n          current_gamma: gamma_x\n          projector: P_plus\n          diquark_gamma_src: Cg5\n          diquark_gamma_snk: Cg5\n          c_gamma_src: I4\n          c_gamma_snk: I4\n          tseq: '8'\n\n    - id: c3_proton_proton_vector_u_gammax_disconnected_t8\n      type: other\n      propagator: prop_l_loop_stochastic\n      observable: proton_vector_3pt_disconnected_ux\n      requires_runtime_objects:\n        - prop_l_point\n        - proton source-to-sink baryon block at tseq = 8 with Tmat = (I + gamma_t) / 2\n        - gamma_x loop insertion\n        - spatial sum over insertion timeslice\n        - insertion window t_ins = 1..7\n\n    - id: c3_proton_proton_vector_u_gammax_full_t8\n      type: other\n      propagator: prop_l_point\n      observable: proton_vector_3pt_full_ux\n      combines:\n        - c3_proton_proton_vector_u_gammax_connected_t8\n        - c3_proton_proton_vector_u_gammax_disconnected_t8\n\noutput:\n  format: other\n  metadata: false\n\nextras:\n  - Save exactly one plain txt file in the run directory with no header and columns tseq t_ins Re Im.\n  - Write output only on rank 0; non-root ranks do not write files.\n  - Do not save any standalone 2pt correlator, although the disconnected term reuses an internal proton source-sink baryon block at tseq=8.\n  - Use the connected baryon_3pt code-generation arguments explicitly fixed here: uud -> uud with current_quark=u, current_antiquark=u, current_gamma=gamma_x, projector=P_plus, diquark gamma Cg5, tseq=8.\n  - Treat tseq=8 with local source and sink as a minimal raw-data production choice; further tseq values or smearing are needed later to control excited-state systematics.\n\nfreeform_plan: |",
+      "summary_md": "This revision restores the original physics target as the full proton three-point correlator for the flavor-diagonal current \\(J_x=\\bar u\\gamma_x u\\), rather than silently narrowing the task to the connected piece. Because the current is flavor diagonal, the plan now separates the calculation into a connected sequential-source contribution and a disconnected light-quark loop contribution, and it defines the final observable as their sum.\n\nFor the connected part, the proton source and sink are both the standard local \\(\\epsilon^{abc}(u^T C\\gamma_5 d)u\\) operator at zero momentum with the positive-parity projector \\((I+\\gamma_t)/2\\). The forward light propagator is solved from the requested point source at `[0,0,0,0]` on stout-smeared links with `(n_steps=1, rho=0.125, ndim=4)`. The sequential propagator is now specified correctly: it is built from the full proton sink block on the entire sink timeslice at `t_sink = 8`, with zero sink momentum and the two-dagger convention, and then inverted with the same light-quark Clover operator. The code-generation inputs are fully pinned down as `uud -> uud`, `current_quark = u`, `current_antiquark = u`, `current_gamma = gamma_x`, `projector = P_plus`, `diquark gamma = Cg5`, `tseq = 8`.\n\nFor the disconnected part, the plan adds the required stochastic light-quark loop for \\(\\sum_{\\vec z}\\mathrm{Tr}[\\gamma_x S_l(z,z)]\\). This is combined with the proton source-to-sink baryon block at the same source-sink separation, but that internal baryon block is not saved as a standalone two-point observable, so the instruction not to compute a separate 2pt output is respected.\n\nThe measurement chain is now closed explicitly: the connected correlator requires the forward light propagator, the sequential light propagator, the local \\(\\gamma_x\\) insertion, and the spatial sum over insertion time; the disconnected correlator requires the stochastic loop and the internal proton baryon block at `tseq = 8`; the final saved observable is the sum of connected and disconnected pieces. The output contract is tightened to exactly one plain `.txt` file in the run directory, rank-0 only, no header, with fixed columns `tseq  t_ins  Re  Im`.\n\nNumerically, this remains a minimal raw-data production setup: a single point source, local sink, and only `tseq = 8` are sufficient to generate the requested correlator but are not enough to control proton excited-state contamination for later matrix-element extraction. That caveat is now stated explicitly so the output is not over-interpreted.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "task:\n  name: proton_proton_vector_current_3pt\n  description: Compute the connected proton-to-proton three-point correlator with local u-quark vector current using proton source and sink operators, zero momentum, point source at [0,0,0,0], positive-parity projector, tseq=8, and stout-smeared inversion links.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: proton_vector_3pt_ux\n      type: baryon_3pt\n      name: Proton to proton connected three-point correlator with local current ubar gamma_x u\n\n  hadrons:\n    - id: proton\n      name: proton\n      type: baryon\n      flavor: uud with isospin-symmetric light propagator for u and d\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (u^{Ta} C gamma_5 d^b) u^c\n      subtype: octet_baryon_positive_parity\n\n  propagators:\n    - id: prop_l_point\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_forward\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Use Clover action with xi_0=1.0 and ensemble multigrid setup; this single light propagator is reused for both u and d lines by isospin symmetry.\n      sink:\n        id: proton_sink_local\n        type: point\n    - id: prop_l_seq_t8_pplus\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 8]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_sequential\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Sequential solve built from the proton sink block at tseq=8 with Tmat=(I+gamma_t)/2 and zero sink momentum; both direct and exchange u-current attachments are included through the baryon_3pt contraction.\n      sink:\n        id: current_insertion_local\n        type: other\n\nmeasurement:\n  correlators:\n    - id: c3_proton_proton_vector_u_gammax_t8\n      type: baryon_3pt\n      propagator: prop_l_seq_t8_pplus\n      observable: proton_vector_3pt_ux\n\noutput:\n  format: other\n  metadata: false\n\nextras:\n  - Save plain text with columns: tseq, t_ins, Re[C3], Im[C3]\n  - Write output only on rank 0 and without header lines\n  - Compute only the connected three-point function; no two-point correlator\n  - Use generate_einsum with type=baryon_3pt for the sink block and final contraction\n\nfreeform_plan: |\n  ",
+        "summary_md": "Core physics objective: compute the connected proton three-point function for the flavor-diagonal local vector current \\(J_x=\\bar u\\gamma_x u\\), with proton source and sink operators \\(\\epsilon^{abc}(u^T C\\gamma_5 d)u\\), zero momentum at source and sink, and source-sink separation \\(t_{seq}=8\\). This is a standard hadronic matrix-element task, specifically a baryon 3pt correlator in the positive-parity channel.\n\nPhysics classification and correlator content:\n- Category: `matrix_element` / `baryon_3pt`.\n- External state: proton at source and proton at sink.\n- Current: local flavor-diagonal vector current on the u quark, with Dirac structure `gamma_x`.\n- Projector: `Tmat = (I + gamma_t)/2`, i.e. the usual positive-parity projector.\n- Momentum: both source and sink set to zero, so the correlator is spatially summed with no momentum phase.\n- No Wilson line, no nonlocal operator, and no 2pt function requested.\n\nContraction strategy:\n- Because the proton contains two u quarks, the current can attach to either u line. The baryon 3pt contraction therefore contains the direct and exchange topologies.\n- With isospin symmetry on this ensemble, `u` and `d` both use the same light-quark propagator. Numerically, one forward light propagator from the point source is sufficient for all source-side quark lines.\n- The three-point function is evaluated by the sequential-source method: construct the proton sink block at fixed `tseq=8`, fixed sink momentum `p_f=0`, and projector `P_+=(I+gamma_t)/2`, then solve one light sequential propagator from that source.\n- The final correlator is the spatial sum of the local trace combining the doubly daggered sequential propagator with the forward light propagator and the inserted `gamma_x` current.\n\nNumerical scheme chosen:\n- Ensemble parameters are copied directly from the supplied `C24P29` facts.\n- Gauge links for all inversions use stout smearing exactly as requested: `(n_steps=1, rho=0.125, ndim=4)`.\n- Source is a point source at `[0,0,0,0]`.\n- I use standard conservative solver defaults consistent with the provided ensemble setup and common PyQUDA practice for baryon 3pt production: Clover action, light mass `-0.277`, clover coefficient `1.160920226`, tolerance `1e-10`, and `maxiter=10000`, with the supplied multigrid hierarchy.\n- Output is plain text in the run directory with no header, containing only discrete labels and correlator values; the natural minimal layout is `tseq, t_ins, Re, Im`.\n\nReasonable completions made:\n- I treated the requested quantity as the connected three-point correlator only. For the flavor-diagonal current \\(\\bar u\\gamma_x u\\), a full physical matrix element would also admit disconnected quark-loop contributions, but those require stochastic loop estimation and were not requested. The plan therefore matches the standard connected sequential-source computation.\n- I kept the sink as local/pointlike because no sink smearing was requested.\n- I did not include renormalization; the plan produces the bare lattice correlator. Any later extraction of a physical matrix element would require the appropriate vector-current renormalization factor.\n\nRequirement satisfaction:\n- proton operator used at both source and sink;\n- current set to `ubar gamma_x u`;\n- positive-parity projector `(I + gamma_t)/2` used in the sink block;\n- point source at `[0,0,0,0]`;\n- zero momentum;\n- `tseq = 8`;\n- stout-smeared inversion links with `(1, 0.125, 4)`;\n- no 2pt computation;\n- final result saved as plain `.txt` with no header or extra text.\n",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [
+          "The plan changes the physics target from the full proton three-point correlator with J_x = \\bar{u} gamma_x u to the connected part only. For a flavor-diagonal current, disconnected quark-loop contributions are part of the correlator; omitting them is a physics mismatch unless the task is explicitly re-scoped to 'connected only'.",
+          "The sequential propagator is specified as if it were a point-source solve at source_position [0,0,0,8]. That is not the sequential-source method for a baryon 3pt: the sequential source must be built from the proton sink block on the entire sink time slice t = tseq with the chosen projector and momentum, not from a literal point source at t = 8.",
+          "The plan does not fully pin down the baryon_3pt operator/current specification needed for correct code generation. It never explicitly states the source and sink flavor assignments and the current-flavor arguments in the tool's convention, so a superficially similar template can be instantiated incorrectly.",
+          "The measurement block is under-specified for execution: it lists only the sequential propagator as the correlator input, but the final 3pt contraction also requires the forward light propagator and the gamma_x current insertion. As written, the observable chain is not closed.",
+          "The output specification is not internally coherent with the task requirement. The YAML says format: other, and does not explicitly fix '.txt' in the run directory as a required machine-level output contract; that only appears informally in extras."
+        ],
+        "risks": [
+          "If the result is later presented as the proton vector-current three-point function rather than the connected contribution, the omission of disconnected diagrams makes the physics claim scientifically invalid.",
+          "If the executor follows the stated sequential-propagator source definition literally, it will solve the wrong linear system and produce a numerically valid object that is not the desired proton 3pt correlator.",
+          "Using a single local point source/local sink and only one tseq = 8 gives a very excited-state-contaminated proton signal; this is feasible for producing raw correlator data, but not credible for any matrix-element interpretation without additional source-sink separations or smearing strategy.",
+          "Because the plan looks partly copied from a generic ensemble template, the missing explicit correlator-generation arguments create a real risk of producing the wrong contraction topology or wrong flavor routing while still generating plausible output files."
+        ],
+        "revision_instructions": [
+          "Decide and state explicitly whether the task is the full correlator or the connected correlator only. If the original physics goal is unchanged, add the disconnected contribution requirement; if not, rename the task everywhere to 'connected proton 3pt with flavor-diagonal u current' and state that it is not the full correlator.",
+          "Replace the sequential-propagator specification with the correct sequential-source construction: build the proton sink block at zero momentum and t_sink = 8 with Tmat = (I + gamma_t)/2, apply the two-dagger convention, and then invert the light Dirac operator on that sequential source. Do not label it as a point source at [0,0,0,8].",
+          "Make the operator/current definition fully explicit for code generation: source proton uud, sink proton uud, current_quark = u, current_antiquark = u, current_gamma = gamma_x, projector = P_plus, diquark gamma = Cg5, tseq = 8. This removes template ambiguity.",
+          "Close the measurement chain in the plan by listing all required runtime objects for the final contraction: forward light propagator, sequential light propagator, gamma_x matrix, spatial sum over insertion slice, and the saved window in t_ins.",
+          "Tighten the output contract to exactly match the task: plain text file in the run directory, no header, columns fixed to `tseq t_ins Re Im`, rank-0 only. If no disconnected part is included, encode that in the filename or metadata-free naming convention to prevent scientific mislabeling.",
+          "If the correlator is intended for any later physical interpretation, add a cautionary note that a single local-local setup at tseq = 8 is only a minimal raw-data production choice and not sufficient to control excited-state systematics."
+        ]
+      },
+      "rewrite_payload": {
+        "plan_yaml": "task:\n  name: proton_proton_vector_current_3pt_full\n  description: Compute the full proton-to-proton three-point correlator for the local flavor-diagonal vector current J_x = ubar gamma_x u at zero momentum with proton source and sink operators epsilon^{abc}(u^T C gamma_5 d)u, positive-parity projector Tmat=(I+gamma_t)/2, point source at [0,0,0,0], tseq=8, and stout-smeared inversion links; include both connected and disconnected contributions, but do not save any standalone 2pt correlator.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: proton_vector_3pt_full_ux\n      type: baryon_3pt\n      name: Full proton to proton three-point correlator with local current ubar gamma_x u\n    - id: proton_vector_3pt_connected_ux\n      type: baryon_3pt\n      name: Connected proton to proton three-point correlator with local current ubar gamma_x u\n    - id: proton_vector_3pt_disconnected_ux\n      type: custom\n      name: Disconnected proton to proton three-point contribution with local current ubar gamma_x u\n\n  hadrons:\n    - id: proton\n      name: proton\n      type: baryon\n      flavor: uud with isospin-symmetric light propagator reused for both u and d\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (u^{Ta} C gamma_5 d^b) u^c\n      subtype: octet_baryon_positive_parity\n\n  propagators:\n    - id: prop_l_point\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_forward\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward light propagator from the fixed point source; reused for both u and d lines by isospin symmetry and also reused internally for the disconnected baryon block at source-sink separation 8.\n      sink:\n        id: proton_sink_local\n        type: point\n\n    - id: prop_l_seq_t8_pplus\n      quark_flavor: light\n      source:\n        source_type: volume\n        source_position: [0, 0, 0, 8]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_sequential\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: This is not a literal point or wall source. Build the sequential source from the full proton sink block on the sink timeslice t_sink=8 with zero sink momentum, Tmat=(I+gamma_t)/2, diquark gamma Cg5 at source and sink, apply the two-dagger convention gamma_5 B^dagger gamma_5, and then invert the light Dirac operator on that sequential source.\n      sink:\n        id: current_insertion_local\n        type: other\n\n    - id: prop_l_loop_stochastic\n      quark_flavor: light\n      source:\n        source_type: volume\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_loop\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Stochastic light-quark volume-source solves for the disconnected loop estimator L_x(t)=sum_vecz Tr[gamma_x S_l(z,t;z,t)]. Use a fixed stochastic setup per configuration, e.g. Z4 noise with sufficient samples and spin-color treatment to make the disconnected term explicit; this contributes to the full flavor-diagonal correlator but is not saved as a standalone observable.\n      sink:\n        id: disconnected_loop_local\n        type: other\n\nmeasurement:\n  correlators:\n    - id: c3_proton_proton_vector_u_gammax_connected_t8\n      type: baryon_3pt\n      propagator: prop_l_seq_t8_pplus\n      observable: proton_vector_3pt_connected_ux\n      requires_runtime_objects:\n        - prop_l_point\n        - gamma_x current matrix\n        - spatial sum over insertion timeslice\n        - insertion window t_ins = 1..7\n      codegen:\n        tool: generate_einsum\n        args:\n          type: baryon_3pt\n          src_a: u\n          src_b: d\n          src_c: u\n          snk_a: u\n          snk_b: d\n          snk_c: u\n          current_quark: u\n          current_antiquark: u\n          current_gamma: gamma_x\n          projector: P_plus\n          diquark_gamma_src: Cg5\n          diquark_gamma_snk: Cg5\n          c_gamma_src: I4\n          c_gamma_snk: I4\n          tseq: '8'\n\n    - id: c3_proton_proton_vector_u_gammax_disconnected_t8\n      type: other\n      propagator: prop_l_loop_stochastic\n      observable: proton_vector_3pt_disconnected_ux\n      requires_runtime_objects:\n        - prop_l_point\n        - proton source-to-sink baryon block at tseq = 8 with Tmat = (I + gamma_t) / 2\n        - gamma_x loop insertion\n        - spatial sum over insertion timeslice\n        - insertion window t_ins = 1..7\n\n    - id: c3_proton_proton_vector_u_gammax_full_t8\n      type: other\n      propagator: prop_l_point\n      observable: proton_vector_3pt_full_ux\n      combines:\n        - c3_proton_proton_vector_u_gammax_connected_t8\n        - c3_proton_proton_vector_u_gammax_disconnected_t8\n\noutput:\n  format: other\n  metadata: false\n\nextras:\n  - Save exactly one plain txt file in the run directory with no header and columns tseq t_ins Re Im.\n  - Write output only on rank 0; non-root ranks do not write files.\n  - Do not save any standalone 2pt correlator, although the disconnected term reuses an internal proton source-sink baryon block at tseq=8.\n  - Use the connected baryon_3pt code-generation arguments explicitly fixed here: uud -> uud with current_quark=u, current_antiquark=u, current_gamma=gamma_x, projector=P_plus, diquark gamma Cg5, tseq=8.\n  - Treat tseq=8 with local source and sink as a minimal raw-data production choice; further tseq values or smearing are needed later to control excited-state systematics.\n\nfreeform_plan: |\n  ",
+        "summary_md": "This revision restores the original physics target as the full proton three-point correlator for the flavor-diagonal current \\(J_x=\\bar u\\gamma_x u\\), rather than silently narrowing the task to the connected piece. Because the current is flavor diagonal, the plan now separates the calculation into a connected sequential-source contribution and a disconnected light-quark loop contribution, and it defines the final observable as their sum.\n\nFor the connected part, the proton source and sink are both the standard local \\(\\epsilon^{abc}(u^T C\\gamma_5 d)u\\) operator at zero momentum with the positive-parity projector \\((I+\\gamma_t)/2\\). The forward light propagator is solved from the requested point source at `[0,0,0,0]` on stout-smeared links with `(n_steps=1, rho=0.125, ndim=4)`. The sequential propagator is now specified correctly: it is built from the full proton sink block on the entire sink timeslice at `t_sink = 8`, with zero sink momentum and the two-dagger convention, and then inverted with the same light-quark Clover operator. The code-generation inputs are fully pinned down as `uud -> uud`, `current_quark = u`, `current_antiquark = u`, `current_gamma = gamma_x`, `projector = P_plus`, `diquark gamma = Cg5`, `tseq = 8`.\n\nFor the disconnected part, the plan adds the required stochastic light-quark loop for \\(\\sum_{\\vec z}\\mathrm{Tr}[\\gamma_x S_l(z,z)]\\). This is combined with the proton source-to-sink baryon block at the same source-sink separation, but that internal baryon block is not saved as a standalone two-point observable, so the instruction not to compute a separate 2pt output is respected.\n\nThe measurement chain is now closed explicitly: the connected correlator requires the forward light propagator, the sequential light propagator, the local \\(\\gamma_x\\) insertion, and the spatial sum over insertion time; the disconnected correlator requires the stochastic loop and the internal proton baryon block at `tseq = 8`; the final saved observable is the sum of connected and disconnected pieces. The output contract is tightened to exactly one plain `.txt` file in the run directory, rank-0 only, no header, with fixed columns `tseq  t_ins  Re  Im`.\n\nNumerically, this remains a minimal raw-data production setup: a single point source, local sink, and only `tseq = 8` are sufficient to generate the requested correlator but are not enough to control proton excited-state contamination for later matrix-element extraction. That caveat is now stated explicitly so the output is not over-interpreted.",
+        "citations": []
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": []
+      }
+    }
+  },
+  "executor": {
+    "version": 1,
+    "bundle": {
+      "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_1/executor_v1/main.py",
+      "test_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_1/executor_v1/submit_test.sh",
+      "full_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_1/executor_v1/submit_full.sh",
+      "static_analysis_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_1/executor_v1/static_analysis.json",
+      "critique_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_1/executor_v1/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "The submission is close in runtime structure, but it has a physics/code-generation risk in the connected baryon contraction and a target-deviation risk in how the disconnected/internal baryon block is implemented.",
+        "errors": [],
+        "warnings": [
+          "Contraction code in main.py is not from the generate_einsum tool — this is a code-generation risk.",
+          "The connected proton 3pt sink block and final baryon contractions are handwritten rather than carrying the trusted `# FROM generate_einsum (baryon_3pt)` watermark, so the spin/color topology and identical-u combinatorics need human verification against the approved `uud -> uud`, `gamma_x`, `P_plus`, `tseq=8` codegen output.",
+          "The script computes a full proton two-point correlator `two_pt_local`/`two_pt_t` and uses it to build the disconnected term, whereas the task explicitly says not to compute the 2pt function; even if not saved, this is a scope/interpretation risk and should be confirmed as acceptable internal reuse only.",
+          "The disconnected contribution uses an ad hoc stochastic setup (`n_noise = 8`, full-propagator Z4 noise built manually) with no task-approved estimator details or variance-control strategy, so the disconnected piece may be too noisy or not match the intended production setup without human confirmation."
+        ],
+        "notes": "Static analysis reported no shell-script or top-level Python syntax issues, and the job scripts correctly pass `resource_path` into `core.init` and keep rank-0-only output."
+      }
+    },
+    "critique": {
+      "summary": "The submission is close in runtime structure, but it has a physics/code-generation risk in the connected baryon contraction and a target-deviation risk in how the disconnected/internal baryon block is implemented.",
+      "errors": [],
+      "warnings": [
+        "Contraction code in main.py is not from the generate_einsum tool — this is a code-generation risk.",
+        "The connected proton 3pt sink block and final baryon contractions are handwritten rather than carrying the trusted `# FROM generate_einsum (baryon_3pt)` watermark, so the spin/color topology and identical-u combinatorics need human verification against the approved `uud -> uud`, `gamma_x`, `P_plus`, `tseq=8` codegen output.",
+        "The script computes a full proton two-point correlator `two_pt_local`/`two_pt_t` and uses it to build the disconnected term, whereas the task explicitly says not to compute the 2pt function; even if not saved, this is a scope/interpretation risk and should be confirmed as acceptable internal reuse only.",
+        "The disconnected contribution uses an ad hoc stochastic setup (`n_noise = 8`, full-propagator Z4 noise built manually) with no task-approved estimator details or variance-control strategy, so the disconnected piece may be too noisy or not match the intended production setup without human confirmation."
+      ],
+      "notes": "Static analysis reported no shell-script or top-level Python syntax issues, and the job scripts correctly pass `resource_path` into `core.init` and keep rank-0-only output."
+    },
+    "mode": "generate_only",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_1/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 115013215",
+      "stderr": "",
+      "job_id": "115013215"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "115013215",
+      "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_1/executor_v1/test_115013215.out",
+      "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_1/executor_v1/test_115013215.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 2.091e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.025 secs ( 69.455%)\n        total missing         =     0.011 secs ( 30.545%)\n\n             invertQuda Total time =    19.992 secs\n                     init     =     0.111 secs (  0.554%),\t with     1206 calls at 9.178e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       48 calls at 4.583e-01 us per call\n                  compute     =    17.980 secs ( 89.937%),\t with       62 calls at 2.900e+05 us per call\n                 epilogue     =     0.075 secs (  0.374%),\t with       48 calls at 1.558e+03 us per call\n                     free     =     0.000 secs (  0.001%),\t with      249 calls at 8.635e-01 us per call\n        total accounted       =    18.166 secs ( 90.866%)\n        total missing         =     1.826 secs (  9.134%)\n\n     invertMultiSrcQuda Total time =    65.263 secs\n                     init     =     0.460 secs (  0.705%),\t with    40021 calls at 1.150e+01 us per call\n                 preamble     =     6.335 secs (  9.706%),\t with    12425 calls at 5.098e+02 us per call\n                  compute     =    57.376 secs ( 87.915%),\t with   120374 calls at 4.766e+02 us per call\n                 epilogue     =     0.294 secs (  0.450%),\t with     3226 calls at 9.106e+01 us per call\n                     free     =     0.003 secs (  0.004%),\t with     4817 calls at 5.734e-01 us per call\n                    eigen     =     0.053 secs (  0.081%),\t with    10223 calls at 5.181e+00 us per call\n        total accounted       =    64.520 secs ( 98.862%)\n        total missing         =     0.743 secs (  1.138%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.100 secs\n                     init     =     0.001 secs (  1.126%),\t with        2 calls at 5.605e+02 us per call\n                  compute     =     0.004 secs (  4.282%),\t with        1 calls at 4.265e+03 us per call\n                    comms     =     0.053 secs ( 52.891%),\t with        1 calls at 5.268e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.058 secs ( 58.299%)\n        total missing         =     0.042 secs ( 41.701%)\n\n                endQuda Total time =     0.083 secs\n                     free     =     0.000 secs (  0.017%),\t with       11 calls at 1.273e+00 us per call\n        total accounted       =     0.000 secs (  0.017%)\n        total missing         =     0.083 secs ( 99.983%)\n\n       initQuda-endQuda Total time =    96.561 secs\n\n                   QUDA Total time =    90.844 secs\n                 download     =     0.054 secs (  0.060%),\t with        3 calls at 1.807e+04 us per call\n                   upload     =     0.002 secs (  0.002%),\t with        1 calls at 1.997e+03 us per call\n                     init     =     5.873 secs (  6.465%),\t with    41264 calls at 1.423e+02 us per call\n                 preamble     =     6.336 secs (  6.974%),\t with    12473 calls at 5.080e+02 us per call\n                  compute     =    75.389 secs ( 82.987%),\t with   120447 calls at 6.259e+02 us per call\n                    comms     =     0.058 secs (  0.063%),\t with        3 calls at 1.922e+04 us per call\n                 epilogue     =     0.369 secs (  0.406%),\t with     3274 calls at 1.126e+02 us per call\n                     free     =     0.003 secs (  0.003%),\t with     5084 calls at 6.039e-01 us per call\n                    eigen     =     0.053 secs (  0.058%),\t with    10223 calls at 5.181e+00 us per call\n        total accounted       =    88.136 secs ( 97.019%)\n        total missing         =     2.708 secs (  2.981%)\n\nDevice memory used = 3319.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 115013215 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "115013215",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "115013215",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "115013215|COMPLETED|0:0\n115013215.batch|COMPLETED|0:0\n115013215.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u xywangsjtu",
+      "returncode": 0,
+      "stderr": "",
+      "user": "xywangsjtu",
+      "job_count": 0,
+      "job_found": false,
+      "submitted_job_id": "115013215",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+        "stderr": ""
+      },
+      "squeue_jobs": [],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_1/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_1/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_1/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 115013215",
+          "stderr": "",
+          "job_id": "115013215"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "115013215",
+          "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_1/executor_v1/test_115013215.out",
+          "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_1/executor_v1/test_115013215.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 2.091e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.025 secs ( 69.455%)\n        total missing         =     0.011 secs ( 30.545%)\n\n             invertQuda Total time =    19.992 secs\n                     init     =     0.111 secs (  0.554%),\t with     1206 calls at 9.178e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       48 calls at 4.583e-01 us per call\n                  compute     =    17.980 secs ( 89.937%),\t with       62 calls at 2.900e+05 us per call\n                 epilogue     =     0.075 secs (  0.374%),\t with       48 calls at 1.558e+03 us per call\n                     free     =     0.000 secs (  0.001%),\t with      249 calls at 8.635e-01 us per call\n        total accounted       =    18.166 secs ( 90.866%)\n        total missing         =     1.826 secs (  9.134%)\n\n     invertMultiSrcQuda Total time =    65.263 secs\n                     init     =     0.460 secs (  0.705%),\t with    40021 calls at 1.150e+01 us per call\n                 preamble     =     6.335 secs (  9.706%),\t with    12425 calls at 5.098e+02 us per call\n                  compute     =    57.376 secs ( 87.915%),\t with   120374 calls at 4.766e+02 us per call\n                 epilogue     =     0.294 secs (  0.450%),\t with     3226 calls at 9.106e+01 us per call\n                     free     =     0.003 secs (  0.004%),\t with     4817 calls at 5.734e-01 us per call\n                    eigen     =     0.053 secs (  0.081%),\t with    10223 calls at 5.181e+00 us per call\n        total accounted       =    64.520 secs ( 98.862%)\n        total missing         =     0.743 secs (  1.138%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.100 secs\n                     init     =     0.001 secs (  1.126%),\t with        2 calls at 5.605e+02 us per call\n                  compute     =     0.004 secs (  4.282%),\t with        1 calls at 4.265e+03 us per call\n                    comms     =     0.053 secs ( 52.891%),\t with        1 calls at 5.268e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.058 secs ( 58.299%)\n        total missing         =     0.042 secs ( 41.701%)\n\n                endQuda Total time =     0.083 secs\n                     free     =     0.000 secs (  0.017%),\t with       11 calls at 1.273e+00 us per call\n        total accounted       =     0.000 secs (  0.017%)\n        total missing         =     0.083 secs ( 99.983%)\n\n       initQuda-endQuda Total time =    96.561 secs\n\n                   QUDA Total time =    90.844 secs\n                 download     =     0.054 secs (  0.060%),\t with        3 calls at 1.807e+04 us per call\n                   upload     =     0.002 secs (  0.002%),\t with        1 calls at 1.997e+03 us per call\n                     init     =     5.873 secs (  6.465%),\t with    41264 calls at 1.423e+02 us per call\n                 preamble     =     6.336 secs (  6.974%),\t with    12473 calls at 5.080e+02 us per call\n                  compute     =    75.389 secs ( 82.987%),\t with   120447 calls at 6.259e+02 us per call\n                    comms     =     0.058 secs (  0.063%),\t with        3 calls at 1.922e+04 us per call\n                 epilogue     =     0.369 secs (  0.406%),\t with     3274 calls at 1.126e+02 us per call\n                     free     =     0.003 secs (  0.003%),\t with     5084 calls at 6.039e-01 us per call\n                    eigen     =     0.053 secs (  0.058%),\t with    10223 calls at 5.181e+00 us per call\n        total accounted       =    88.136 secs ( 97.019%)\n        total missing         =     2.708 secs (  2.981%)\n\nDevice memory used = 3319.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 115013215 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "115013215",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "115013215",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "115013215|COMPLETED|0:0\n115013215.batch|COMPLETED|0:0\n115013215.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u xywangsjtu",
+          "returncode": 0,
+          "stderr": "",
+          "user": "xywangsjtu",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "115013215",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_1/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_1/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-06-08T12:50:45.987795",
+  "status": "completed"
+}

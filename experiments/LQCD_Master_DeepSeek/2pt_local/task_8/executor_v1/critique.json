@@ -1,0 +1,13 @@
+{
+  "summary": "The main.py script is generally well-structured and follows PyQUDA conventions, but has a critical output-file collision bug for array submissions, lacks the required residual check, and the contraction code is not verifiably from the generate_einsum tool. Two submission-script issues also present.",
+  "errors": [
+    "Output file collision in full array submission: out_path = './jpsi_2pt_result.txt' is hardcoded without a config-number suffix. All SLURM array jobs (10000, 10050, ...) write to the same file, overwriting each other's results. The path must include n_cfg (e.g., f'./jpsi_2pt_result_cfg{n_cfg}.txt')."
+  ],
+  "warnings": [
+    "Contraction code in main.py is not verifiably from the generate_einsum tool — no '# FROM generate_einsum (meson_2pt)' watermark is present. This is a code-generation risk; the einsum strings and gamma combinations may not match the tool's verified output.",
+    "No true-residual check after inversion. The approved plan explicitly requires asserting residual ≤ 1e-12 and falling back to CG on multigrid failure, but the code only uses a generic try/except Exception with no residual verification. Unconverged propagators could silently contaminate the correlator.",
+    "The try/except Exception around the multigrid solve is excessively broad — it catches ImportError, KeyboardInterrupt, and other non-solver failures, potentially masking real problems.",
+    "Output format mismatch: the approved plan states 'one polarization-averaged correlator value per time slice' (72 lines, single column), but the code writes three columns (t, Re, Im). The J/psi correlator at zero momentum should be real; saving only the real part would match the plan's specification."
+  ],
+  "notes": "The full submission script uses SLURM --array to process multiple configs but the main.py output path does not distinguish configs. The test submission (single config 10000) is not affected. All other PyQUDA usage — init, gauge loading, stout smearing, Dirac operator construction, point source, inversion, MPI gather, and rank-0-guarded I/O — follows the skill guide correctly."
+}

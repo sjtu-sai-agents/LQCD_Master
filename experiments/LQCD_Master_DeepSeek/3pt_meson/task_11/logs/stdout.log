@@ -1,0 +1,879 @@
+
+[38;2;30;100;220m██╗      ██████╗  ██████╗ ██████╗     ███╗   ███╗ █████╗ ███████╗████████╗███████╗██████╗ [0m
+[38;2;30;116;220m██║     ██╔═══██╗██╔════╝██╔═══██╗    ████╗ ████║██╔══██╗██╔════╝╚══██╔══╝██╔════╝██╔══██╗[0m
+[38;2;30;132;220m██║     ██║   ██║██║     ██║   ██║    ██╔████╔██║███████║███████╗   ██║   █████╗  ██████╔╝[0m
+[38;2;30;148;220m██║     ██║▄▄ ██║██║     ██║   ██║    ██║╚██╔╝██║██╔══██║╚════██║   ██║   ██╔══╝  ██╔══██╗[0m
+[38;2;30;164;220m███████╗╚██████╔╝╚██████╗╚██████╔╝    ██║ ╚═╝ ██║██║  ██║███████║   ██║   ███████╗██║  ██║[0m
+[38;2;30;180;220m╚══════╝ ╚══▀▀═╝  ╚═════╝ ╚═════╝     ╚═╝     ╚═╝╚═╝  ╚═╝╚══════╝   ╚═╝   ╚══════╝╚═╝  ╚═╝[0m
+
+[38;2;80;180;255m                  【 An Autonomous AI Scientist for Lattice QCD 】[0m
+
+==================== [ Planner ] ====================
+[Planner] [solve] stage start! 🚀
+[Planner] [planner_solve] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-gauge
+[Planner] [planner_solve] tool call: web_search 🔧
+[Planner] [planner_solve] tool call: web_search 🔧
+[Planner] [planner_solve] tool call: execute 🔧
+[Planner] [planner_solve] tool call: execute 🔧
+[Planner] [planner_solve] tool call: execute 🔧
+[Planner] [planner_solve] tool call: execute 🔧
+[Planner] [solve] stage done! ✅ | tool_calls=6
+[Planner] [critique] stage start! 🚀
+[Planner] [planner_critique] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-gauge
+[Planner] [critique] stage done! ✅ | tool_calls=0
+[Planner] [rewrite] stage start! 🚀
+[Planner] [planner_rewrite] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-gauge
+[Planner] [planner_rewrite] tool call: web_search 🔧
+[Planner] [planner_rewrite] tool call: web_search 🔧
+[Planner] [planner_rewrite] tool call: web_search 🔧
+[Planner] [planner_rewrite] tool call: web_search 🔧
+[Planner] [planner_rewrite] tool call: web_search 🔧
+[Planner] [planner_rewrite] tool call: web_search 🔧
+[Planner] [planner_rewrite] tool call: web_parse 🔧
+[Planner] [planner_rewrite] tool call: execute 🔧
+[Planner] [rewrite] stage done! ✅ | tool_calls=8
+
+================================================================================
+[Planner Checkpoint v1] Computational plan
+--------------------------------------------------------------------------------
+task:
+  name: K_to_pi_3pt
+  description: 'Three-point correlation function for K- -> pi- transition via (s->d)
+    vector current. Source: K- meson (anti-u s) at t=0 with gamma_5 interpolator.
+    Sink: pi- meson (anti-u d) at t=8 with gamma_5 interpolator. Current: bar{d} gamma_x
+    s (vector, spatial x-direction). Point source at origin, zero momentum. Only 3pt
+    computed (no 2pt).'
+  task_mode: standard
+physics:
+  observables:
+  - id: K_to_pi_3pt
+    type: meson_3pt
+    name: K_to_pi_transition_vector
+  hadrons:
+  - id: K_minus_src
+    name: K_minus
+    type: meson
+    flavor: anti-u_s
+    momentum:
+    - 0
+    - 0
+    - 0
+    interpolating_operator: gamma_5
+    role: source
+  - id: pi_minus_snk
+    name: pi_minus
+    type: meson
+    flavor: anti-u_d
+    momentum:
+    - 0
+    - 0
+    - 0
+    interpolating_operator: gamma_5
+    role: sink
+  propagators:
+  - id: prop_l
+    quark_flavor: light
+    source:
+      source_type: point
+      source_position:
+      - 0
+      - 0
+      - 0
+      - 0
+      source_momentum:
+      - 0
+      - 0
+      - 0
+    gauge_field:
+      stout_link_smear:
+        enabled: true
+        parameters:
+          rho: 0.125
+          n_steps: 1
+          ndim: 4
+    solver:
+      id: solver_l
+      quark_mass: -0.277
+      clover_coefficient: 1.160920226
+      tolerance: 1.0e-12
+      maxiter: 20000
+      notes: Light-quark CG solver with multigrid preconditioner
+    sink:
+      id: sink_l
+      type: point
+  - id: prop_s
+    quark_flavor: strange
+    source:
+      source_type: point
+      source_position:
+      - 0
+      - 0
+      - 0
+      - 0
+      source_momentum:
+      - 0
+      - 0
+      - 0
+    gauge_field:
+      stout_link_smear:
+        enabled: true
+        parameters:
+          rho: 0.125
+          n_steps: 1
+          ndim: 4
+    solver:
+      id: solver_s
+      quark_mass: -0.2356
+      clover_coefficient: 1.160920226
+      tolerance: 1.0e-10
+      maxiter: 20000
+      notes: Strange-quark CG solver with multigrid preconditioner
+    sink:
+      id: sink_s
+      type: point
+  - id: prop_l_seq
+    quark_flavor: light
+    source:
+      source_type: sequential
+      source_position:
+      - 0
+      - 0
+      - 0
+      - 0
+      source_momentum:
+      - 0
+      - 0
+      - 0
+    gauge_field:
+      stout_link_smear:
+        enabled: true
+        parameters:
+          rho: 0.125
+          n_steps: 1
+          ndim: 4
+    solver:
+      id: solver_l_seq
+      quark_mass: -0.277
+      clover_coefficient: 1.160920226
+      tolerance: 1.0e-12
+      maxiter: 20000
+      notes: 'Sequential light-quark propagator constructed from forward prop_l at
+        sink time t=8 using pi- sink operator gamma_5 via the two-dagger convention:
+        eta_seq = gamma_5 * (sink_block)^dag * gamma_5, where sink_block is built
+        from prop_l at t=8 combined with the gamma_5 structure. Solved with the same
+        light-quark Dirac operator as prop_l.'
+    sink:
+      id: sink_l_seq
+      type: point
+measurement:
+  correlators:
+  - id: K_to_pi_3pt_corr
+    type: meson_3pt
+    source_hadron: K_minus_src
+    sink_hadron: pi_minus_snk
+    current:
+      quark_pair:
+      - d
+      - s
+      gamma: gamma_x
+      description: Vector current bar{d} gamma_x s, spatial x-direction
+    source_time: 0
+    sink_time: 8
+    forward_propagators:
+    - prop_l
+    - prop_s
+    sequential_propagator: prop_l_seq
+    observable: K_to_pi_3pt
+    notes: 'Contraction: Tr[prop_l_seq(z) * gamma_x * prop_s(z)] summed over spatial
+      z at each current insertion time tau=1..7. Uses generate_einsum for correct
+      spin/color contraction. Momentum transfer q = 0.'
+output:
+  format: txt
+  metadata: false
+  filename: K_to_pi_3pt_result.txt
+  notes: 'Plain text file with one float per line: C3(tau) for tau=1..7. No headers,
+    no metadata.'
+extras:
+- No 2pt function computed
+- 'Single configuration: 10000'
+- tseq = 8, source at t=0, current insertion tau = 1..7
+- Use generate_einsum tool for contraction code
+ensemble:
+  preset: C24P29
+  cfg_num:
+  - '10000'
+  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime
+  dimensions:
+  - 24
+  - 24
+  - 24
+  - 72
+  boundary_conditions:
+    spatial: periodic
+    temporal: anti-periodic
+  lattice_spacing: 0.1052
+  anisotropy: 1.0
+  quark_mass:
+    light: -0.277
+    strange: -0.2356
+    charm: 0.4159
+    bottom: 1.5
+  xi_0: 1.0
+  clover: 1.160920226
+  multigrid:
+  - - 6
+    - 6
+    - 6
+    - 3
+  - - 4
+    - 4
+    - 4
+    - 6
+  mpi_num: 4
+  process_grid:
+  - 1
+  - 1
+  - 1
+  - 4
+--------------------------------------------------------------------------------
+## Physics Objective
+
+Compute the three-point correlation function for the **K- to pi-** transition mediated by the **s to d vector current** J_x = bar{d} gamma_x s. This is a prototype for K_{ell 3} semileptonic decay form-factor calculations on the C24P29 ensemble (24^3 x 72, a ~ 0.105 fm, clover-Wilson fermions).
+
+## Operators and Correlator Structure
+
+| Component | Operator | Quark Content |
+|-----------|----------|---------------|
+| Source (K- creation) | O_K^-^dag = -bar{s} gamma_5 u | anti-u s |
+| Sink (pi- annihilation) | O_pi^- = bar{u} gamma_5 d | anti-u d |
+| Current insertion | J_x = bar{d} gamma_x s | s to d vector |
+
+All interpolating operators use gamma_5 in the DeGrand-Rossi Euclidean Dirac basis.
+
+## Wick Contraction and Sequential-Source Strategy
+
+Only one connected diagram contributes (no disconnected pieces for this flavour-non-singlet transition). Applying gamma_5-hermiticity and the cyclic property of the trace, the 3pt correlator reduces to:
+
+C_3(t_f, tau, 0) = sum_{x,z} Tr[ S_l^dag(x;0) S_l(x;z) gamma_x S_s(z;0) ]
+
+with x = (x_vec, t_f), z = (z_vec, tau). The sequential-source method factorises this as:
+
+1. **Forward solves**: compute light propagator prop_l (S_l) and strange propagator prop_s (S_s) from a point source at [0,0,0,0].
+2. **Sequential source**: at t_f = 8, construct eta^seq = gamma_5 B^dag gamma_5 (two-dagger convention) from prop_l combined with the gamma_5 sink structure, then solve D_l G^seq = eta^seq to obtain prop_l_seq.
+3. **Contraction**: C_3(tau) = sum_z Tr[ G^seq(z) gamma_x S_s(z) ] for each current time tau = 1,...,7.
+
+No 2pt function is computed, as requested.
+
+## Numerical Details
+
+- **Ensemble**: C24P29, single configuration 10000 (LIME format)
+- **Gauge smearing**: 1-step stout (rho = 0.125, 4-dim) on all Dirac inversions
+- **Source**: point source at [0,0,0,0], zero momentum
+- **Sink**: t_seq = 8, point sink
+- **Solvers**: multigrid-preconditioned CG; light mass tolerance 1e-12, strange tolerance 1e-10, max 20000 iterations
+- **MPI**: 4 ranks in process grid [1,1,1,4]
+- **Output**: raw C_3(tau) values (7 lines, tau = 1..7) to K_to_pi_3pt_result.txt, no headers
+
+## Reasonable Assumptions Made
+
+- **Solver tolerances**: conservative 1e-12 (light) and 1e-10 (strange), standard for clover-Wilson fermions at these quark masses
+- **Max iterations**: 20000 for multigrid-preconditioned CG
+- **Stout ndim**: 4 (all directions), the standard choice for gauge-link smearing in propagator inversions
+- **Current insertion range**: all integer tau from 1 to t_f-1 = 7
+- **Single configuration**: cfg_num contains only '10000'; the plan computes one 3pt correlator for that configuration
+- **Contraction sign**: deferred to the generate_einsum tool, which derives the correct sign from Wick-contraction topology
+--------------------------------------------------------------------------------
+Citations: []
+================================================================================
+
+==================== [ Executor ] ====================
+[Executor] [executor:v1] stage start! 🚀
+[Executor] [executor_generate] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-tool, pyquda-gauge
+[Executor] [executor_generate] tool call: generate_einsum 🔧
+# ═══════════════════════════════════════════════════════
+# Meson 3pt:
+#   spectator  = u  (prop_l)
+#   forward    = s  (prop_s)
+#   sequential = d (prop_seq)
+#   sink Gamma = G5
+#   src Gamma  = G5
+#   cur Gamma  = g1
+# ═══════════════════════════════════════════════════════
+
+# ------------------------------------------------------------------
+#  Gamma matrices
+# ------------------------------------------------------------------
+I4 = cp.eye(4, dtype=cp.complex128)
+G5 = cp.asarray(gamma.gamma(15), dtype=cp.complex128)
+Gamma_snk = cp.asarray(gamma.gamma(15),
+ dtype=cp.complex128)
+Gamma_src = cp.asarray(gamma.gamma(15),
+ dtype=cp.complex128)
+Gamma_cur = cp.asarray(gamma.gamma(1),
+ dtype=cp.complex128)
+
+# ------------------------------------------------------------------
+#  G5-conjugate gammas:  Γ̄ = γ₅ . Γ . γ₅
+#  These appear in the sink block.
+# ------------------------------------------------------------------
+Gamma_snk_bar = G5 @ Gamma_snk @ G5
+Gamma_src_bar = G5 @ Gamma_src @ G5
+
+# ------------------------------------------------------------------
+#  Step 1 -- Sink block
+#  B(x) = Γ̄_snk . S_spectator . Γ̄_src
+#  No Wick summation needed: meson 3pt has a single topology.
+# ------------------------------------------------------------------
+# spectator = u  (prop_l)
+
+B = core.LatticePropagator(latt_info)
+B.data = contract(
+    'AB, wtzyxBCab, CD -> wtzyxADab',
+    Gamma_snk_bar, prop_l.data, Gamma_src_bar)
+
+# ------------------------------------------------------------------
+#  Step 2 -- Sequential source + solve
+# ------------------------------------------------------------------
+# Sequential source at t_sink
+src_seq = source.sequential12(B, 8)
+
+# Sequential inversion
+dirac_d.loadGauge(gauge_stout)
+prop_seq = core.invertPropagator(dirac_d, src_seq)
+
+# ------------------------------------------------------------------
+#  Step 3 -- Final contraction
+#  C_3pt(t) = Tr[ γ₅·G†_seq·γ₅ · Γ_cur · S_fwd ]
+# ------------------------------------------------------------------
+# 3a. Outer G5-dagger: tmp = γ₅ · S_seq† · γ₅ = G(0,x)
+tmp_prop = core.LatticePropagator(latt_info)
+tmp_prop.data = contract(
+    'AB, wtzyxCBji, CD -> wtzyxADij',
+    G5, prop_seq.data.conj(), G5)
+
+# 3b. Trace contraction: Tr[ G(0,x) · Γ_cur · S_fwd ]
+# forward = s  (prop_s)
+three_pt_local = contract(
+    'wtzyxijba, jk, wtzyxkiab -> t',
+    tmp_prop.data, Gamma_cur, prop_s.data)
+
+# 3c. Sum over spatial sites
+
+# 3d. MPI gather
+C3_t = core.gatherLattice(
+     array.arrayAsNumpy(three_pt_local), [0, -1, -1, -1])
+
+[Executor] [executor_generate] tool call: execute 🔧
+[Executor] [executor_generate] tool call: execute 🔧
+[Executor] [executor_generate] tool call: execute 🔧
+[Executor] [executor_generate] tool call: execute 🔧
+[Executor] [executor] stage done! ✅ | tool_calls=5
+[Executor] [executor] LLM output keys: ['main_program', 'test_submit', 'full_submit', 'notes']; main_program length: 5150
+[Executor] [executor_static_analysis] stage start! 🚀
+[Executor] [executor_static_analysis] stage done! ✅ | errors=0
+[Executor] [executor_critique] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-tool, pyquda-gauge
+[Executor] [executor_critique] stage done! ✅ | tool_calls=0
+[Executor] [executor_critique:v1] found 1 error(s); trigger executor_rewriter static-check round 1
+[Executor] [executor_rewrite] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-tool, pyquda-gauge
+[Executor] [executor_rewrite] tool call: generate_einsum 🔧
+# ═══════════════════════════════════════════════════════
+# Meson 3pt:
+#   spectator  = u  (prop_l)
+#   forward    = s  (prop_s)
+#   sequential = d (prop_seq)
+#   sink Gamma = G5
+#   src Gamma  = G5
+#   cur Gamma  = g1
+# ═══════════════════════════════════════════════════════
+
+# ------------------------------------------------------------------
+#  Gamma matrices
+# ------------------------------------------------------------------
+I4 = cp.eye(4, dtype=cp.complex128)
+G5 = cp.asarray(gamma.gamma(15), dtype=cp.complex128)
+Gamma_snk = cp.asarray(gamma.gamma(15),
+ dtype=cp.complex128)
+Gamma_src = cp.asarray(gamma.gamma(15),
+ dtype=cp.complex128)
+Gamma_cur = cp.asarray(gamma.gamma(1),
+ dtype=cp.complex128)
+
+# ------------------------------------------------------------------
+#  G5-conjugate gammas:  Γ̄ = γ₅ . Γ . γ₅
+#  These appear in the sink block.
+# ------------------------------------------------------------------
+Gamma_snk_bar = G5 @ Gamma_snk @ G5
+Gamma_src_bar = G5 @ Gamma_src @ G5
+
+# ------------------------------------------------------------------
+#  Step 1 -- Sink block
+#  B(x) = Γ̄_snk . S_spectator . Γ̄_src
+#  No Wick summation needed: meson 3pt has a single topology.
+# ------------------------------------------------------------------
+# spectator = u  (prop_l)
+
+B = core.LatticePropagator(latt_info)
+B.data = contract(
+    'AB, wtzyxBCab, CD -> wtzyxADab',
+    Gamma_snk_bar, prop_l.data, Gamma_src_bar)
+
+# ------------------------------------------------------------------
+#  Step 2 -- Sequential source + solve
+# ------------------------------------------------------------------
+# Sequential source at t_sink
+src_seq = source.sequential12(B, 8)
+
+# Sequential inversion
+dirac_d.loadGauge(gauge_stout)
+prop_seq = core.invertPropagator(dirac_d, src_seq)
+
+# ------------------------------------------------------------------
+#  Step 3 -- Final contraction
+#  C_3pt(t) = Tr[ γ₅·G†_seq·γ₅ · Γ_cur · S_fwd ]
+# ------------------------------------------------------------------
+# 3a. Outer G5-dagger: tmp = γ₅ · S_seq† · γ₅ = G(0,x)
+tmp_prop = core.LatticePropagator(latt_info)
+tmp_prop.data = contract(
+    'AB, wtzyxCBji, CD -> wtzyxADij',
+    G5, prop_seq.data.conj(), G5)
+
+# 3b. Trace contraction: Tr[ G(0,x) · Γ_cur · S_fwd ]
+# forward = s  (prop_s)
+three_pt_local = contract(
+    'wtzyxijba, jk, wtzyxkiab -> t',
+    tmp_prop.data, Gamma_cur, prop_s.data)
+
+# 3c. Sum over spatial sites
+
+# 3d. MPI gather
+C3_t = core.gatherLattice(
+     array.arrayAsNumpy(three_pt_local), [0, -1, -1, -1])
+
+[Executor] [executor_rewrite] tool call: execute 🔧
+[Executor] [executor_rewriter] stage done! ✅ | tool_calls=2
+[Executor] [executor_static_analysis] stage start! 🚀
+[Executor] [executor_static_analysis] stage done! ✅ | errors=0
+[Executor] [executor_critique] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-tool, pyquda-gauge
+[Executor] [executor_critique] stage done! ✅ | tool_calls=0
+[Executor] [executor:v1] artifacts_saved=examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1
+
+================================================================================
+[Executor Checkpoint v1] Scripts generated. Approval will trigger the test submission and queue inspection
+--------------------------------------------------------------------------------
+PYQUDA CODE
+# K- -> pi- 3pt correlator via (s->d) vector current
+# Run: mpirun -np 4 python main.py ~/.cache 10000
+
+import os, sys
+import numpy as np
+import cupy as cp
+from opt_einsum import contract
+from pyquda_comm import array
+from pyquda_utils import core, io, gamma, source
+
+# ============================================================================
+# Parameter definitions
+# ============================================================================
+
+resource_path = sys.argv[1]
+n_cfg = int(sys.argv[2])
+
+latt_size = [24, 24, 24, 72]
+grid_size = [1, 1, 1, 4]
+
+cfg_path_template = (
+    "/public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/"
+    "Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime"
+)
+
+x_src = [0, 0, 0, 0]
+t_seq = 8
+
+xi_0 = 1.0
+csw = 1.160920226
+m_l = -0.277
+m_s = -0.2356
+tol_l = 1.0e-12
+tol_s = 1.0e-10
+maxiter = 20000
+multigrid = [[6, 6, 6, 3], [4, 4, 4, 6]]
+
+stout_nstep = 1
+stout_rho = 0.125
+stout_ndim = 4
+
+out_filename = "K_to_pi_3pt_result.txt"
+
+# ============================================================================
+# Initialize PyQUDA
+# ============================================================================
+
+core.init(grid_size, latt_size, backend="cupy", resource_path=resource_path)
+latt_info = core.LatticeInfo(latt_size, t_boundary=-1, anisotropy=1.0)
+
+# ============================================================================
+# Read gauge configuration
+# ============================================================================
+
+cfg_path = cfg_path_template.format(n_cfg=n_cfg)
+gauge = io.readChromaQIOGauge(cfg_path)
+gauge.toDevice()
+
+gauge_stout = gauge.copy()
+gauge_stout.stoutSmear(stout_nstep, stout_rho, stout_ndim)
+
+# ============================================================================
+# Construct Dirac operators
+# ============================================================================
+
+dirac_l = core.getClover(latt_info, m_l, tol_l, maxiter, xi_0, csw, csw, multigrid)
+dirac_s = core.getClover(latt_info, m_s, tol_s, maxiter, xi_0, csw, csw, multigrid)
+
+# ============================================================================
+# Compute forward propagators
+# ============================================================================
+
+pt_src = source.source12(latt_info, "point", x_src)
+
+with dirac_l.useGauge(gauge_stout):
+    prop_l = core.invertPropagator(dirac_l, pt_src)
+
+with dirac_s.useGauge(gauge_stout):
+    prop_s = core.invertPropagator(dirac_s, pt_src)
+
+# ============================================================================
+# Meson 3pt contraction — FROM generate_einsum (meson_3pt)
+# ============================================================================
+#   spectator  = u  (prop_l)
+#   forward    = s  (prop_s)
+#   sequential = d  (prop_seq)
+#   sink Gamma = G5
+#   src Gamma  = G5
+#   cur Gamma  = g1 (gamma_x)
+# ============================================================================
+
+# Gamma matrices
+G5 = cp.asarray(gamma.gamma(15), dtype=cp.complex128)
+Gamma_snk = cp.asarray(gamma.gamma(15), dtype=cp.complex128)
+Gamma_src = cp.asarray(gamma.gamma(15), dtype=cp.complex128)
+Gamma_cur = cp.asarray(gamma.gamma(1), dtype=cp.complex128)
+
+# G5-conjugate gammas:  Gamma_bar = gamma_5 . Gamma . gamma_5
+Gamma_snk_bar = G5 @ Gamma_snk @ G5
+Gamma_src_bar = G5 @ Gamma_src @ G5
+
+# Step 1 — Sink block
+#   B(x) = Gamma_snk_bar . S_spectator(x;0) . Gamma_src_bar
+#   spectator = u (prop_l)
+B = core.LatticePropagator(latt_info)
+B.data = contract(
+    'AB, wtzyxBCab, CD -> wtzyxADab',
+    Gamma_snk_bar, prop_l.data, Gamma_src_bar)
+
+# Step 2 — Two-dagger convention: first dagger
+#   B <- gamma_5 . B^dag . gamma_5
+B.data = contract(
+    'AB, wtzyxCBji, CD -> wtzyxADij',
+    G5, B.data.conj(), G5)
+
+# Step 3 — Sequential source + solve
+#   Sequential source at t_sink (second dagger handled by sequential12)
+src_seq = source.sequential12(B, t_seq)
+
+# Sequential inversion: light-quark Dirac operator (same mass as prop_l)
+with dirac_l.useGauge(gauge_stout):
+    prop_seq = core.invertPropagator(dirac_l, src_seq)
+
+# Step 4 — Final contraction
+#   C_3pt(tau) = sum_z Tr[ gamma_5 . S_seq^dag . gamma_5  . Gamma_cur . S_s ]
+
+# 4a. Outer G5-dagger: tmp = gamma_5 . S_seq^dag . gamma_5
+tmp_prop = core.LatticePropagator(latt_info)
+tmp_prop.data = contract(
+    'AB, wtzyxCBji, CD -> wtzyxADij',
+    G5, prop_seq.data.conj(), G5)
+
+# 4b. Per-site trace + sum over spatial sites -> time only
+C3_t_local = contract(
+    'wtzyxijba, jk, wtzyxkiab -> t',
+    tmp_prop.data, Gamma_cur, prop_s.data)
+
+# 4c. MPI gather across time-sliced ranks
+C3_t = core.gatherLattice(
+    array.arrayAsNumpy(C3_t_local, backend="cupy"), [0, -1, -1, -1])
+
+# ============================================================================
+# Save the result
+# ============================================================================
+
+if core.getMPIRank() == 0:
+    # tau = 1..7 (skip contact terms at tau=0 and tau=t_seq=8)
+    tau_list = list(range(1, t_seq))
+    C3_window = np.asarray(C3_t[tau_list], dtype=np.complex128).reshape(-1)
+    np.savetxt(out_filename, C3_window.real, fmt="%.16e")
+
+--------------------------------------------------------------------------------
+TEST SUBMIT SCRIPT
+#!/bin/bash
+#SBATCH -J K_to_pi_3pt_test
+#SBATCH -p kshdexclu16
+#SBATCH --output=/public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1/test_%j.out
+#SBATCH --error=/public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1/test_%j.err
+#SBATCH --nodes=1
+#SBATCH -n 4
+#SBATCH --gres=dcu:4
+#SBATCH --exclude="f17r3n00"
+#SBATCH --time=00:30:00
+#SBATCH --ntasks-per-node=4
+#SBATCH --ntasks-per-socket=1
+#SBATCH --exclusive
+
+set -euo pipefail
+
+module purge
+module load apps/git/2.30.2
+module load compiler/cmake/3.23.3
+module load compiler/gnu/9.3.0
+module load compiler/intel/2017.5.239
+module load mpi/hpcx/2.11.0/intel-2017.5.239
+module load compiler/dtk/25.04.4
+export CUPY_INSTALL_USE_HIP=1
+export HCC_AMDGPU_TARGET=gfx906
+export CC=clang
+export CXX=clang++
+export HIPCXX=dcc
+export QUDA_PATH=/public/home/xywangsjtu/Config_PyQUDA/Build-USQCD-SciDAC/scidac/install/quda-mpi-gfx906
+source /public/home/xywangsjtu/Config_PyQUDA/zmh-2604/bin/activate
+mkdir -p /public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1
+cd /public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1
+
+mpirun -n 4 python3 main.py ~/.cache 10000
+
+--------------------------------------------------------------------------------
+FULL SUBMIT SCRIPT
+#!/bin/bash
+#SBATCH -J K_to_pi_3pt
+#SBATCH -p kshdexclu16
+#SBATCH --output=/public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1/full_%j.out
+#SBATCH --error=/public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1/full_%j.err
+#SBATCH --array=10000-10850:50
+#SBATCH --nodes=1
+#SBATCH -n 4
+#SBATCH --gres=dcu:4
+#SBATCH --exclude="f17r3n00"
+#SBATCH --time=12:00:00
+#SBATCH --ntasks-per-node=4
+#SBATCH --ntasks-per-socket=1
+#SBATCH --exclusive
+
+set -euo pipefail
+
+module purge
+module load apps/git/2.30.2
+module load compiler/cmake/3.23.3
+module load compiler/gnu/9.3.0
+module load compiler/intel/2017.5.239
+module load mpi/hpcx/2.11.0/intel-2017.5.239
+module load compiler/dtk/25.04.4
+export CUPY_INSTALL_USE_HIP=1
+export HCC_AMDGPU_TARGET=gfx906
+export CC=clang
+export CXX=clang++
+export HIPCXX=dcc
+export QUDA_PATH=/public/home/xywangsjtu/Config_PyQUDA/Build-USQCD-SciDAC/scidac/install/quda-mpi-gfx906
+source /public/home/xywangsjtu/Config_PyQUDA/zmh-2604/bin/activate
+mkdir -p /public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1
+cd /public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1
+
+mpirun -n 4 python3 main.py ~/.cache ${SLURM_ARRAY_TASK_ID}
+
+--------------------------------------------------------------------------------
+PLAN SUMMARY
+The code correctly implements the K⁻ → π⁻ 3pt sequential-source workflow matching the approved plan and the meson_3pt reference pattern. The sink block uses only the spectator (light) propagator, the sequential solve targets the correct light-quark Dirac operator, and the final contraction follows the two-dagger convention. No errors that would cause runtime failure or physics deviation were found.
+--------------------------------------------------------------------------------
+WARNINGS
+- Only the real part of C₃(τ) is saved via `C3_window.real`. The correlator is generally complex-valued; any imaginary component (from statistical fluctuations or gauge noise, even if zero on average) is discarded silently. The task spec says 'one float per line' which may justify this, but users should confirm intentionality.
+- The contraction section watermark reads 'Meson 3pt contraction — FROM generate_einsum (meson_3pt)' rather than the exact `# FROM generate_einsum (meson_3pt)` format. The watermark IS present as a substring, so this is cosmetic, but deviates from the tool's expected output.
+================================================================================
+[Executor] [submit_test:v1] stage start! 🚀
+[Executor] [submit_test] submit_script=/public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1/submit_test.sh
+[Executor] [submit_test:v1] stage done! ✅ | ok=True | job_id=116289130
+[Queue] Waiting for test job output...
+
+==================== [ Slurm Queue ] ====================
+Current state: submitted, but Job 116289130 is not yet visible in this `squeue` query
+
+========== [ Workflow Completed ] ==========
+[Run dir] Path: /public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11
+[Status] Completed
+[Trajectory] File saved to: /public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/trajectory_full.json
+{
+  "planner_version": 1,
+  "executor_version": 1,
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 116289130",
+      "stderr": "",
+      "job_id": "116289130"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "116289130",
+      "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1/test_116289130.out",
+      "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1/test_116289130.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 1.794e+03 us per call\n                     free     =     0.000 secs (  0.009%),\t with        5 calls at 1.400e+00 us per call\n        total accounted       =     0.059 secs ( 79.412%)\n        total missing         =     0.015 secs ( 20.588%)\n\n             invertQuda Total time =    50.655 secs\n                     init     =     0.286 secs (  0.564%),\t with     3578 calls at 7.979e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with      144 calls at 5.139e-01 us per call\n                  compute     =    45.236 secs ( 89.302%),\t with      182 calls at 2.485e+05 us per call\n                 epilogue     =     0.223 secs (  0.440%),\t with      144 calls at 1.547e+03 us per call\n                     free     =     0.001 secs (  0.001%),\t with      747 calls at 9.719e-01 us per call\n        total accounted       =    45.745 secs ( 90.307%)\n        total missing         =     4.910 secs (  9.693%)\n\n     invertMultiSrcQuda Total time =    20.181 secs\n                     init     =     0.130 secs (  0.644%),\t with    12770 calls at 1.017e+01 us per call\n                 preamble     =     2.012 secs (  9.971%),\t with     3845 calls at 5.233e+02 us per call\n                  compute     =    17.859 secs ( 88.495%),\t with    37153 calls at 4.807e+02 us per call\n                 epilogue     =     0.093 secs (  0.461%),\t with      997 calls at 9.329e+01 us per call\n                     free     =     0.001 secs (  0.004%),\t with     1491 calls at 5.634e-01 us per call\n                    eigen     =     0.018 secs (  0.087%),\t with     3118 calls at 5.658e+00 us per call\n        total accounted       =    20.113 secs ( 99.662%)\n        total missing         =     0.068 secs (  0.338%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.105 secs\n                     init     =     0.001 secs (  1.368%),\t with        2 calls at 7.165e+02 us per call\n                  compute     =     0.006 secs (  6.125%),\t with        1 calls at 6.414e+03 us per call\n                    comms     =     0.058 secs ( 55.592%),\t with        1 calls at 5.822e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.066 secs ( 63.086%)\n        total missing         =     0.039 secs ( 36.914%)\n\n                endQuda Total time =     0.027 secs\n                     free     =     0.000 secs (  0.068%),\t with       11 calls at 1.636e+00 us per call\n        total accounted       =     0.000 secs (  0.068%)\n        total missing         =     0.026 secs ( 99.932%)\n\n       initQuda-endQuda Total time =    77.116 secs\n\n                   QUDA Total time =    75.705 secs\n                 download     =     0.075 secs (  0.099%),\t with        7 calls at 1.068e+04 us per call\n                   upload     =     0.002 secs (  0.003%),\t with        1 calls at 2.108e+03 us per call\n                     init     =     4.973 secs (  6.569%),\t with    16433 calls at 3.026e+02 us per call\n                 preamble     =     2.013 secs (  2.659%),\t with     3989 calls at 5.046e+02 us per call\n                  compute     =    63.161 secs ( 83.431%),\t with    37364 calls at 1.690e+03 us per call\n                    comms     =     0.078 secs (  0.103%),\t with        9 calls at 8.690e+03 us per call\n                 epilogue     =     0.316 secs (  0.417%),\t with     1141 calls at 2.768e+02 us per call\n                     free     =     0.002 secs (  0.002%),\t with     2270 calls at 7.198e-01 us per call\n                    eigen     =     0.018 secs (  0.023%),\t with     3118 calls at 5.672e+00 us per call\n        total accounted       =    70.637 secs ( 93.305%)\n        total missing         =     5.068 secs (  6.695%)\n\nDevice memory used = 3662.2 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 147.2 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 116289130 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "116289130",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "116289130",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "116289130|COMPLETED|0:0\n116289130.batch|COMPLETED|0:0\n116289130.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u tangmen",
+      "returncode": 0,
+      "stderr": "",
+      "user": "tangmen",
+      "job_count": 0,
+      "job_found": false,
+      "submitted_job_id": "116289130",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+        "stderr": ""
+      },
+      "squeue_jobs": [],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 116289130",
+          "stderr": "",
+          "job_id": "116289130"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "116289130",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1/test_116289130.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1/test_116289130.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 1.794e+03 us per call\n                     free     =     0.000 secs (  0.009%),\t with        5 calls at 1.400e+00 us per call\n        total accounted       =     0.059 secs ( 79.412%)\n        total missing         =     0.015 secs ( 20.588%)\n\n             invertQuda Total time =    50.655 secs\n                     init     =     0.286 secs (  0.564%),\t with     3578 calls at 7.979e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with      144 calls at 5.139e-01 us per call\n                  compute     =    45.236 secs ( 89.302%),\t with      182 calls at 2.485e+05 us per call\n                 epilogue     =     0.223 secs (  0.440%),\t with      144 calls at 1.547e+03 us per call\n                     free     =     0.001 secs (  0.001%),\t with      747 calls at 9.719e-01 us per call\n        total accounted       =    45.745 secs ( 90.307%)\n        total missing         =     4.910 secs (  9.693%)\n\n     invertMultiSrcQuda Total time =    20.181 secs\n                     init     =     0.130 secs (  0.644%),\t with    12770 calls at 1.017e+01 us per call\n                 preamble     =     2.012 secs (  9.971%),\t with     3845 calls at 5.233e+02 us per call\n                  compute     =    17.859 secs ( 88.495%),\t with    37153 calls at 4.807e+02 us per call\n                 epilogue     =     0.093 secs (  0.461%),\t with      997 calls at 9.329e+01 us per call\n                     free     =     0.001 secs (  0.004%),\t with     1491 calls at 5.634e-01 us per call\n                    eigen     =     0.018 secs (  0.087%),\t with     3118 calls at 5.658e+00 us per call\n        total accounted       =    20.113 secs ( 99.662%)\n        total missing         =     0.068 secs (  0.338%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.105 secs\n                     init     =     0.001 secs (  1.368%),\t with        2 calls at 7.165e+02 us per call\n                  compute     =     0.006 secs (  6.125%),\t with        1 calls at 6.414e+03 us per call\n                    comms     =     0.058 secs ( 55.592%),\t with        1 calls at 5.822e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.066 secs ( 63.086%)\n        total missing         =     0.039 secs ( 36.914%)\n\n                endQuda Total time =     0.027 secs\n                     free     =     0.000 secs (  0.068%),\t with       11 calls at 1.636e+00 us per call\n        total accounted       =     0.000 secs (  0.068%)\n        total missing         =     0.026 secs ( 99.932%)\n\n       initQuda-endQuda Total time =    77.116 secs\n\n                   QUDA Total time =    75.705 secs\n                 download     =     0.075 secs (  0.099%),\t with        7 calls at 1.068e+04 us per call\n                   upload     =     0.002 secs (  0.003%),\t with        1 calls at 2.108e+03 us per call\n                     init     =     4.973 secs (  6.569%),\t with    16433 calls at 3.026e+02 us per call\n                 preamble     =     2.013 secs (  2.659%),\t with     3989 calls at 5.046e+02 us per call\n                  compute     =    63.161 secs ( 83.431%),\t with    37364 calls at 1.690e+03 us per call\n                    comms     =     0.078 secs (  0.103%),\t with        9 calls at 8.690e+03 us per call\n                 epilogue     =     0.316 secs (  0.417%),\t with     1141 calls at 2.768e+02 us per call\n                     free     =     0.002 secs (  0.002%),\t with     2270 calls at 7.198e-01 us per call\n                    eigen     =     0.018 secs (  0.023%),\t with     3118 calls at 5.672e+00 us per call\n        total accounted       =    70.637 secs ( 93.305%)\n        total missing         =     5.068 secs (  6.695%)\n\nDevice memory used = 3662.2 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 147.2 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 116289130 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "116289130",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "116289130",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "116289130|COMPLETED|0:0\n116289130.batch|COMPLETED|0:0\n116289130.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "116289130",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/3pt/result_ds_meson/20260701_040719/task_11/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  }
+}

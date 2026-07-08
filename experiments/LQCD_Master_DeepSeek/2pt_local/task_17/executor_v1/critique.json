@@ -1,0 +1,10 @@
+{
+  "summary": "The code is structurally sound and follows PyQUDA conventions correctly. The generate_einsum watermark is present, the physics (Cg5 diquark, P_plus projector, ssc flavor assignment) is correct, and all PyQUDA API calls follow the reference patterns. Two minor discrepancies with the approved plan (charm solver type, convergence check) and one output naming deviation warrant attention but are not blocking.",
+  "errors": [],
+  "warnings": [
+    "Charm solver type discrepancy: the approved plan specifies 'CG solver' for the charm quark, but the code calls core.getClover(..., None) which defaults to BiCGStab (the non-multigrid fallback in PyQUDA). BiCGStab is appropriate for heavy quarks, but this differs from the plan's explicit 'CG' specification. Confirm whether BiCGStab is acceptable or if a true CG solver invocation is needed.",
+    "Missing convergence check for charm propagator: the plan states 'A convergence check should be performed; if the solver fails to reach tolerance within maxiter, the inversion should be flagged and retried.' The code calls core.invertPropagator() but does not inspect the solver's convergence status in Python. QUDA prints residual history to stdout, so the user can monitor logs, but there is no programmatic failure detection.",
+    "Output file naming deviates from plan: the plan specifies './omega_c0_2pt_result.txt' (single file), but the code writes './omega_c0_2pt_result_{n_cfg}.txt' (per-config files). For SLURM array jobs this is the correct approach and avoids overwrites, but it contradicts the plan's output specification."
+  ],
+  "notes": "The contraction code carries the '# FROM generate_einsum (baryon_2pt)' watermark and is trusted. The two-topology sign pattern (-1, +1) matches the expected Wick structure for identical strange quarks in the diquark. Output format uses two columns (real, imag) per time slice, which is the standard representation for complex correlator data."
+}

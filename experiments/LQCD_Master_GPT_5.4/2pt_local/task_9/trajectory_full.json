@@ -1,0 +1,281 @@
+{
+  "mode": "normal",
+  "task": "Calculate the two-point function of a proton.\nUse the point source at position [0,0,0,0].\nInvert all propagators using stout-smeared gauge links with parameters (1, 0.125, 4).\nUse the projector Tmat = (I + gamma_t) / 2, to extract the positive parity channel.\nSave the final result without any header or extra text to a txt file in the run directory.",
+  "run_dir": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_9",
+  "started_at": "2026-06-07T15:21:03.615825",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "task:\n  name: proton_two_point_function_point_source\n  description: Compute the proton two-point correlator in the positive-parity channel from a single light point-to-all propagator sourced at [0, 0, 0, 0], using stout-smeared gauge links for the inversion, and write the zero-momentum projected correlator to a plain txt file in the run directory with no header or extra text.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: proton_2pt_positive_parity_p0\n      type: baryon_2pt\n      name: Zero-momentum proton two-point correlator with positive-parity projection\n\n  hadrons:\n    - id: proton\n      name: proton\n      type: baryon\n      flavor: uud\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (u^{Ta} C gamma_5 d^b) u^c\n      subtype: positive_parity_projected_local_2pt\n\n  propagators:\n    - id: prop_l_point_src\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_stout_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-08\n        maxiter: 10000\n        notes: Use periodic spatial and anti-periodic temporal fermion boundary conditions. On this ensemble u and d are treated as degenerate light quarks (mu=md), so one light propagator object is reused for all three uud lines in the proton contraction. Strange and charm masses are ensemble metadata only and are not inverted in this task.\n      sink:\n        id: point_sink\n        type: point\n\nmeasurement:\n  correlators:\n    - id: proton_2pt_measurement\n      type: baryon_2pt\n      propagator: prop_l_point_src\n      observable: proton_2pt_positive_parity_p0\n      contraction:\n        baryon_operator: proton\n        projector: Tmat = (I + gamma_t) / 2\n        gamma_t_definition: gamma_4\n        wick_structure: standard proton baryon 2pt with two uud contraction topologies\n        momentum_projection: sum over all sink spatial sites at fixed t to obtain p = [0, 0, 0]\n        propagator_reuse: single light propagator reused for u, d, u lines by isospin symmetry\n      execution:\n        spatial_sum_required: true\n        mpi_gather_required: true\n        time_slices: all 72 sink times\n        expected_output_per_t: projected complex correlator C(t)\n      validation:\n        - Verify the projector is implemented with gamma_t = gamma_4.\n        - Verify the produced correlator is available for all t = 0,...,71 after spatial sum and MPI gather.\n        - Check that Im[C(t)] is consistent with zero within numerical precision.\n        - Check that the forward/backward baryon time dependence is nontrivial and consistent with anti-periodic fermion temporal boundary conditions.\n\noutput:\n  format: other\n  metadata: false\n  filename: proton_2pt.txt\n  location: run_directory\n  text_layout:\n    header: none\n    columns:\n      - t\n      - Re_C_t\n      - Im_C_t\n    rows: one row per sink time slice after spatial summation and MPI gather\n\nextras:\n  - Zero momentum is taken as the intended interpretation of the unspecified proton 2pt task and is implemented by the sink spatial sum at each t.\n  - The calculation uses a local point-source and point-sink proton correlator because only the source was fixed by the task and no sink smearing was requested.\n  - This local baryon correlator is executable as requested but may have larger excited-state contamination than a smeared-sink design.\n  - Use the standard baryon 2pt contraction chain and executor-side generate_einsum for the proton channel.\n\nfreeform_plan: |\n  Standard task mode is used because this is a hadron two-point correlator calculation following the usual hadron -> propagator -> correlator chain.",
+      "summary_md": "This revised plan keeps the original proton-spectroscopy objective but makes the deliverable and execution chain explicit.\n\nIt computes the **positive-parity proton two-point function** using the standard local proton interpolating operator\n\\(\\epsilon^{abc}(u^{Ta} C\\gamma_5 d^b)u^c\\), a **point source at [0,0,0,0]**, and the requested projector\n\\(T_{\\mathrm{mat}}=(I+\\gamma_t)/2\\) with **\\(\\gamma_t \\equiv \\gamma_4\\)**.\nThe gauge links used in the light-quark inversions are **stout smeared** with the requested parameters interpreted as **(n_steps, rho, ndim) = (1, 0.125, 4)**.\n\nTo close the observable-to-output chain rigorously, the plan now states that the produced observable is the **zero-momentum projected correlator**\n\\(C(t)\\), obtained by performing the standard proton baryon 2pt contraction, summing over all sink spatial sites at fixed Euclidean time, and then gathering the result across MPI ranks. Since the task did not explicitly specify momentum, **\\(\\vec p=0\\)** is documented as an interpretation choice rather than left implicit.\n\nThe propagator content is tightened: only the **light clover propagator** is inverted for this task. The plan explicitly states the physics assumption that **u and d are treated as degenerate light quarks on this ensemble**, so the same light propagator is reused for all three uud lines. Strange and charm masses remain in the ensemble metadata for consistency, but are marked as **unused in this calculation**.\n\nThe solver target was relaxed from an unnecessarily aggressive residual to a more standard **1e-8** for a production proton 2pt, improving executability without changing the requested physics.\n\nThe output is now fully specified: write a plain text file named **`proton_2pt.txt`** in the **run directory**, with **no header**, and with one row per time slice containing:\n\n` t   Re[C(t)]   Im[C(t)] `\n\nFinally, the plan now includes minimal validation checks: confirm the projector convention, verify that all 72 time slices are produced after the spatial sum and MPI gather, check that the imaginary part is numerically negligible, and confirm the expected nontrivial forward/backward baryon time structure. It also explicitly notes the scientific limitation that a **point-source/point-sink local proton correlator** will generally have more excited-state contamination than a smeared-sink setup.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "task:\n  name: proton_two_point_function_point_source\n  description: Compute the zero-momentum proton two-point correlation function in the positive-parity channel using a point source at [0, 0, 0, 0], with light-quark inversions performed on stout-smeared gauge links, and save the final correlator as plain text in the run directory.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: proton_2pt_positive_parity\n      type: baryon_2pt\n      name: Proton two-point correlator with positive-parity projection\n\n  hadrons:\n    - id: proton\n      name: proton\n      type: baryon\n      flavor: uud\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (u^{Ta} C gamma_5 d^b) u^c\n      subtype: positive_parity_ground_state\n\n  propagators:\n    - id: prop_l_point_src\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_stout_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 10000\n        notes: Use anti-periodic temporal and periodic spatial fermion boundary conditions; reuse the same light propagator for both u and d lines by isospin symmetry.\n      sink:\n        id: point_sink\n        type: point\n\nmeasurement:\n  correlators:\n    - id: proton_2pt_measurement\n      type: baryon_2pt\n      propagator: prop_l_point_src\n      observable: proton_2pt_positive_parity\n\noutput:\n  format: other\n  metadata: false\n\nextras:\n  - Apply the spin projector Tmat = (I + gamma_t) / 2 during the proton two-point contraction.\n  - Generate only the final zero-momentum proton correlator as plain text with no header.\n  - Write the txt output file into the run directory.\n  - Use the standard baryon 2pt contraction chain and executor-side generate_einsum for the proton channel.\n\nfreeform_plan: |\n  Standard task mode is used because this is a hadron two-point correlator calculation following the usual hadrons -> propagators -> correlators chain.\n",
+        "summary_md": "Core physics objective: compute the proton two-point correlation function for spectroscopy, specifically the positive-parity proton channel. This is a standard baryon 2pt task, not a gauge-only observable and not a 3pt matrix-element problem.\n\nPhysics content extracted from the request:\n- Observable: proton 2pt correlator.\n- Hadron/state: proton with flavor structure uud.\n- Interpolating operator: the standard local proton operator, epsilon^{abc}(u^T C gamma_5 d)u.\n- Momentum: not explicitly requested, so the conservative standard choice is zero momentum, [0,0,0].\n- Correlator type: baryon two-point function.\n- Parity projection: use Tmat = (I + gamma_t)/2, i.e. the usual positive-parity projector in Euclidean time.\n- Source strategy: one point source fixed at [0,0,0,0].\n- Propagators: only one light-quark propagator object is needed in practice, reused for both u and d lines under isospin symmetry.\n\nNumerical strategy:\n- Read the specified C24P29 ensemble configuration 10000.\n- Apply stout smearing to the gauge links used in the Dirac inversions with parameters interpreted in PyQUDA-style order as (n_steps, rho, ndim) = (1, 0.125, 4), matching the user's tuple (1, 0.125, 4).\n- Invert the light clover Dirac operator with quark mass -0.277 and clover coefficient 1.160920226.\n- Construct the proton 2pt correlator from the standard baryon contraction and apply the positive-parity projector.\n- Sum over sink spatial sites to project to zero momentum.\n- Save the final correlator as plain text in the run directory, with no header or extra text.\n\nReasonable completions I made because the user did not specify them explicitly:\n- Chose zero momentum, since proton spectroscopy with a fixed point source and parity projection normally targets the rest-frame ground state.\n- Used a point sink, since the request only specified a point source and did not ask for sink smearing or correlator matrices.\n- Set a conservative solver tolerance of 1e-12 and maxiter 10000 for a production-quality baryon 2pt inversion plan.\n- Interpreted gamma_t as the Euclidean temporal gamma matrix gamma_4.\n- Kept output format as plain text and metadata disabled to satisfy the no-header/no-extra-text requirement.\n\nRequirement satisfaction check:\n- Calculation category identified correctly: spectroscopy / baryon_2pt.\n- Core physical objects extracted: proton, uud, 2pt, parity projector, zero momentum, light propagator.\n- Numerical scheme provided and executable.\n- Missing details completed conservatively.\n- Ensemble block inserted exactly from the provided facts.\n- No placeholders remain in the YAML.\n- Since no web sources were parsed, citations are empty.",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [
+          "The plan quietly assumes zero momentum ('conservative standard choice') even though the original task never states a momentum projection. For a proton two-point function this is usually acceptable, but as written it is an unverified completion rather than an explicit task match. The plan should state that the observable being produced is the zero-momentum projected correlator and that this is a chosen interpretation of the task.",
+          "The plan specifies only a generic 'measurement' block with 'standard baryon 2pt contraction chain' but does not close the measurement definition at the executable level: it does not state the actual sink spatial sum / time-dependent correlator structure, the need to gather over spatial volume after contraction, or the required txt row layout. For this task, closure of the observable-to-output chain matters because the deliverable is the final proton correlator in a txt file.",
+          "Output specification is underspecified and partially inconsistent with the task. The task explicitly asks for a txt file in the run directory with no header or extra text, but the plan leaves 'output.format: other' instead of explicitly fixing txt output and does not define the exact columns to be written.",
+          "The plan hardcodes a very tight solver tolerance (1e-12) without justification from the task or ensemble context. That is not a correctness improvement by itself and may be unnecessarily expensive for a single proton 2pt on this ensemble; the chosen tolerance should be tied to the intended observable precision and solver feasibility.",
+          "The source/sink design is incomplete for a baryon spectroscopy calculation: the plan fixes a point source because requested, but also silently fixes a point sink and does not acknowledge that this choice implies a local point-to-all correlator with poor overlap and larger excited-state contamination than a smeared sink. Even if the task only asks for the correlator, this is a scientifically relevant limitation that should be made explicit.",
+          "The plan relies on isospin symmetry to reuse one light propagator for u and d, which is fine for this ensemble if mu=md, but the plan does not explicitly connect this assumption to the ensemble metadata or note it as a physics assumption. For peer-review quality, this should be declared rather than left implicit.",
+          "The ensemble block includes strange and charm masses that are irrelevant to the requested proton 2pt. That is not fatal, but it obscures the minimal propagator content and increases the risk of implementation confusion because only the light clover operator is actually needed.",
+          "The plan does not mention any validation observable or sanity check such as verifying the correlator reality pattern, forward/backward baryon behavior, projector consistency, or successful reproduction of expected positive-parity dominance. For baryon 2pt production, at least minimal validation is needed to ensure the contraction and projector were applied correctly."
+        ],
+        "risks": [
+          "If the executor interprets the underspecified output block too loosely, the run may produce a file format that does not satisfy the task requirement of plain txt with no header, or may omit the time index needed for downstream analysis.",
+          "Using a point source and point sink on a proton channel is numerically feasible but carries substantial excited-state contamination and poor overlap with the ground state. If the result is later interpreted as a clean ground-state signal without caveat, scientific credibility is weakened.",
+          "The very tight residual target may increase solve cost significantly without a demonstrated need, which is a real execution risk if the run environment is constrained or if the chosen multigrid setup does not converge robustly at that tolerance.",
+          "Because the plan does not explicitly specify the contraction/output closure, there is risk of computing a site-local baryon block but failing to perform the correct zero-momentum spatial summation and MPI gather, yielding an incorrect observable despite otherwise correct inversions.",
+          "The positive-parity projector alone does not remove backward opposite-parity contamination in a finite-T baryon correlator; if later analysis ignores this structure, extracted physics from the resulting correlator may be biased.",
+          "If the isospin-degeneracy assumption is not actually consistent with how the ensemble is configured in code, reusing a single light propagator for both u and d could become a silent physics mismatch."
+        ],
+        "revision_instructions": [
+          "Make the task match explicit: state directly that the deliverable is the zero-momentum proton two-point correlator C(t) obtained by summing the contracted proton sink over all spatial sites at fixed t, and mark zero momentum as an interpretation choice if it was not explicitly requested.",
+          "Replace the vague output block with an explicit txt specification: file suffix .txt, saved in the run directory, no header, and exact row content such as 't  Re[C(t)]  Im[C(t)]' or another clearly defined minimal column convention.",
+          "Close the measurement chain explicitly: define that one light point-to-all propagator from [0,0,0,0] is used for all three uud lines under mu=md isospin symmetry, the proton baryon 2pt contraction with Tmat=(I+gamma_t)/2 is performed, the correlator is summed over sink spatial sites for p=0, and then gathered across MPI ranks before writing.",
+          "Justify or relax the solver tolerance. Either explain why 1e-12 is required for this specific baryon 2pt production, or choose a more standard production tolerance consistent with the ensemble and expected statistical precision.",
+          "Acknowledge the source/sink limitation explicitly: because the task fixes a point source and does not request smearing, the plan will produce a local point-sink proton correlator with potentially larger excited-state contamination. This should be documented as a measurement limitation, not left implicit.",
+          "Remove irrelevant propagator content from the operative plan section or explicitly state that strange/charm masses are ensemble metadata only and are unused in this task, so the implementation cannot mistakenly invert unnecessary flavors.",
+          "Add minimal validation requirements: check that the projected correlator is produced for all t, verify the expected nontrivial forward/backward baryon structure and near-reality of C(t) within numerical noise, and confirm that the projector uses gamma_t=gamma_4 consistently.",
+          "State the physics assumption behind propagator reuse explicitly: u and d are treated as degenerate light quarks on this ensemble, so one light propagator object is reused for both flavors in the proton contraction."
+        ]
+      },
+      "rewrite_payload": {
+        "plan_yaml": "task:\n  name: proton_two_point_function_point_source\n  description: Compute the proton two-point correlator in the positive-parity channel from a single light point-to-all propagator sourced at [0, 0, 0, 0], using stout-smeared gauge links for the inversion, and write the zero-momentum projected correlator to a plain txt file in the run directory with no header or extra text.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: proton_2pt_positive_parity_p0\n      type: baryon_2pt\n      name: Zero-momentum proton two-point correlator with positive-parity projection\n\n  hadrons:\n    - id: proton\n      name: proton\n      type: baryon\n      flavor: uud\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (u^{Ta} C gamma_5 d^b) u^c\n      subtype: positive_parity_projected_local_2pt\n\n  propagators:\n    - id: prop_l_point_src\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_stout_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-08\n        maxiter: 10000\n        notes: Use periodic spatial and anti-periodic temporal fermion boundary conditions. On this ensemble u and d are treated as degenerate light quarks (mu=md), so one light propagator object is reused for all three uud lines in the proton contraction. Strange and charm masses are ensemble metadata only and are not inverted in this task.\n      sink:\n        id: point_sink\n        type: point\n\nmeasurement:\n  correlators:\n    - id: proton_2pt_measurement\n      type: baryon_2pt\n      propagator: prop_l_point_src\n      observable: proton_2pt_positive_parity_p0\n      contraction:\n        baryon_operator: proton\n        projector: Tmat = (I + gamma_t) / 2\n        gamma_t_definition: gamma_4\n        wick_structure: standard proton baryon 2pt with two uud contraction topologies\n        momentum_projection: sum over all sink spatial sites at fixed t to obtain p = [0, 0, 0]\n        propagator_reuse: single light propagator reused for u, d, u lines by isospin symmetry\n      execution:\n        spatial_sum_required: true\n        mpi_gather_required: true\n        time_slices: all 72 sink times\n        expected_output_per_t: projected complex correlator C(t)\n      validation:\n        - Verify the projector is implemented with gamma_t = gamma_4.\n        - Verify the produced correlator is available for all t = 0,...,71 after spatial sum and MPI gather.\n        - Check that Im[C(t)] is consistent with zero within numerical precision.\n        - Check that the forward/backward baryon time dependence is nontrivial and consistent with anti-periodic fermion temporal boundary conditions.\n\noutput:\n  format: other\n  metadata: false\n  filename: proton_2pt.txt\n  location: run_directory\n  text_layout:\n    header: none\n    columns:\n      - t\n      - Re_C_t\n      - Im_C_t\n    rows: one row per sink time slice after spatial summation and MPI gather\n\nextras:\n  - Zero momentum is taken as the intended interpretation of the unspecified proton 2pt task and is implemented by the sink spatial sum at each t.\n  - The calculation uses a local point-source and point-sink proton correlator because only the source was fixed by the task and no sink smearing was requested.\n  - This local baryon correlator is executable as requested but may have larger excited-state contamination than a smeared-sink design.\n  - Use the standard baryon 2pt contraction chain and executor-side generate_einsum for the proton channel.\n\nfreeform_plan: |\n  Standard task mode is used because this is a hadron two-point correlator calculation following the usual hadron -> propagator -> correlator chain.\n",
+        "summary_md": "This revised plan keeps the original proton-spectroscopy objective but makes the deliverable and execution chain explicit.\n\nIt computes the **positive-parity proton two-point function** using the standard local proton interpolating operator\n\\(\\epsilon^{abc}(u^{Ta} C\\gamma_5 d^b)u^c\\), a **point source at [0,0,0,0]**, and the requested projector\n\\(T_{\\mathrm{mat}}=(I+\\gamma_t)/2\\) with **\\(\\gamma_t \\equiv \\gamma_4\\)**.\nThe gauge links used in the light-quark inversions are **stout smeared** with the requested parameters interpreted as **(n_steps, rho, ndim) = (1, 0.125, 4)**.\n\nTo close the observable-to-output chain rigorously, the plan now states that the produced observable is the **zero-momentum projected correlator**\n\\(C(t)\\), obtained by performing the standard proton baryon 2pt contraction, summing over all sink spatial sites at fixed Euclidean time, and then gathering the result across MPI ranks. Since the task did not explicitly specify momentum, **\\(\\vec p=0\\)** is documented as an interpretation choice rather than left implicit.\n\nThe propagator content is tightened: only the **light clover propagator** is inverted for this task. The plan explicitly states the physics assumption that **u and d are treated as degenerate light quarks on this ensemble**, so the same light propagator is reused for all three uud lines. Strange and charm masses remain in the ensemble metadata for consistency, but are marked as **unused in this calculation**.\n\nThe solver target was relaxed from an unnecessarily aggressive residual to a more standard **1e-8** for a production proton 2pt, improving executability without changing the requested physics.\n\nThe output is now fully specified: write a plain text file named **`proton_2pt.txt`** in the **run directory**, with **no header**, and with one row per time slice containing:\n\n` t   Re[C(t)]   Im[C(t)] `\n\nFinally, the plan now includes minimal validation checks: confirm the projector convention, verify that all 72 time slices are produced after the spatial sum and MPI gather, check that the imaginary part is numerically negligible, and confirm the expected nontrivial forward/backward baryon time structure. It also explicitly notes the scientific limitation that a **point-source/point-sink local proton correlator** will generally have more excited-state contamination than a smeared-sink setup.",
+        "citations": []
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": []
+      }
+    }
+  },
+  "executor": {
+    "version": 1,
+    "bundle": {
+      "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_9/executor_v1/main.py",
+      "test_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_9/executor_v1/submit_test.sh",
+      "full_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_9/executor_v1/submit_full.sh",
+      "static_analysis_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_9/executor_v1/static_analysis.json",
+      "critique_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_9/executor_v1/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "Implementation is broadly aligned with the approved proton 2pt task and no clear execution-blocking errors were identified in static analysis.",
+        "errors": [],
+        "warnings": [
+          "The shell submission scripts contain substantial environment and execution setup beyond the minimal mpirun/resource_path/config-number pattern; this is a structural risk relative to the target flat PyQUDA workflow and may reduce portability across batch environments.",
+          "main.py uses a try/except fallback from core.getClover(...) to core.getDirac(...). If this fallback resolves to a non-clover operator on the target installation, it would deviate from the approved clover-solver plan; this needs human confirmation against the local PyQUDA API."
+        ],
+        "notes": "Contraction code in main.py is watermarked '# FROM generate_einsum (baryon_2pt)' and is therefore treated as trusted per review policy. Output format, point source, stout-smeared inversion gauge, positive-parity projector Tmat=(I+gamma_t)/2 with gamma_t=gamma_4, and txt save path all match the stated task."
+      }
+    },
+    "critique": {
+      "summary": "Implementation is broadly aligned with the approved proton 2pt task and no clear execution-blocking errors were identified in static analysis.",
+      "errors": [],
+      "warnings": [
+        "The shell submission scripts contain substantial environment and execution setup beyond the minimal mpirun/resource_path/config-number pattern; this is a structural risk relative to the target flat PyQUDA workflow and may reduce portability across batch environments.",
+        "main.py uses a try/except fallback from core.getClover(...) to core.getDirac(...). If this fallback resolves to a non-clover operator on the target installation, it would deviate from the approved clover-solver plan; this needs human confirmation against the local PyQUDA API."
+      ],
+      "notes": "Contraction code in main.py is watermarked '# FROM generate_einsum (baryon_2pt)' and is therefore treated as trusted per review policy. Output format, point source, stout-smeared inversion gauge, positive-parity projector Tmat=(I+gamma_t)/2 with gamma_t=gamma_4, and txt save path all match the stated task."
+    },
+    "mode": "generate_only",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_9/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 114970188",
+      "stderr": "",
+      "job_id": "114970188"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "114970188",
+      "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_9/executor_v1/test_114970188.out",
+      "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_9/executor_v1/test_114970188.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 1.958e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.024 secs ( 71.313%)\n        total missing         =     0.010 secs ( 28.687%)\n\n             invertQuda Total time =    19.809 secs\n                     init     =     0.108 secs (  0.544%),\t with     1206 calls at 8.935e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       48 calls at 4.583e-01 us per call\n                  compute     =    17.805 secs ( 89.882%),\t with       62 calls at 2.872e+05 us per call\n                 epilogue     =     0.074 secs (  0.374%),\t with       48 calls at 1.542e+03 us per call\n                     free     =     0.000 secs (  0.001%),\t with      249 calls at 7.831e-01 us per call\n        total accounted       =    17.987 secs ( 90.800%)\n        total missing         =     1.822 secs (  9.200%)\n\n     invertMultiSrcQuda Total time =     4.926 secs\n                     init     =     0.046 secs (  0.929%),\t with     3535 calls at 1.294e+01 us per call\n                 preamble     =     0.492 secs (  9.982%),\t with      961 calls at 5.117e+02 us per call\n                  compute     =     4.329 secs ( 87.884%),\t with     9164 calls at 4.724e+02 us per call\n                 epilogue     =     0.030 secs (  0.607%),\t with      252 calls at 1.187e+02 us per call\n                     free     =     0.000 secs (  0.006%),\t with      497 calls at 5.614e-01 us per call\n                    eigen     =     0.004 secs (  0.087%),\t with      769 calls at 5.551e+00 us per call\n        total accounted       =     4.901 secs ( 99.494%)\n        total missing         =     0.025 secs (  0.506%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.103 secs\n                     init     =     0.001 secs (  1.141%),\t with        2 calls at 5.870e+02 us per call\n                  compute     =     0.004 secs (  4.286%),\t with        1 calls at 4.410e+03 us per call\n                    comms     =     0.055 secs ( 53.439%),\t with        1 calls at 5.499e+04 us per call\n                     free     =     0.000 secs (  0.002%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.061 secs ( 58.868%)\n        total missing         =     0.042 secs ( 41.132%)\n\n                endQuda Total time =     0.049 secs\n                     free     =     0.000 secs (  0.032%),\t with       11 calls at 1.455e+00 us per call\n        total accounted       =     0.000 secs (  0.032%)\n        total missing         =     0.049 secs ( 99.968%)\n\n       initQuda-endQuda Total time =    31.081 secs\n\n                   QUDA Total time =    29.576 secs\n                 download     =     0.049 secs (  0.166%),\t with        3 calls at 1.639e+04 us per call\n                   upload     =     0.002 secs (  0.007%),\t with        1 calls at 2.064e+03 us per call\n                     init     =     4.738 secs ( 16.018%),\t with     4778 calls at 9.915e+02 us per call\n                 preamble     =     0.492 secs (  1.663%),\t with     1009 calls at 4.874e+02 us per call\n                  compute     =    22.161 secs ( 74.930%),\t with     9237 calls at 2.399e+03 us per call\n                    comms     =     0.060 secs (  0.202%),\t with        3 calls at 1.994e+04 us per call\n                 epilogue     =     0.104 secs (  0.352%),\t with      300 calls at 3.466e+02 us per call\n                     free     =     0.001 secs (  0.002%),\t with      764 calls at 6.558e-01 us per call\n                    eigen     =     0.004 secs (  0.014%),\t with      769 calls at 5.554e+00 us per call\n        total accounted       =    27.610 secs ( 93.354%)\n        total missing         =     1.966 secs (  6.646%)\n\nDevice memory used = 3319.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 114970188 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "114970188",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "114970188",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "114970188|COMPLETED|0:0\n114970188.batch|COMPLETED|0:0\n114970188.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u xywangsjtu",
+      "returncode": 0,
+      "stderr": "",
+      "user": "xywangsjtu",
+      "job_count": 0,
+      "job_found": false,
+      "submitted_job_id": "114970188",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+        "stderr": ""
+      },
+      "squeue_jobs": [],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_9/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_9/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_9/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 114970188",
+          "stderr": "",
+          "job_id": "114970188"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "114970188",
+          "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_9/executor_v1/test_114970188.out",
+          "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_9/executor_v1/test_114970188.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 1.958e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.024 secs ( 71.313%)\n        total missing         =     0.010 secs ( 28.687%)\n\n             invertQuda Total time =    19.809 secs\n                     init     =     0.108 secs (  0.544%),\t with     1206 calls at 8.935e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       48 calls at 4.583e-01 us per call\n                  compute     =    17.805 secs ( 89.882%),\t with       62 calls at 2.872e+05 us per call\n                 epilogue     =     0.074 secs (  0.374%),\t with       48 calls at 1.542e+03 us per call\n                     free     =     0.000 secs (  0.001%),\t with      249 calls at 7.831e-01 us per call\n        total accounted       =    17.987 secs ( 90.800%)\n        total missing         =     1.822 secs (  9.200%)\n\n     invertMultiSrcQuda Total time =     4.926 secs\n                     init     =     0.046 secs (  0.929%),\t with     3535 calls at 1.294e+01 us per call\n                 preamble     =     0.492 secs (  9.982%),\t with      961 calls at 5.117e+02 us per call\n                  compute     =     4.329 secs ( 87.884%),\t with     9164 calls at 4.724e+02 us per call\n                 epilogue     =     0.030 secs (  0.607%),\t with      252 calls at 1.187e+02 us per call\n                     free     =     0.000 secs (  0.006%),\t with      497 calls at 5.614e-01 us per call\n                    eigen     =     0.004 secs (  0.087%),\t with      769 calls at 5.551e+00 us per call\n        total accounted       =     4.901 secs ( 99.494%)\n        total missing         =     0.025 secs (  0.506%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.103 secs\n                     init     =     0.001 secs (  1.141%),\t with        2 calls at 5.870e+02 us per call\n                  compute     =     0.004 secs (  4.286%),\t with        1 calls at 4.410e+03 us per call\n                    comms     =     0.055 secs ( 53.439%),\t with        1 calls at 5.499e+04 us per call\n                     free     =     0.000 secs (  0.002%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.061 secs ( 58.868%)\n        total missing         =     0.042 secs ( 41.132%)\n\n                endQuda Total time =     0.049 secs\n                     free     =     0.000 secs (  0.032%),\t with       11 calls at 1.455e+00 us per call\n        total accounted       =     0.000 secs (  0.032%)\n        total missing         =     0.049 secs ( 99.968%)\n\n       initQuda-endQuda Total time =    31.081 secs\n\n                   QUDA Total time =    29.576 secs\n                 download     =     0.049 secs (  0.166%),\t with        3 calls at 1.639e+04 us per call\n                   upload     =     0.002 secs (  0.007%),\t with        1 calls at 2.064e+03 us per call\n                     init     =     4.738 secs ( 16.018%),\t with     4778 calls at 9.915e+02 us per call\n                 preamble     =     0.492 secs (  1.663%),\t with     1009 calls at 4.874e+02 us per call\n                  compute     =    22.161 secs ( 74.930%),\t with     9237 calls at 2.399e+03 us per call\n                    comms     =     0.060 secs (  0.202%),\t with        3 calls at 1.994e+04 us per call\n                 epilogue     =     0.104 secs (  0.352%),\t with      300 calls at 3.466e+02 us per call\n                     free     =     0.001 secs (  0.002%),\t with      764 calls at 6.558e-01 us per call\n                    eigen     =     0.004 secs (  0.014%),\t with      769 calls at 5.554e+00 us per call\n        total accounted       =    27.610 secs ( 93.354%)\n        total missing         =     1.966 secs (  6.646%)\n\nDevice memory used = 3319.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 114970188 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "114970188",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "114970188",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "114970188|COMPLETED|0:0\n114970188.batch|COMPLETED|0:0\n114970188.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u xywangsjtu",
+          "returncode": 0,
+          "stderr": "",
+          "user": "xywangsjtu",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "114970188",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_9/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_9/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-06-07T15:23:52.620282",
+  "status": "completed"
+}

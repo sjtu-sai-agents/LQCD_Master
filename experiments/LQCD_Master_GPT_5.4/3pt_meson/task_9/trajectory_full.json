@@ -1,0 +1,308 @@
+{
+  "mode": "normal",
+  "task": "Calculate the three-point correlation function for Ds+ -> Ds+ electromagnetic transition via (c->c) vector current.\nUse the Ds+ meson with quark content anti-s c at both source and sink.\nUse the gamma_5 interpolating operator at both source and sink.\nUse the transition current \\bar{c} gamma_x c.\nUse the point source at position [0,0,0,0], zero momentum, and tseq = 8.\nInvert all propagators using stout-smeared gauge links with parameters (1, 0.125, 4).\nDo not compute the 2pt function.\nSave the final result without any header or extra text to a txt file in the run directory.",
+  "run_dir": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_meson/20260608_080509/task_9",
+  "started_at": "2026-06-08T08:56:05.369491",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "task:\n  name: Ds_plus_cc_vector_3pt_zero_momentum_smoke_test\n  description: Compute the raw connected Ds+ to Ds+ meson three-point correlator with source and sink operator sbar gamma5 c and local charm vector current cbar gamma_x c at zero source and sink momentum, using a point source at [0, 0, 0, 0], tseq = 8, and stout-smeared inversion links. This task is treated as a one-configuration raw-correlator production and code-validation run, not as a complete electromagnetic form-factor measurement, because the chosen zero-momentum kinematics with a spatial vector current component are expected to give a vanishing physical pseudoscalar-to-pseudoscalar matrix element up to lattice artifacts and statistical noise.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid: [1, 1, 1, 4]\n\nphysics:\n  observables:\n    - id: ds_cc_3pt_raw\n      type: meson_3pt\n      name: Raw connected charm-current Ds+ three-point correlator at zero momentum\n      current: cbar gamma_x c\n      momentum_transfer: [0, 0, 0]\n      connected_only: true\n      expected_continuum_behavior: For pseudoscalar to pseudoscalar at p_i = p_f = 0, the spatial vector current matrix element is expected to vanish; any nonzero signal in this single-configuration run should be interpreted as noise and/or lattice artifact rather than a physical form-factor determination.\n      notes: This observable is not the full electromagnetic matrix element. It includes only the connected charm-current insertion with spectator anti-strange quark, omits the strange-current connected contribution, omits flavor-diagonal disconnected loops, and is saved as a bare unrenormalized 3pt correlator without Z_V.\n\n  hadrons:\n    - id: ds_src\n      name: Ds+\n      type: meson\n      flavor: anti-s c\n      momentum: [0, 0, 0]\n      interpolating_operator: sbar gamma5 c\n      subtype: pseudoscalar\n    - id: ds_snk\n      name: Ds+\n      type: meson\n      flavor: anti-s c\n      momentum: [0, 0, 0]\n      interpolating_operator: sbar gamma5 c\n      subtype: pseudoscalar\n\n  propagators:\n    - id: prop_s_fwd\n      quark_flavor: strange\n      role: spectator_forward\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_s\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Strange forward propagator on stout-smeared links. Ensemble multigrid settings may be used here in the production script.\n      sink:\n        id: sink_point_s\n        type: point\n\n    - id: prop_c_fwd\n      quark_flavor: charm\n      role: current_line_forward\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_c\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward charm propagator for the source-to-current line. Heavy-quark discretization effects are not controlled in this task; this run is for raw-correlator output only. The charm solve should be validated separately rather than assuming the light-quark multigrid setup is automatically optimal.\n      sink:\n        id: sink_point_c\n        type: point\n\n    - id: prop_c_seq\n      quark_flavor: charm\n      role: sequential_charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n        sequential_source: true\n        sink_time_separation: 8\n        sink_hadron: ds_snk\n        sink_operator: sbar gamma5 c\n        sink_momentum: [0, 0, 0]\n        based_on_propagators: [prop_s_fwd, prop_c_fwd]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_c_seq\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Sequential charm inversion built from the zero-momentum Ds+ sink block at tseq = 8 with gamma5 sink interpolator. Use the same Dirac discretization as the forward charm solve; if multigrid is not stable or beneficial for charm, fall back to a standard non-multigrid Clover solve while keeping the same source, mass, and residual target.\n      sink:\n        id: sink_seq_c\n        type: other\n\nmeasurement:\n  correlators:\n    - id: c3_ds_cc_gammax_q0_tseq8_cfg10000\n      type: meson_3pt\n      propagator: prop_c_seq\n      spectator_propagator: prop_s_fwd\n      forward_current_propagator: prop_c_fwd\n      observable: ds_cc_3pt_raw\n      source_hadron: ds_src\n      sink_hadron: ds_snk\n      source_time: 0\n      sink_time: 8\n      insertion_times: [1, 2, 3, 4, 5, 6, 7]\n      source_momentum: [0, 0, 0]\n      sink_momentum: [0, 0, 0]\n      current_gamma: gamma_x\n      current_flavor_structure: cbar gamma_x c\n      sequential_source_method: true\n      omit_two_point_function: true\n      save_contact_terms: false\n      contraction_strategy: Generate the meson_3pt contraction code with generate_einsum once, using Ds+ source and sink bilinears with gamma5 and the charm vector current gamma_x, then perform only the requested three-point contraction and save the raw correlator window 1..7.\n      tool_args:\n        type: meson_3pt\n        src_antiquark: s\n        src_quark: c\n        sink_antiquark: s\n        snk_quark: c\n        current_quark: c\n        current_antiquark: c\n        gamma_src: gamma5\n        gamma_snk: gamma5\n        gamma_cur: gamma_x\n        tseq: '8'\n      interpretation_boundary: Output is a bare connected charm-current 3pt correlator only. No 2pt normalization, no plateau analysis, no full electromagnetic-current reconstruction, and no vector-current renormalization are part of this task.\n      statistics_scope: Single configuration cfg 10000 with one point source at [0,0,0,0]; treat as an integration/smoke test rather than a physics measurement.\n\noutput:\n  format: other\n  metadata: false\n  directory: .\n  filename: c3_Ds_cc_gammax_q0_cfg10000_tseq8.txt\n  file_extension: txt\n  header: false\n  include_extra_text: false\n  columns: [t_seq, t_ins, re, im]\n  notes: Save plain text rows only, one row per insertion time in 1..7, with no header and no auxiliary text. The file records the raw bare three-point correlator requested by this task.\n\nextras:\n  - raw connected charm-current correlator only\n  - expected zero signal at q=0 with gamma_x\n  - single-configuration smoke test\n  - point source at [0,0,0,0]\n  - stout smearing for all inversions\n  - no two-point correlator\n\nfreeform_plan: ''",
+      "summary_md": "## Revised plan summary\n\nThis revision keeps the requested computation intact at the implementation level: a **Ds+ \\u2192 Ds+ meson three-point correlator** with\n- source and sink interpolators \\(\\bar s\\gamma_5 c\\),\n- local current \\(\\bar c\\gamma_x c\\),\n- zero source and sink momentum,\n- point source at `[0,0,0,0]`,\n- `tseq = 8`,\n- stout-smeared inversion links `(n_steps=1, rho=0.125, ndim=4)`,\n- and **no 2pt function**.\n\nThe key correction is **interpretation**. With a pseudoscalar initial and final state at **zero momentum**, the **spatial** vector-current matrix element is expected to vanish in the continuum decomposition. Therefore this job should **not** be described as a physical electromagnetic form-factor determination. It is instead a **raw connected charm-current 3pt correlator production / code-validation run**, where any nonzero result on one configuration is to be interpreted as noise and/or lattice artifact, not as a physical signal.\n\nThe plan also now states explicitly that this is **not the full electromagnetic current**. It includes only the **connected charm-current insertion**. It does **not** include the strange connected current contribution, and it does **not** include flavor-diagonal disconnected loops. In addition, the output is a **bare unrenormalized 3pt correlator**: there is no 2pt normalization and no \\(Z_V\\) factor in this task.\n\nNumerically, the workflow remains the standard **meson sequential-source 3pt** chain:\n1. solve the forward strange propagator,\n2. solve the forward charm propagator,\n3. build the zero-momentum Ds sink block at `tseq=8`,\n4. solve the sequential charm propagator,\n5. contract with the local \\(\\gamma_x\\) current,\n6. save only the insertion-time window `t=1..7` to a plain `.txt` file with columns\n   `(t_seq, t_ins, Re, Im)` and no header.\n\nThe plan now also labels the statistics honestly: **one configuration (`cfg 10000`) and one source** make this a **smoke test**, not a credible physics measurement. Finally, it adds a heavy-quark caveat: the charm setup is used here only for raw correlator production, and no claim of controlled charm discretization systematics is made in this task.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "task:\n  name: Ds_plus_em_3pt_charm_vector\n  description: Compute the connected Ds+ to Ds+ three-point correlation function with source and sink operator sbar gamma5 c and local charm vector current cbar gamma_x c at zero momentum, using a point source at [0, 0, 0, 0], sink time separation tseq = 8, and stout-smeared inversion links.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid: [1, 1, 1, 4]\n\nphysics:\n  observables:\n    - id: ds_em_3pt_cc\n      type: meson_3pt\n      name: Ds+ electromagnetic connected charm-current three-point correlator\n      current: cbar gamma_x c\n      momentum_transfer: [0, 0, 0]\n      connected_only: true\n      notes: This is the valence connected charm-current contribution with spectator anti-strange quark; no strange-current piece and no disconnected flavor-diagonal current loops are included.\n\n  hadrons:\n    - id: ds_src\n      name: Ds+\n      type: meson\n      flavor: anti-s c\n      momentum: [0, 0, 0]\n      interpolating_operator: sbar gamma5 c\n      subtype: pseudoscalar\n    - id: ds_snk\n      name: Ds+\n      type: meson\n      flavor: anti-s c\n      momentum: [0, 0, 0]\n      interpolating_operator: sbar gamma5 c\n      subtype: pseudoscalar\n\n  propagators:\n    - id: prop_s_fwd\n      quark_flavor: strange\n      role: spectator_forward\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_s\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Clover inversion on stout-smeared gauge links with xi_0 = 1.0 and ensemble multigrid setup.\n      sink:\n        id: sink_point_s\n        type: point\n\n    - id: prop_c_fwd\n      quark_flavor: charm\n      role: current_line_forward\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_c\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward charm propagator for the source-to-current line in the Ds+ connected three-point function.\n      sink:\n        id: sink_point_c\n        type: point\n\n    - id: prop_c_seq\n      quark_flavor: charm\n      role: sequential_charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n        sequential_source: true\n        sink_time_separation: 8\n        sink_hadron: ds_snk\n        sink_operator: sbar gamma5 c\n        sink_momentum: [0, 0, 0]\n        based_on_propagators: [prop_s_fwd, prop_c_fwd]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_c_seq\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Sequential charm inversion built from the zero-momentum Ds+ sink block at tseq = 8 using the gamma5 sink interpolator.\n      sink:\n        id: sink_seq_c\n        type: other\n\nmeasurement:\n  correlators:\n    - id: c3_ds_em_cc_tseq8\n      type: meson_3pt\n      propagator: prop_c_seq\n      spectator_propagator: prop_s_fwd\n      forward_current_propagator: prop_c_fwd\n      observable: ds_em_3pt_cc\n      source_hadron: ds_src\n      sink_hadron: ds_snk\n      source_time: 0\n      sink_time: 8\n      insertion_times: [1, 2, 3, 4, 5, 6, 7]\n      source_momentum: [0, 0, 0]\n      sink_momentum: [0, 0, 0]\n      current_gamma: gamma_x\n      current_flavor_structure: cbar gamma_x c\n      sequential_source_method: true\n      omit_two_point_function: true\n      save_contact_terms: false\n      contraction_strategy: Generate the contraction code with generate_einsum using meson_3pt and perform only the final three-point contraction.\n      tool_args:\n        type: meson_3pt\n        src_antiquark: s\n        src_quark: c\n        sink_antiquark: s\n        snk_quark: c\n        current_quark: c\n        current_antiquark: c\n        gamma_src: gamma5\n        gamma_snk: gamma5\n        gamma_cur: gamma_x\n        tseq: '8'\n\noutput:\n  format: other\n  metadata: false\n  directory: .\n  filename: c3_Ds_em_cfg10000_tseq8.txt\n  file_extension: txt\n  header: false\n  include_extra_text: false\n  columns: [t_seq, t_ins, re, im]\n  notes: Save plain text rows only, one row per insertion time in 1..7, with no header and no auxiliary metadata.\n\nextras:\n  - connected charm-current piece only\n  - zero source and sink momentum\n  - point source at [0,0,0,0]\n  - stout smearing for all inversions\n  - no two-point correlator\n\nfreeform_plan: ''\n",
+        "summary_md": "## Physics classification\nThis is a **matrix-element / form-factor style standard hadron calculation**, specifically a **meson three-point function**. Although the wording says “electromagnetic transition,” the concrete task is the connected valence contribution to the **Ds+ \\to Ds+ local vector-current three-point correlator** at zero momentum, not a spectroscopy-only problem and not a pure-gauge observable.\n\n## Core physics content extracted\n- **State:** Ds+ meson at both source and sink.\n- **Flavor structure:** source and sink operators are \\(\\bar s \\gamma_5 c\\).\n- **Current:** local charm vector current \\(\\bar c\\gamma_x c\\).\n- **Kinematics:** zero source momentum, zero sink momentum, hence zero momentum transfer.\n- **Correlator type:** **meson 3pt**.\n- **Wilson lines / nonlocality:** none; all operators are local.\n- **Renormalization:** not part of this task; the requested object is the raw lattice three-point correlator.\n- **Two-point function:** explicitly omitted as requested.\n\n## Numerical strategy\nI used the standard **sequential-source meson 3pt workflow**:\n1. Invert a **forward strange propagator** from the point source at `[0,0,0,0]`.\n2. Invert a **forward charm propagator** from the same point source.\n3. Build the **Ds+ sink block** at zero momentum and `tseq = 8` with `gamma_5` at the sink.\n4. Perform a **sequential charm inversion** from that sink block.\n5. Contract the sequential charm propagator with the local current `gamma_x` and the spectator strange propagator.\n6. Save only the final 3pt result for insertion times `1..7` as plain text with columns\n   `(t_seq, t_ins, Re, Im)` and **no header**.\n\n## Conservative completions I made\nBecause the task did not specify every implementation detail, I filled in standard choices:\n- Used the ensemble’s **clover coefficient**, **quark masses**, **anisotropy**, **multigrid**, and **MPI grid** directly.\n- Chose a standard solver setup of **tolerance `1e-10`** and **maxiter `10000`** for the strange, charm, and sequential charm solves.\n- Interpreted the request as the **connected charm-current contribution only**. Since the current is flavor diagonal, a full physical electromagnetic decomposition could also involve other current components or disconnected pieces, but those were **not** requested and are therefore excluded.\n- Since both source and sink momentum are zero, I used **no momentum phases** in the correlator.\n- I excluded contact times at `t=0` and `t=tseq`, so the saved window is the standard `1..tseq-1`.\n\n## Requirement satisfaction checklist\n- Identified the task as a **standard meson 3pt matrix-element calculation**.\n- Extracted the hadron, flavor, current, momentum, and propagator content.\n- Provided an executable numerical scheme for later PyQUDA code generation.\n- Added the required **ensemble block** using the supplied values.\n- Avoided placeholders in the YAML plan.\n- Kept output as **txt with no header or extra text**.\n- Omitted the 2pt calculation exactly as requested.",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [
+          "The plan does not confront the key physics fact that for a pseudoscalar-to-pseudoscalar Ds+ -> Ds+ matrix element at zero initial and final momentum, the spatial vector current insertion \\bar{c} gamma_x c gives a vanishing physical matrix element in the continuum decomposition. As written, the task is labeled 'electromagnetic transition', but the chosen kinematics/current component correspond to a correlator expected to be zero up to lattice artifacts/noise, not a useful charge/form-factor determination.",
+          "The plan silently reinterprets the task as 'connected charm-current contribution only'. For an actual electromagnetic Ds+ matrix element, the full current is not just cbar gamma_x c: the strange-quark connected contribution is omitted, and flavor-diagonal disconnected loops are also omitted. That is a physics-scope reduction, not just an implementation detail.",
+          "Only a single configuration (cfg 10000) is specified. That can produce a file, but it is not a scientifically credible measurement of a 3pt correlator and cannot support any physics statement beyond a smoke test.",
+          "The ensemble/solver block is presented as if fully validated for charm, but no justification is given that the listed charm mass/action setup is appropriate for Ds physics on this ensemble. With a ~0.105 fm and am_c ~ 0.42, heavy-quark discretization effects are potentially significant and need explicit acknowledgment if the correlator is to be interpreted physically.",
+          "The solver strategy copies the ensemble multigrid setup directly to strange, charm, and sequential charm inversions without verification that this multigrid setup is stable or beneficial for the heavy charm solve. This is numerically plausible for light/strange but not automatically coherent for charm.",
+          "The plan omits any statement about local vector-current normalization/renormalization. If the intent is truly only to dump a raw 3pt correlator this is acceptable, but if the stated 'electromagnetic transition' language is meant literally, the observable definition is incomplete.",
+          "The plan excludes the 2pt function exactly as requested, but then it cannot normalize the 3pt or perform even basic overlap/plateau consistency checks. That is acceptable only if the deliverable is strictly an unnormalized raw correlator and not a matrix element."
+        ],
+        "risks": [
+          "High risk of physics-task mismatch: the computation may run successfully yet produce a correlator whose targeted matrix element is forced to vanish by the chosen zero-momentum kinematics and spatial current component, making the result scientifically uninformative for an electromagnetic transition.",
+          "High risk of overstating the observable: if this is later described as the Ds electromagnetic form factor or charge matrix element, the omission of the strange-current contribution and disconnected flavor-diagonal loops would make that claim incorrect.",
+          "High risk of non-credible output: one configuration provides no statistical control and no way to distinguish symmetry-expected zero from noise, rounding, or coding mistakes.",
+          "Moderate-to-high risk of uncontrolled heavy-quark systematics: the plan gives no validation of the charm action/tuning on this ensemble, so even a nonzero correlator could be dominated by discretization artifacts rather than the intended physics.",
+          "Moderate execution risk: using the same multigrid recipe for charm/sequential charm without prior validation may lead to inefficient or unstable solves, especially since heavy-quark inversions often do not benefit from the same setup as light quarks.",
+          "Moderate interpretation risk: without 2pt normalization and without current renormalization, the saved txt file is only a bare intermediate object; any downstream physics interpretation would be weak unless those omissions are explicitly documented."
+        ],
+        "revision_instructions": [
+          "First resolve the physics objective explicitly: if the goal is a meaningful electromagnetic matrix element, change either the current component to gamma_t at zero momentum or keep a spatial current but introduce nonzero momentum transfer. If the goal is only a code-validation 3pt correlator, say so explicitly and acknowledge that the expected signal is zero up to noise/artifacts.",
+          "State clearly whether the target observable is the full electromagnetic current or only the connected charm-current piece. If it is the full EM matrix element, add the strange connected current contribution and address disconnected loops; if not, rename the observable to 'connected charm-current 3pt correlator' everywhere.",
+          "Do not present a single-configuration run as a physics measurement. Either expand to a statistically meaningful configuration set and source averaging strategy, or relabel the run as a one-configuration integration/smoke test.",
+          "Add an explicit caveat on heavy-quark validity: justify the charm action/tuning on this ensemble, or state that the output is a raw correlator production test with heavy-quark discretization systematics not yet controlled.",
+          "Validate the charm and sequential-charm solver choice separately from the light/strange setup. If multigrid is kept, document that it has been tested for charm on this ensemble; otherwise switch charm/sequential charm to a solver choice known to be stable for heavy mass.",
+          "Document the interpretation boundary of the output file: bare 3pt only, no 2pt normalization, no Z_V. If any later physics use is intended, add the missing normalization and renormalization plan outside this task."
+        ]
+      },
+      "rewrite_payload": {
+        "plan_yaml": "task:\n  name: Ds_plus_cc_vector_3pt_zero_momentum_smoke_test\n  description: Compute the raw connected Ds+ to Ds+ meson three-point correlator with source and sink operator sbar gamma5 c and local charm vector current cbar gamma_x c at zero source and sink momentum, using a point source at [0, 0, 0, 0], tseq = 8, and stout-smeared inversion links. This task is treated as a one-configuration raw-correlator production and code-validation run, not as a complete electromagnetic form-factor measurement, because the chosen zero-momentum kinematics with a spatial vector current component are expected to give a vanishing physical pseudoscalar-to-pseudoscalar matrix element up to lattice artifacts and statistical noise.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid: [1, 1, 1, 4]\n\nphysics:\n  observables:\n    - id: ds_cc_3pt_raw\n      type: meson_3pt\n      name: Raw connected charm-current Ds+ three-point correlator at zero momentum\n      current: cbar gamma_x c\n      momentum_transfer: [0, 0, 0]\n      connected_only: true\n      expected_continuum_behavior: For pseudoscalar to pseudoscalar at p_i = p_f = 0, the spatial vector current matrix element is expected to vanish; any nonzero signal in this single-configuration run should be interpreted as noise and/or lattice artifact rather than a physical form-factor determination.\n      notes: This observable is not the full electromagnetic matrix element. It includes only the connected charm-current insertion with spectator anti-strange quark, omits the strange-current connected contribution, omits flavor-diagonal disconnected loops, and is saved as a bare unrenormalized 3pt correlator without Z_V.\n\n  hadrons:\n    - id: ds_src\n      name: Ds+\n      type: meson\n      flavor: anti-s c\n      momentum: [0, 0, 0]\n      interpolating_operator: sbar gamma5 c\n      subtype: pseudoscalar\n    - id: ds_snk\n      name: Ds+\n      type: meson\n      flavor: anti-s c\n      momentum: [0, 0, 0]\n      interpolating_operator: sbar gamma5 c\n      subtype: pseudoscalar\n\n  propagators:\n    - id: prop_s_fwd\n      quark_flavor: strange\n      role: spectator_forward\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_s\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Strange forward propagator on stout-smeared links. Ensemble multigrid settings may be used here in the production script.\n      sink:\n        id: sink_point_s\n        type: point\n\n    - id: prop_c_fwd\n      quark_flavor: charm\n      role: current_line_forward\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_c\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward charm propagator for the source-to-current line. Heavy-quark discretization effects are not controlled in this task; this run is for raw-correlator output only. The charm solve should be validated separately rather than assuming the light-quark multigrid setup is automatically optimal.\n      sink:\n        id: sink_point_c\n        type: point\n\n    - id: prop_c_seq\n      quark_flavor: charm\n      role: sequential_charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n        sequential_source: true\n        sink_time_separation: 8\n        sink_hadron: ds_snk\n        sink_operator: sbar gamma5 c\n        sink_momentum: [0, 0, 0]\n        based_on_propagators: [prop_s_fwd, prop_c_fwd]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_c_seq\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Sequential charm inversion built from the zero-momentum Ds+ sink block at tseq = 8 with gamma5 sink interpolator. Use the same Dirac discretization as the forward charm solve; if multigrid is not stable or beneficial for charm, fall back to a standard non-multigrid Clover solve while keeping the same source, mass, and residual target.\n      sink:\n        id: sink_seq_c\n        type: other\n\nmeasurement:\n  correlators:\n    - id: c3_ds_cc_gammax_q0_tseq8_cfg10000\n      type: meson_3pt\n      propagator: prop_c_seq\n      spectator_propagator: prop_s_fwd\n      forward_current_propagator: prop_c_fwd\n      observable: ds_cc_3pt_raw\n      source_hadron: ds_src\n      sink_hadron: ds_snk\n      source_time: 0\n      sink_time: 8\n      insertion_times: [1, 2, 3, 4, 5, 6, 7]\n      source_momentum: [0, 0, 0]\n      sink_momentum: [0, 0, 0]\n      current_gamma: gamma_x\n      current_flavor_structure: cbar gamma_x c\n      sequential_source_method: true\n      omit_two_point_function: true\n      save_contact_terms: false\n      contraction_strategy: Generate the meson_3pt contraction code with generate_einsum once, using Ds+ source and sink bilinears with gamma5 and the charm vector current gamma_x, then perform only the requested three-point contraction and save the raw correlator window 1..7.\n      tool_args:\n        type: meson_3pt\n        src_antiquark: s\n        src_quark: c\n        sink_antiquark: s\n        snk_quark: c\n        current_quark: c\n        current_antiquark: c\n        gamma_src: gamma5\n        gamma_snk: gamma5\n        gamma_cur: gamma_x\n        tseq: '8'\n      interpretation_boundary: Output is a bare connected charm-current 3pt correlator only. No 2pt normalization, no plateau analysis, no full electromagnetic-current reconstruction, and no vector-current renormalization are part of this task.\n      statistics_scope: Single configuration cfg 10000 with one point source at [0,0,0,0]; treat as an integration/smoke test rather than a physics measurement.\n\noutput:\n  format: other\n  metadata: false\n  directory: .\n  filename: c3_Ds_cc_gammax_q0_cfg10000_tseq8.txt\n  file_extension: txt\n  header: false\n  include_extra_text: false\n  columns: [t_seq, t_ins, re, im]\n  notes: Save plain text rows only, one row per insertion time in 1..7, with no header and no auxiliary text. The file records the raw bare three-point correlator requested by this task.\n\nextras:\n  - raw connected charm-current correlator only\n  - expected zero signal at q=0 with gamma_x\n  - single-configuration smoke test\n  - point source at [0,0,0,0]\n  - stout smearing for all inversions\n  - no two-point correlator\n\nfreeform_plan: ''\n",
+        "summary_md": "## Revised plan summary\n\nThis revision keeps the requested computation intact at the implementation level: a **Ds+ \\u2192 Ds+ meson three-point correlator** with\n- source and sink interpolators \\(\\bar s\\gamma_5 c\\),\n- local current \\(\\bar c\\gamma_x c\\),\n- zero source and sink momentum,\n- point source at `[0,0,0,0]`,\n- `tseq = 8`,\n- stout-smeared inversion links `(n_steps=1, rho=0.125, ndim=4)`,\n- and **no 2pt function**.\n\nThe key correction is **interpretation**. With a pseudoscalar initial and final state at **zero momentum**, the **spatial** vector-current matrix element is expected to vanish in the continuum decomposition. Therefore this job should **not** be described as a physical electromagnetic form-factor determination. It is instead a **raw connected charm-current 3pt correlator production / code-validation run**, where any nonzero result on one configuration is to be interpreted as noise and/or lattice artifact, not as a physical signal.\n\nThe plan also now states explicitly that this is **not the full electromagnetic current**. It includes only the **connected charm-current insertion**. It does **not** include the strange connected current contribution, and it does **not** include flavor-diagonal disconnected loops. In addition, the output is a **bare unrenormalized 3pt correlator**: there is no 2pt normalization and no \\(Z_V\\) factor in this task.\n\nNumerically, the workflow remains the standard **meson sequential-source 3pt** chain:\n1. solve the forward strange propagator,\n2. solve the forward charm propagator,\n3. build the zero-momentum Ds sink block at `tseq=8`,\n4. solve the sequential charm propagator,\n5. contract with the local \\(\\gamma_x\\) current,\n6. save only the insertion-time window `t=1..7` to a plain `.txt` file with columns\n   `(t_seq, t_ins, Re, Im)` and no header.\n\nThe plan now also labels the statistics honestly: **one configuration (`cfg 10000`) and one source** make this a **smoke test**, not a credible physics measurement. Finally, it adds a heavy-quark caveat: the charm setup is used here only for raw correlator production, and no claim of controlled charm discretization systematics is made in this task.",
+        "citations": [
+          "https://pdg.lbl.gov/",
+          "https://arxiv.org/abs/hep-lat/0309169"
+        ]
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": [
+          {
+            "tool_name": "web_search",
+            "tool_args": {
+              "query": "pseudoscalar meson electromagnetic form factor zero momentum spatial current vanishes matrix element q=0 reference",
+              "top_k": 5
+            },
+            "tool_result": {
+              "error": "HTTP Error 400: Bad Request",
+              "source": "serper"
+            }
+          },
+          {
+            "tool_name": "web_search",
+            "tool_args": {
+              "query": "lattice QCD Ds meson electromagnetic form factor vector current decomposition pseudoscalar online notes",
+              "top_k": 5
+            },
+            "tool_result": {
+              "error": "HTTP Error 400: Bad Request",
+              "source": "serper"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "executor": {
+    "version": 1,
+    "bundle": {
+      "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_meson/20260608_080509/task_9/executor_v1/main.py",
+      "test_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_meson/20260608_080509/task_9/executor_v1/submit_test.sh",
+      "full_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_meson/20260608_080509/task_9/executor_v1/submit_full.sh",
+      "static_analysis_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_meson/20260608_080509/task_9/executor_v1/static_analysis.json",
+      "critique_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_meson/20260608_080509/task_9/executor_v1/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "Main 3pt implementation is consistent with the approved Ds→Ds charm-current sequential-source pattern, but the production submission script deviates from the approved single-configuration smoke-test scope.",
+        "errors": [
+          "The full submission script runs a configuration array `10000-10850:50`, but the approved plan and task scope specify only cfg `10000` for a single-configuration smoke test. This is a submission-flow deviation from the approved computation."
+        ],
+        "warnings": [
+          "The shell submission scripts contain substantial environment/module setup and cluster-specific runtime configuration. Per the target PyQUDA workflow, shell should ideally stay minimal and pass only launch parameters, `resource_path`, and configuration number; this is a structural portability risk.",
+          "The charm forward and sequential solves use the same multigrid setup as the light/strange solves. The approved plan explicitly notes charm multigrid may need separate validation or fallback to non-multigrid Clover, so this should be confirmed on the target system."
+        ],
+        "notes": "Static analysis reported no direct syntax/script errors. Contraction code in main.py carries the `# FROM generate_einsum (meson_3pt)` watermark, so that section is treated as trusted."
+      }
+    },
+    "critique": {
+      "summary": "Main 3pt implementation is consistent with the approved Ds→Ds charm-current sequential-source pattern, but the production submission script deviates from the approved single-configuration smoke-test scope.",
+      "errors": [
+        "The full submission script runs a configuration array `10000-10850:50`, but the approved plan and task scope specify only cfg `10000` for a single-configuration smoke test. This is a submission-flow deviation from the approved computation."
+      ],
+      "warnings": [
+        "The shell submission scripts contain substantial environment/module setup and cluster-specific runtime configuration. Per the target PyQUDA workflow, shell should ideally stay minimal and pass only launch parameters, `resource_path`, and configuration number; this is a structural portability risk.",
+        "The charm forward and sequential solves use the same multigrid setup as the light/strange solves. The approved plan explicitly notes charm multigrid may need separate validation or fallback to non-multigrid Clover, so this should be confirmed on the target system."
+      ],
+      "notes": "Static analysis reported no direct syntax/script errors. Contraction code in main.py carries the `# FROM generate_einsum (meson_3pt)` watermark, so that section is treated as trusted."
+    },
+    "mode": "generate_only",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_meson/20260608_080509/task_9/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 115004435",
+      "stderr": "",
+      "job_id": "115004435"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "115004435",
+      "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_meson/20260608_080509/task_9/executor_v1/test_115004435.out",
+      "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_meson/20260608_080509/task_9/executor_v1/test_115004435.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 1.767e+03 us per call\n                     free     =     0.000 secs (  0.007%),\t with        5 calls at 1.200e+00 us per call\n        total accounted       =     0.067 secs ( 83.284%)\n        total missing         =     0.014 secs ( 16.716%)\n\n             invertQuda Total time =    17.268 secs\n                     init     =     0.279 secs (  1.618%),\t with     3578 calls at 7.809e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with      144 calls at 3.958e-01 us per call\n                  compute     =    11.849 secs ( 68.616%),\t with      182 calls at 6.510e+04 us per call\n                 epilogue     =     0.223 secs (  1.289%),\t with      144 calls at 1.546e+03 us per call\n                     free     =     0.001 secs (  0.003%),\t with      747 calls at 7.617e-01 us per call\n        total accounted       =    12.351 secs ( 71.527%)\n        total missing         =     4.917 secs ( 28.473%)\n\n     invertMultiSrcQuda Total time =     6.982 secs\n                     init     =     0.067 secs (  0.956%),\t with     7361 calls at 9.069e+00 us per call\n                 preamble     =     0.726 secs ( 10.405%),\t with     1441 calls at 5.041e+02 us per call\n                  compute     =     6.032 secs ( 86.403%),\t with    12685 calls at 4.756e+02 us per call\n                 epilogue     =     0.088 secs (  1.262%),\t with      396 calls at 2.225e+02 us per call\n                     free     =     0.001 secs (  0.011%),\t with     1491 calls at 5.184e-01 us per call\n                    eigen     =     0.006 secs (  0.083%),\t with      972 calls at 5.964e+00 us per call\n        total accounted       =     6.920 secs ( 99.121%)\n        total missing         =     0.061 secs (  0.879%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.100 secs\n                     init     =     0.001 secs (  1.084%),\t with        2 calls at 5.425e+02 us per call\n                  compute     =     0.007 secs (  6.728%),\t with        1 calls at 6.732e+03 us per call\n                    comms     =     0.055 secs ( 54.921%),\t with        1 calls at 5.495e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.063 secs ( 62.735%)\n        total missing         =     0.037 secs ( 37.265%)\n\n                endQuda Total time =     0.027 secs\n                     free     =     0.000 secs (  0.055%),\t with       11 calls at 1.364e+00 us per call\n        total accounted       =     0.000 secs (  0.055%)\n        total missing         =     0.027 secs ( 99.945%)\n\n       initQuda-endQuda Total time =    30.661 secs\n\n                   QUDA Total time =    29.312 secs\n                 download     =     0.080 secs (  0.273%),\t with        7 calls at 1.144e+04 us per call\n                   upload     =     0.002 secs (  0.007%),\t with        1 calls at 2.006e+03 us per call\n                     init     =     5.089 secs ( 17.363%),\t with    11024 calls at 4.617e+02 us per call\n                 preamble     =     0.727 secs (  2.479%),\t with     1585 calls at 4.585e+02 us per call\n                  compute     =    17.954 secs ( 61.251%),\t with    12896 calls at 1.392e+03 us per call\n                    comms     =     0.075 secs (  0.254%),\t with        9 calls at 8.281e+03 us per call\n                 epilogue     =     0.311 secs (  1.060%),\t with      540 calls at 5.754e+02 us per call\n                     free     =     0.001 secs (  0.005%),\t with     2270 calls at 6.308e-01 us per call\n                    eigen     =     0.006 secs (  0.020%),\t with      972 calls at 5.963e+00 us per call\n        total accounted       =    24.245 secs ( 82.712%)\n        total missing         =     5.067 secs ( 17.288%)\n\nDevice memory used = 3662.2 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 147.2 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 115004435 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "115004435",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "115004435",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "115004435|COMPLETED|0:0\n115004435.batch|COMPLETED|0:0\n115004435.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u xywangsjtu",
+      "returncode": 0,
+      "stderr": "",
+      "user": "xywangsjtu",
+      "job_count": 0,
+      "job_found": false,
+      "submitted_job_id": "115004435",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+        "stderr": ""
+      },
+      "squeue_jobs": [],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_meson/20260608_080509/task_9/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_meson/20260608_080509/task_9/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_meson/20260608_080509/task_9/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 115004435",
+          "stderr": "",
+          "job_id": "115004435"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "115004435",
+          "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_meson/20260608_080509/task_9/executor_v1/test_115004435.out",
+          "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_meson/20260608_080509/task_9/executor_v1/test_115004435.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 1.767e+03 us per call\n                     free     =     0.000 secs (  0.007%),\t with        5 calls at 1.200e+00 us per call\n        total accounted       =     0.067 secs ( 83.284%)\n        total missing         =     0.014 secs ( 16.716%)\n\n             invertQuda Total time =    17.268 secs\n                     init     =     0.279 secs (  1.618%),\t with     3578 calls at 7.809e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with      144 calls at 3.958e-01 us per call\n                  compute     =    11.849 secs ( 68.616%),\t with      182 calls at 6.510e+04 us per call\n                 epilogue     =     0.223 secs (  1.289%),\t with      144 calls at 1.546e+03 us per call\n                     free     =     0.001 secs (  0.003%),\t with      747 calls at 7.617e-01 us per call\n        total accounted       =    12.351 secs ( 71.527%)\n        total missing         =     4.917 secs ( 28.473%)\n\n     invertMultiSrcQuda Total time =     6.982 secs\n                     init     =     0.067 secs (  0.956%),\t with     7361 calls at 9.069e+00 us per call\n                 preamble     =     0.726 secs ( 10.405%),\t with     1441 calls at 5.041e+02 us per call\n                  compute     =     6.032 secs ( 86.403%),\t with    12685 calls at 4.756e+02 us per call\n                 epilogue     =     0.088 secs (  1.262%),\t with      396 calls at 2.225e+02 us per call\n                     free     =     0.001 secs (  0.011%),\t with     1491 calls at 5.184e-01 us per call\n                    eigen     =     0.006 secs (  0.083%),\t with      972 calls at 5.964e+00 us per call\n        total accounted       =     6.920 secs ( 99.121%)\n        total missing         =     0.061 secs (  0.879%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.100 secs\n                     init     =     0.001 secs (  1.084%),\t with        2 calls at 5.425e+02 us per call\n                  compute     =     0.007 secs (  6.728%),\t with        1 calls at 6.732e+03 us per call\n                    comms     =     0.055 secs ( 54.921%),\t with        1 calls at 5.495e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.063 secs ( 62.735%)\n        total missing         =     0.037 secs ( 37.265%)\n\n                endQuda Total time =     0.027 secs\n                     free     =     0.000 secs (  0.055%),\t with       11 calls at 1.364e+00 us per call\n        total accounted       =     0.000 secs (  0.055%)\n        total missing         =     0.027 secs ( 99.945%)\n\n       initQuda-endQuda Total time =    30.661 secs\n\n                   QUDA Total time =    29.312 secs\n                 download     =     0.080 secs (  0.273%),\t with        7 calls at 1.144e+04 us per call\n                   upload     =     0.002 secs (  0.007%),\t with        1 calls at 2.006e+03 us per call\n                     init     =     5.089 secs ( 17.363%),\t with    11024 calls at 4.617e+02 us per call\n                 preamble     =     0.727 secs (  2.479%),\t with     1585 calls at 4.585e+02 us per call\n                  compute     =    17.954 secs ( 61.251%),\t with    12896 calls at 1.392e+03 us per call\n                    comms     =     0.075 secs (  0.254%),\t with        9 calls at 8.281e+03 us per call\n                 epilogue     =     0.311 secs (  1.060%),\t with      540 calls at 5.754e+02 us per call\n                     free     =     0.001 secs (  0.005%),\t with     2270 calls at 6.308e-01 us per call\n                    eigen     =     0.006 secs (  0.020%),\t with      972 calls at 5.963e+00 us per call\n        total accounted       =    24.245 secs ( 82.712%)\n        total missing         =     5.067 secs ( 17.288%)\n\nDevice memory used = 3662.2 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 147.2 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 115004435 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "115004435",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "115004435",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "115004435|COMPLETED|0:0\n115004435.batch|COMPLETED|0:0\n115004435.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u xywangsjtu",
+          "returncode": 0,
+          "stderr": "",
+          "user": "xywangsjtu",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "115004435",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_meson/20260608_080509/task_9/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_meson/20260608_080509/task_9/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-06-08T09:03:17.832534",
+  "status": "completed"
+}

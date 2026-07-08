@@ -1,0 +1,10 @@
+{
+  "summary": "The main.py follows the PyQUDA baryon 3pt reference structure and uses correct API calls for Clover fermions, point-source inversions, sequential source construction, and MPI gather. No runtime-crash errors were found. The primary concern is that the sink-block einsum strings lack the generate_einsum watermark — for the Xi⁻(dss)→Λ(uds) topology with source-side antisymmetrization (two identical s quarks), these strings require human verification against the Wick-contraction derivation documented in the plan extras.",
+  "errors": [],
+  "warnings": [
+    "Sink-block einsum strings are NOT from the generate_einsum tool (no '# FROM generate_einsum' watermark). The plan explicitly warns that the standard tool may not cover the dss→uds topology with source-side antisymmetrization and states 'the einsum must be derived manually following the Wick-contraction steps documented above and hardcoded.' The two manually-specified contract calls (topo 0 and topo 1) must be verified by a physicist against the full Wick-contraction derivation before trusting the correlator output.",
+    "Output format saves two columns (real, imag) per line via np.savetxt with column_stack. The plan says 'one value per line' which is ambiguous for complex data; two-column output is standard practice and unlikely to cause downstream issues, but confirm expectations.",
+    "The L2 norm diagnostic (||eta_seq||_2) and sample contraction C3(tau=4) use only the local MPI rank's portion of the lattice. For the sequential source this is a reasonable sanity check, but the printed values will not match the MPI-gathered final correlator. This is acceptable for diagnostics but should not be used for validation."
+  ],
+  "notes": "Code structure is clean and follows the baryon_3pt reference template exactly. All PyQUDA API calls (getClover, invertPropagator, sequential12, gatherLattice, arrayAsNumpy with backend=) are correct. MPI guards (getMPIRank==0) are properly placed. The two-dagger convention, gauge copy-before-smear, and useGauge context scoping are all handled correctly."
+}

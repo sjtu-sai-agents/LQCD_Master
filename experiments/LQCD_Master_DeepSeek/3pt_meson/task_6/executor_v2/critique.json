@@ -1,0 +1,10 @@
+{
+  "summary": "The main.py follows the PyQUDA meson 3pt sequential-source pattern with a generate_einsum watermark. The shell scripts are clean and pass static analysis. One physics-formula discrepancy between the approved plan and the implemented code deserves human confirmation; no clear code-breaking errors were found.",
+  "errors": [],
+  "warnings": [
+    "Physics discrepancy: The approved plan specifies C₃(τ) = Tr[G_seq_dag · γ_x · S_c · γ₅] (source γ₅ in the final contraction), but the implemented code computes Tr[G_seq_dag · γ_x · S_c] without the trailing γ₅. The code follows the standard meson_3pt pattern from the generate_einsum tool, which encodes the source γ₅ solely through Γ̄_src = γ₅·γ₅·γ₅ = γ₅ in the sink block. If the plan's formula is the intended physics target, the final contraction is missing a γ₅ factor; a domain expert should confirm which convention is correct for this specific D0→K* channel.",
+    "Charm-quark multigrid: The charm quark (am_c ≈ 0.42) is solved with the same multigrid parameters as the light quark. For heavy quarks BiCGStab without multigrid is often more robust and faster; multigrid may converge poorly or waste GPU memory. Consider setting multigrid=None for dirac_c.",
+    "API name: core.getDirac is used instead of core.getClover as documented in the PyQUDA guide. The baryon_3pt reference also uses getDirac, so it likely exists, but verify it is available in the deployed PyQUDA version."
+  ],
+  "notes": "Static analysis returned no errors. The generate_einsum watermark (# FROM generate_einsum (meson_3pt)) is present, so the sink-block and contraction einsum strings are trusted per review rules. Shell scripts correctly pass only resource_path and cfg number as CLI arguments. The output format (4-column: tseq, t, Re, Im) is standard for 3pt; the filename includes a cfg suffix which slightly diverges from the plan's single filename but is harmless for array jobs."
+}

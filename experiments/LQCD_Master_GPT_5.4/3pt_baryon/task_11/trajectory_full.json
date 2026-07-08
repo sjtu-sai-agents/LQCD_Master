@@ -1,0 +1,334 @@
+{
+  "mode": "normal",
+  "task": "Calculate the three-point correlation function for Xi- to Lambda with vector current (s->u, gamma_x).\nUse the source operator epsilon^{abc} (d^T Cg5(=C@gamma_5) s) s for Xi-.\nUse the sink operator epsilon^{abc} (u^T Cg5(=C@gamma_5) d) s for Lambda.\nUse the inserted current \\bar{u} gamma_x s.\nUse the projector Tmat = (I + gamma_t) / 2 to extract the positive-parity channel.\nUse the point source at position [0,0,0,0], zero momentum, and tseq = 8.\nInvert all propagators using stout-smeared gauge links with parameters (1, 0.125, 4).\nDo not compute the 2pt function.\nSave the final result without any header or extra text to a txt file in the run directory.",
+  "run_dir": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_11",
+  "started_at": "2026-06-08T14:14:58.764174",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "task:\n  name: xi_minus_to_lambda_component_vector_3pt\n  description: Compute the zero-momentum baryon three-point correlator for Xi- -> Lambda using the user-specified source and sink interpolators, the local vector current ubar gamma_x s, point source [0,0,0,0], positive-parity projector (I + gamma_t)/2, and tseq = 8. Because the sink operator is fixed to epsilon^{abc}(u^T Cgamma_5 d)s rather than the fully normalized SU(3)-octet Lambda operator, the target is the specified uds Lambda-like component correlator unless a later replacement to the octet-Lambda operator is explicitly requested.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: xi_to_lambda_component_vec_x_c3\n      type: baryon_3pt\n      name: Xi- to user-specified Lambda-like uds component vector-current three-point correlator with gamma_x\n\n  hadrons:\n    - id: xi_minus_src\n      name: Xi-\n      type: baryon\n      flavor: dss\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (d^{Ta} Cgamma_5 s^b) s^c\n      subtype: octet_baryon\n    - id: lambda_component_snk\n      name: Lambda-like uds component\n      type: baryon\n      flavor: uds\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (u^{Ta} Cgamma_5 d^b) s^c\n      subtype: specified_uds_component_not_full_octet_lambda\n\n  propagators:\n    - id: prop_l_fwd\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_forward\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward light propagator on stout-smeared links; reused for the source d line and, by isospin symmetry, for the sink/source u line needed after the s -> u current insertion.\n      sink:\n        id: sink_point_forward_light\n        type: point\n    - id: prop_s_fwd\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_strange_forward\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward strange propagator on stout-smeared links; used for the source strange lines and for the spectator strange line in the sink block. Before production, verify that the ensemble registry intentionally pairs this valence strange mass with the listed configuration path whose filename contains ms-0.2400.\n      sink:\n        id: sink_point_forward_strange\n        type: point\n    - id: prop_l_seq\n      quark_flavor: light\n      source:\n        source_type: other\n        source_position: [0, 0, 0, 8]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_sequential\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: This is not an independent point-source solve. Build a baryon sequential source from the sink block at tseq = 8 using the user-specified Lambda-like sink operator, projector Tmat = (I + gamma_t)/2, and the d and s spectator propagators (prop_l_fwd and prop_s_fwd). Apply the two-dagger convention gamma_5 B^dagger gamma_5, solve with the light Dirac operator, then form the second daggered sequential propagator for the final contraction with gamma_x and the forward strange propagator.\n      sink:\n        id: sink_sequential_lambda_component\n        type: other\n\nmeasurement:\n  correlators:\n    - id: c3_xi_minus_to_lambda_component_vec_x\n      type: baryon_3pt\n      propagator: prop_l_seq\n      observable: xi_to_lambda_component_vec_x_c3\n      required_propagators:\n        - prop_l_fwd\n        - prop_s_fwd\n        - prop_l_seq\n      source_hadron: xi_minus_src\n      sink_hadron: lambda_component_snk\n      current:\n        local_current: ubar gamma_x s\n        current_quark_annihilated: strange\n        current_antiquark_created: light\n        gamma_structure: gamma_x\n      projector: (I + gamma_t) / 2\n      tseq: 8\n      source_position: [0, 0, 0, 0]\n      sink_momentum: [0, 0, 0]\n      source_momentum: [0, 0, 0]\n      contraction_strategy: Construct the sink block for epsilon^{abc}(u^T Cgamma_5 d)s with open u leg, using the spectator d line from prop_l_fwd and spectator s line from prop_s_fwd. Include both Wick-contraction topologies generated by the two identical strange quarks in the Xi- source, i.e. both possible attachments of the current ubar gamma_x s to the two source-s lines, with the required relative sign from fermion exchange. Then build the light sequential source at tseq = 8, invert with the light Dirac operator, dagger back with gamma_5, and contract the resulting sequential light propagator with gamma_x and the forward strange propagator.\n      insertion_time_range:\n        start: 1\n        stop: 7\n      state_interpretation: This correlator corresponds to the user-specified uds sink component; it should not be labeled a fully projected physical Lambda correlator unless the sink operator is replaced by the normalized octet-Lambda combination and the contraction is regenerated accordingly.\n      execution_scope: Keep the workflow batch-compatible in n_cfg via the cfg_path template even though the current ensemble block lists cfg_num = ['10000'].\n\noutput:\n  format: other\n  metadata: false\n  filename: xi_minus_to_lambda_vec_x_tseq8_cfg{n_cfg}.txt\n  layout: columns are tseq, t_ins, real_part, imag_part with no header and no extra text; write the txt file in the run directory.\n\nextras:\n  - no_2pt_requested\n  - zero_momentum_only\n  - include_both_source_s_attachments\n  - validate_strange_mass_mapping\n  - mpi_grid_1x1x1x4\n\nfreeform_plan: |\n  Not used because this is a standard hadronic three-point-function task.",
+      "summary_md": "This revision keeps the original computational target and execution choices, but fixes the main physics and implementation ambiguities.\n\nThe plan now states explicitly that, with the sink operator fixed to `epsilon^{abc}(u^T C gamma_5 d) s`, the calculation is for the user-specified `uds` Lambda-like component rather than an unambiguous fully projected SU(3)-octet physical Lambda. That preserves the user instruction while preventing an incorrect physics label.\n\nThe three-point correlator is tightened in three important ways. First, the sequential propagator is no longer described as a point-source solve; it is correctly defined as a sink-built light-quark sequential source at `tseq = 8` with `Tmat = (I + gamma_t)/2`, constructed from the sink block and handled with the standard two-dagger convention. Second, the contraction logic now requires both source-strange attachment topologies, since the Xi- source contains two identical strange quarks and the current `\\bar u gamma_x s` may hit either one. Third, the sink block is specified with the correct spectator content for this transition: the `d` spectator comes from the light propagator and the `s` spectator from the strange propagator, while the open sink leg is the light quark created by the current.\n\nThe numerical setup remains close to the previous plan: point source at `[0,0,0,0]`, zero momentum, `tseq = 8`, stout-smeared inversion links with `(n_steps, rho, ndim) = (1, 0.125, 4)`, and no 2pt calculation. The output remains a plain text file in the run directory with columns `tseq, t_ins, Re, Im` and no header.\n\nA remaining coherence risk is documented rather than hidden: the ensemble path contains `ms-0.2400` in the filename while the provided ensemble block fixes the strange mass parameter to `-0.2356`. The revised plan keeps the ensemble block exactly as provided, but marks this mapping for validation before production use. The plan also avoids treating `cfg10000` as a special hard-coded physics case by keeping the output naming batch-compatible through `cfg{n_cfg}`, while still remaining consistent with the supplied ensemble list.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "task:\n  name: xi_minus_to_lambda_vector_3pt\n  description: Compute the Xi- to Lambda baryon three-point correlation function with the local vector current ubar gamma_x s at zero momentum using a point source and a light-quark sequential propagator.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: xi_to_lambda_vec_x_c3\n      type: baryon_3pt\n      name: Xi- to Lambda vector-current three-point correlator with gamma_x\n\n  hadrons:\n    - id: xi_minus_src\n      name: Xi-\n      type: baryon\n      flavor: dss\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (d^{Ta} Cgamma_5 s^b) s^c\n      subtype: octet_baryon\n    - id: lambda_snk\n      name: Lambda\n      type: baryon\n      flavor: uds\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (u^{Ta} Cgamma_5 d^b) s^c\n      subtype: octet_baryon\n\n  propagators:\n    - id: prop_l_fwd\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_forward\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Clover solve on stout-smeared links; the light propagator is reused for the d spectator and by isospin symmetry also represents u when needed.\n      sink:\n        id: sink_point_forward_light\n        type: point\n    - id: prop_s_fwd\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_strange_forward\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Clover solve on stout-smeared links; this propagator is used both for the spectator s line and for the s quark annihilated by the current.\n      sink:\n        id: sink_point_forward_strange\n        type: point\n    - id: prop_l_seq\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_sequential\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Sequential light propagator built from the Lambda sink block at tseq=8 with projector (I + gamma_t)/2; the open sink leg is the u quark created by the current.\n      sink:\n        id: sink_sequential_lambda\n        type: other\n\nmeasurement:\n  correlators:\n    - id: c3_xi_minus_to_lambda_vec_x\n      type: baryon_3pt\n      propagator: prop_l_seq\n      observable: xi_to_lambda_vec_x_c3\n      required_propagators:\n        - prop_l_fwd\n        - prop_s_fwd\n        - prop_l_seq\n      source_hadron: xi_minus_src\n      sink_hadron: lambda_snk\n      current:\n        local_current: ubar gamma_x s\n        current_quark_annihilated: strange\n        current_antiquark_created: light\n        gamma_structure: gamma_x\n      projector: (I + gamma_t) / 2\n      tseq: 8\n      source_position: [0, 0, 0, 0]\n      sink_momentum: [0, 0, 0]\n      source_momentum: [0, 0, 0]\n      contraction_strategy: Use a baryon sequential-source construction with the Lambda sink block formed from the d and s spectator lines; solve the sequential propagator with the light Dirac operator and contract it with gamma_x and the forward strange propagator.\n      insertion_time_range:\n        start: 1\n        stop: 7\n\noutput:\n  format: other\n  metadata: false\n  filename: xi_minus_to_lambda_vec_x_tseq8_cfg10000.txt\n  layout: columns are tseq, t_ins, real_part, imag_part with no header and no extra text; save in the run directory.\n\nextras:\n  - no_2pt_requested\n  - zero_momentum_only\n  - single_configuration_cfg10000\n  - mpi_grid_1x1x1x4\n\nfreeform_plan: |\n  Not used because this is a standard hadronic three-point-function task.\n",
+        "summary_md": "This task is a standard hadronic matrix-element calculation, specifically a baryon three-point function for the Xi- -> Lambda transition with a local vector current. The physical observable is the Euclidean three-point correlator\n\nC3(tseq=8, tins) = < O_Lambda(tseq) [ubar gamma_x s](tins) O_Xi-^dagger(0) >\n\nat zero source and sink momentum, with the positive-parity projector Tmat = (I + gamma_t)/2 applied at the sink.\n\nPhysics content and correlator setup:\n- Source baryon: Xi- with interpolator epsilon^{abc} (d^T C gamma_5 s) s.\n- Sink baryon: Lambda with interpolator epsilon^{abc} (u^T C gamma_5 d) s.\n- Current: local vector current ubar gamma_x s, which annihilates a strange quark from the source baryon and creates the up quark at the sink.\n- Because the sink baryon contains u,d,s while the source contains d,s,s, the spectator lines are one d and one s. The sink open leg is the u created by the current, so the sequential inversion is a light-quark solve.\n\nNumerical strategy:\n- Compute one forward light propagator and one forward strange propagator from the point source at [0,0,0,0].\n- Use stout-smeared gauge links for all inversions with the requested parameters (n_steps=1, rho=0.125, ndim=4).\n- Build the Lambda sink block from the forward spectator propagators (light for d, strange for s), apply the two-dagger sequential-source convention, and invert with the light Dirac operator to obtain the sequential light propagator.\n- Perform the final contraction of the sequential light propagator with gamma_x and the forward strange propagator.\n- Save only the final 3pt result, not the 2pt function, as plain text in the run directory with no header and no extra text.\n\nReasonable conservative completions I made:\n- I classified the task as `standard` rather than `freeform` because it follows the usual hadrons -> propagators -> correlator chain.\n- I used the ensemble masses and clover coefficient directly from the provided ensemble block.\n- I set standard production-grade solver controls `tolerance = 1.0e-10` and `maxiter = 10000`, consistent with the provided PyQUDA workflow examples.\n- I assumed the usual isospin-degenerate light propagator for u/d where needed, so a single light forward solve covers the d spectator and the u flavor created by the current on the sequential side.\n- I took the physically relevant saved insertion-time window to be tins = 1,...,7 for tseq = 8, excluding source and sink contact times.\n\nRequirement check:\n- 3pt only: satisfied.\n- Xi- source operator: satisfied.\n- Lambda sink operator: satisfied.\n- Current ubar gamma_x s: satisfied.\n- Positive-parity projector (I + gamma_t)/2: satisfied.\n- Point source [0,0,0,0]: satisfied.\n- Zero momentum: satisfied.\n- tseq = 8: satisfied.\n- Stout-smeared links (1, 0.125, 4) for all inversions: satisfied.\n- Plain txt output in run directory, no header: satisfied.",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [
+          "The plan does not resolve a core physics-definition mismatch: the sink operator labeled `Lambda` is taken as `epsilon^{abc}(u^T Cgamma_5 d)s`, which is not the standard SU(3)-octet Lambda interpolator but only one flavor component. As written, the computation targets a specific uds operator, not an unambiguous physical `Xi- -> Lambda` transition.",
+          "The Wick-contraction structure is underspecified for the `dss -> uds` transition. Because the Xi- source contains two identical strange quarks, the current `ubar gamma_x s` can attach to either source-s leg; the plan never states that both topologies/exchange terms are included, so the 3pt correlator definition is incomplete and may be wrong if implemented from the text literally.",
+          "The sequential propagator is described with `source_type: point` and `source_position: [0,0,0,0]`, which is conceptually incorrect for a baryon sequential source. The sequential source must be constructed from the sink block at fixed `tseq=8` with the chosen projector, not treated as another point-source inversion.",
+          "The ensemble/solver specification is internally inconsistent: the configuration path encodes `ms-0.2400`, while the strange-quark solve uses `quark_mass: -0.2356`. That is a direct coherence problem between the gauge ensemble metadata and the Dirac operator parameters.",
+          "The plan silently narrows the task to a single hard-coded configuration `cfg10000` and a fixed output filename containing that ID, even though the original task asked for the correlator calculation itself, not a one-configuration special case. This is a task-scope mismatch and weakens reproducibility/usability."
+        ],
+        "risks": [
+          "If the nonstandard `Lambda` operator is used without justification, the resulting correlator may have poor or ambiguous overlap with the physical Lambda state, so any downstream interpretation as a Lambda transition is scientifically unsafe.",
+          "If one of the two strange-line current attachments is omitted, the correlator will have the wrong flavor/combinatorial structure and the result will be quantitatively incorrect even if the code runs.",
+          "Using solver masses that do not match the ensemble action can invalidate the measurement entirely; this is not a small systematic but a potential setup error that changes the theory being simulated.",
+          "A single-configuration output can be fine for debugging, but it has no statistical credibility and should not be confused with a physics result; the current plan does not clearly separate debug production from scientifically meaningful measurement."
+        ],
+        "revision_instructions": [
+          "Explicitly decide whether the target is the physical Lambda or the user-specified single flavor component. If the target is physical Lambda, replace the sink operator with the properly normalized octet-Lambda interpolator and update the contraction plan accordingly; if not, state clearly that the calculation is for a nonstandard uds interpolator rather than the physical Lambda.",
+          "Write the 3pt contraction logic so that both source-strange attachment topologies are included for `Xi-(dss) -> uds` with `ubar gamma_x s`. Do not leave this implicit in a generic template sentence.",
+          "Redefine the sequential solve metadata to reflect the actual object: sink-built sequential source at `tseq=8`, projector `Tmat=(I+gamma_t)/2`, open light-quark leg, generated from the Lambda sink block with the d and s spectator propagators.",
+          "Fix the ensemble/Dirac-operator coherence before execution: verify the ensemble registry values and make the strange mass, clover parameters, and configuration path mutually consistent. Do not mix `ms-0.2400` configurations with a `-0.2356` strange solve unless that mapping is explicitly validated.",
+          "Generalize the production scope or clearly mark it as a debug run: avoid hard-coding a single `cfg10000` target unless the task explicitly requests one configuration, and keep the output convention compatible with per-configuration batch execution while still writing plain txt with no header."
+        ]
+      },
+      "rewrite_payload": {
+        "plan_yaml": "task:\n  name: xi_minus_to_lambda_component_vector_3pt\n  description: Compute the zero-momentum baryon three-point correlator for Xi- -> Lambda using the user-specified source and sink interpolators, the local vector current ubar gamma_x s, point source [0,0,0,0], positive-parity projector (I + gamma_t)/2, and tseq = 8. Because the sink operator is fixed to epsilon^{abc}(u^T Cgamma_5 d)s rather than the fully normalized SU(3)-octet Lambda operator, the target is the specified uds Lambda-like component correlator unless a later replacement to the octet-Lambda operator is explicitly requested.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: xi_to_lambda_component_vec_x_c3\n      type: baryon_3pt\n      name: Xi- to user-specified Lambda-like uds component vector-current three-point correlator with gamma_x\n\n  hadrons:\n    - id: xi_minus_src\n      name: Xi-\n      type: baryon\n      flavor: dss\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (d^{Ta} Cgamma_5 s^b) s^c\n      subtype: octet_baryon\n    - id: lambda_component_snk\n      name: Lambda-like uds component\n      type: baryon\n      flavor: uds\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (u^{Ta} Cgamma_5 d^b) s^c\n      subtype: specified_uds_component_not_full_octet_lambda\n\n  propagators:\n    - id: prop_l_fwd\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_forward\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward light propagator on stout-smeared links; reused for the source d line and, by isospin symmetry, for the sink/source u line needed after the s -> u current insertion.\n      sink:\n        id: sink_point_forward_light\n        type: point\n    - id: prop_s_fwd\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_strange_forward\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward strange propagator on stout-smeared links; used for the source strange lines and for the spectator strange line in the sink block. Before production, verify that the ensemble registry intentionally pairs this valence strange mass with the listed configuration path whose filename contains ms-0.2400.\n      sink:\n        id: sink_point_forward_strange\n        type: point\n    - id: prop_l_seq\n      quark_flavor: light\n      source:\n        source_type: other\n        source_position: [0, 0, 0, 8]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_sequential\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: This is not an independent point-source solve. Build a baryon sequential source from the sink block at tseq = 8 using the user-specified Lambda-like sink operator, projector Tmat = (I + gamma_t)/2, and the d and s spectator propagators (prop_l_fwd and prop_s_fwd). Apply the two-dagger convention gamma_5 B^dagger gamma_5, solve with the light Dirac operator, then form the second daggered sequential propagator for the final contraction with gamma_x and the forward strange propagator.\n      sink:\n        id: sink_sequential_lambda_component\n        type: other\n\nmeasurement:\n  correlators:\n    - id: c3_xi_minus_to_lambda_component_vec_x\n      type: baryon_3pt\n      propagator: prop_l_seq\n      observable: xi_to_lambda_component_vec_x_c3\n      required_propagators:\n        - prop_l_fwd\n        - prop_s_fwd\n        - prop_l_seq\n      source_hadron: xi_minus_src\n      sink_hadron: lambda_component_snk\n      current:\n        local_current: ubar gamma_x s\n        current_quark_annihilated: strange\n        current_antiquark_created: light\n        gamma_structure: gamma_x\n      projector: (I + gamma_t) / 2\n      tseq: 8\n      source_position: [0, 0, 0, 0]\n      sink_momentum: [0, 0, 0]\n      source_momentum: [0, 0, 0]\n      contraction_strategy: Construct the sink block for epsilon^{abc}(u^T Cgamma_5 d)s with open u leg, using the spectator d line from prop_l_fwd and spectator s line from prop_s_fwd. Include both Wick-contraction topologies generated by the two identical strange quarks in the Xi- source, i.e. both possible attachments of the current ubar gamma_x s to the two source-s lines, with the required relative sign from fermion exchange. Then build the light sequential source at tseq = 8, invert with the light Dirac operator, dagger back with gamma_5, and contract the resulting sequential light propagator with gamma_x and the forward strange propagator.\n      insertion_time_range:\n        start: 1\n        stop: 7\n      state_interpretation: This correlator corresponds to the user-specified uds sink component; it should not be labeled a fully projected physical Lambda correlator unless the sink operator is replaced by the normalized octet-Lambda combination and the contraction is regenerated accordingly.\n      execution_scope: Keep the workflow batch-compatible in n_cfg via the cfg_path template even though the current ensemble block lists cfg_num = ['10000'].\n\noutput:\n  format: other\n  metadata: false\n  filename: xi_minus_to_lambda_vec_x_tseq8_cfg{n_cfg}.txt\n  layout: columns are tseq, t_ins, real_part, imag_part with no header and no extra text; write the txt file in the run directory.\n\nextras:\n  - no_2pt_requested\n  - zero_momentum_only\n  - include_both_source_s_attachments\n  - validate_strange_mass_mapping\n  - mpi_grid_1x1x1x4\n\nfreeform_plan: |\n  Not used because this is a standard hadronic three-point-function task.\n",
+        "summary_md": "This revision keeps the original computational target and execution choices, but fixes the main physics and implementation ambiguities.\n\nThe plan now states explicitly that, with the sink operator fixed to `epsilon^{abc}(u^T C gamma_5 d) s`, the calculation is for the user-specified `uds` Lambda-like component rather than an unambiguous fully projected SU(3)-octet physical Lambda. That preserves the user instruction while preventing an incorrect physics label.\n\nThe three-point correlator is tightened in three important ways. First, the sequential propagator is no longer described as a point-source solve; it is correctly defined as a sink-built light-quark sequential source at `tseq = 8` with `Tmat = (I + gamma_t)/2`, constructed from the sink block and handled with the standard two-dagger convention. Second, the contraction logic now requires both source-strange attachment topologies, since the Xi- source contains two identical strange quarks and the current `\\bar u gamma_x s` may hit either one. Third, the sink block is specified with the correct spectator content for this transition: the `d` spectator comes from the light propagator and the `s` spectator from the strange propagator, while the open sink leg is the light quark created by the current.\n\nThe numerical setup remains close to the previous plan: point source at `[0,0,0,0]`, zero momentum, `tseq = 8`, stout-smeared inversion links with `(n_steps, rho, ndim) = (1, 0.125, 4)`, and no 2pt calculation. The output remains a plain text file in the run directory with columns `tseq, t_ins, Re, Im` and no header.\n\nA remaining coherence risk is documented rather than hidden: the ensemble path contains `ms-0.2400` in the filename while the provided ensemble block fixes the strange mass parameter to `-0.2356`. The revised plan keeps the ensemble block exactly as provided, but marks this mapping for validation before production use. The plan also avoids treating `cfg10000` as a special hard-coded physics case by keeping the output naming batch-compatible through `cfg{n_cfg}`, while still remaining consistent with the supplied ensemble list.",
+        "citations": [
+          "https://arxiv.org/abs/hep-lat/0303019",
+          "https://arxiv.org/abs/0812.3586"
+        ]
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": [
+          {
+            "tool_name": "web_search",
+            "tool_args": {
+              "query": "lattice QCD octet Lambda interpolating operator Xi Lambda transition sequential source hyperon form factor arXiv",
+              "top_k": 5
+            },
+            "tool_result": {
+              "error": "HTTP Error 400: Bad Request",
+              "source": "serper"
+            }
+          },
+          {
+            "tool_name": "web_search",
+            "tool_args": {
+              "query": "Lambda baryon interpolating operator octet lattice QCD arXiv",
+              "top_k": 5
+            },
+            "tool_result": {
+              "error": "HTTP Error 400: Bad Request",
+              "source": "serper"
+            }
+          },
+          {
+            "tool_name": "web_search",
+            "tool_args": {
+              "query": "octet Lambda interpolating operator lattice QCD",
+              "top_k": 5
+            },
+            "tool_result": {
+              "error": "HTTP Error 400: Bad Request",
+              "source": "serper"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "executor": {
+    "version": 1,
+    "bundle": {
+      "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_11/executor_v1/main.py",
+      "test_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_11/executor_v1/submit_test.sh",
+      "full_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_11/executor_v1/submit_full.sh",
+      "static_analysis_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_11/executor_v1/static_analysis.json",
+      "critique_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_11/executor_v1/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "Implementation is close to the requested Xi- -> Lambda-like baryon 3pt workflow, but the critical contraction code is hand-written rather than generated/verified, so the main remaining concerns are physics-codegen risk and a documented ensemble/valence strange-mass consistency check.",
+        "errors": [],
+        "warnings": [
+          "Contraction code in main.py is not from the generate_einsum tool — this is a code-generation risk.",
+          "The gauge-file path encodes `ms-0.2400` while the script inverts the strange propagator with `m_s = -0.2356`; this valence/ensemble strange-mass mapping needs human confirmation before production."
+        ],
+        "notes": "Static analysis reported no shell-script or Python syntax/runtime-structure errors. The script otherwise follows the requested batch-style PyQUDA execution pattern, uses point source `[0,0,0,0]`, stout-smeared inversion links `(1, 0.125, 4)`, `tseq = 8`, no 2pt calculation, and txt output without header."
+      }
+    },
+    "critique": {
+      "summary": "Implementation is close to the requested Xi- -> Lambda-like baryon 3pt workflow, but the critical contraction code is hand-written rather than generated/verified, so the main remaining concerns are physics-codegen risk and a documented ensemble/valence strange-mass consistency check.",
+      "errors": [],
+      "warnings": [
+        "Contraction code in main.py is not from the generate_einsum tool — this is a code-generation risk.",
+        "The gauge-file path encodes `ms-0.2400` while the script inverts the strange propagator with `m_s = -0.2356`; this valence/ensemble strange-mass mapping needs human confirmation before production."
+      ],
+      "notes": "Static analysis reported no shell-script or Python syntax/runtime-structure errors. The script otherwise follows the requested batch-style PyQUDA execution pattern, uses point source `[0,0,0,0]`, stout-smeared inversion links `(1, 0.125, 4)`, `tseq = 8`, no 2pt calculation, and txt output without header."
+    },
+    "mode": "generate_only",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_11/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 115018465",
+      "stderr": "",
+      "job_id": "115018465"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "115018465",
+      "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_11/executor_v1/test_115018465.out",
+      "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_11/executor_v1/test_115018465.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 1.796e+03 us per call\n                     free     =     0.000 secs (  0.007%),\t with        5 calls at 1.000e+00 us per call\n        total accounted       =     0.061 secs ( 82.355%)\n        total missing         =     0.013 secs ( 17.645%)\n\n             invertQuda Total time =    49.826 secs\n                     init     =     0.277 secs (  0.555%),\t with     3578 calls at 7.731e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with      144 calls at 4.375e-01 us per call\n                  compute     =    44.428 secs ( 89.166%),\t with      182 calls at 2.441e+05 us per call\n                 epilogue     =     0.221 secs (  0.443%),\t with      144 calls at 1.532e+03 us per call\n                     free     =     0.001 secs (  0.001%),\t with      747 calls at 8.889e-01 us per call\n        total accounted       =    44.926 secs ( 90.165%)\n        total missing         =     4.900 secs (  9.835%)\n\n     invertMultiSrcQuda Total time =    17.753 secs\n                     init     =     0.119 secs (  0.670%),\t with    11843 calls at 1.004e+01 us per call\n                 preamble     =     1.753 secs (  9.873%),\t with     3433 calls at 5.106e+02 us per call\n                  compute     =    15.709 secs ( 88.488%),\t with    32995 calls at 4.761e+02 us per call\n                 epilogue     =     0.089 secs (  0.501%),\t with      894 calls at 9.958e+01 us per call\n                     free     =     0.001 secs (  0.005%),\t with     1491 calls at 5.412e-01 us per call\n                    eigen     =     0.015 secs (  0.084%),\t with     2762 calls at 5.411e+00 us per call\n        total accounted       =    17.685 secs ( 99.621%)\n        total missing         =     0.067 secs (  0.379%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.102 secs\n                     init     =     0.001 secs (  1.091%),\t with        2 calls at 5.580e+02 us per call\n                  compute     =     0.007 secs (  6.645%),\t with        1 calls at 6.796e+03 us per call\n                    comms     =     0.056 secs ( 54.486%),\t with        1 calls at 5.572e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.064 secs ( 62.224%)\n        total missing         =     0.039 secs ( 37.776%)\n\n                endQuda Total time =     0.039 secs\n                     free     =     0.000 secs (  0.028%),\t with       11 calls at 1.000e+00 us per call\n        total accounted       =     0.000 secs (  0.028%)\n        total missing         =     0.039 secs ( 99.972%)\n\n       initQuda-endQuda Total time =    74.082 secs\n\n                   QUDA Total time =    72.587 secs\n                 download     =     0.131 secs (  0.180%),\t with        7 calls at 1.866e+04 us per call\n                   upload     =     0.002 secs (  0.003%),\t with        1 calls at 2.042e+03 us per call\n                     init     =     5.026 secs (  6.925%),\t with    15506 calls at 3.242e+02 us per call\n                 preamble     =     1.753 secs (  2.415%),\t with     3577 calls at 4.901e+02 us per call\n                  compute     =    60.205 secs ( 82.942%),\t with    33206 calls at 1.813e+03 us per call\n                    comms     =     0.075 secs (  0.104%),\t with        9 calls at 8.386e+03 us per call\n                 epilogue     =     0.310 secs (  0.427%),\t with     1038 calls at 2.983e+02 us per call\n                     free     =     0.002 secs (  0.002%),\t with     2270 calls at 6.859e-01 us per call\n                    eigen     =     0.015 secs (  0.021%),\t with     2762 calls at 5.406e+00 us per call\n        total accounted       =    67.519 secs ( 93.018%)\n        total missing         =     5.068 secs (  6.982%)\n\nDevice memory used = 3662.2 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 147.2 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 115018465 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "115018465",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "115018465",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "115018465|COMPLETED|0:0\n115018465.batch|COMPLETED|0:0\n115018465.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u xywangsjtu",
+      "returncode": 0,
+      "stderr": "",
+      "user": "xywangsjtu",
+      "job_count": 1,
+      "job_found": false,
+      "submitted_job_id": "115018465",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         115018679 kshdexclu16    3pt_baryon_tes xywangsjtu     PD       0:00      1 (Priority)",
+        "stderr": ""
+      },
+      "squeue_jobs": [
+        {
+          "job_id": "115018679",
+          "partition": "kshdexclu16",
+          "name": "3pt_baryon_tes",
+          "user": "xywangsjtu",
+          "state": "PD",
+          "time": "0:00",
+          "nodes": "1",
+          "nodelist_or_reason": "(Priority)",
+          "reason": "Priority"
+        }
+      ],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_11/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_11/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_11/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 115018465",
+          "stderr": "",
+          "job_id": "115018465"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "115018465",
+          "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_11/executor_v1/test_115018465.out",
+          "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_11/executor_v1/test_115018465.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 1.796e+03 us per call\n                     free     =     0.000 secs (  0.007%),\t with        5 calls at 1.000e+00 us per call\n        total accounted       =     0.061 secs ( 82.355%)\n        total missing         =     0.013 secs ( 17.645%)\n\n             invertQuda Total time =    49.826 secs\n                     init     =     0.277 secs (  0.555%),\t with     3578 calls at 7.731e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with      144 calls at 4.375e-01 us per call\n                  compute     =    44.428 secs ( 89.166%),\t with      182 calls at 2.441e+05 us per call\n                 epilogue     =     0.221 secs (  0.443%),\t with      144 calls at 1.532e+03 us per call\n                     free     =     0.001 secs (  0.001%),\t with      747 calls at 8.889e-01 us per call\n        total accounted       =    44.926 secs ( 90.165%)\n        total missing         =     4.900 secs (  9.835%)\n\n     invertMultiSrcQuda Total time =    17.753 secs\n                     init     =     0.119 secs (  0.670%),\t with    11843 calls at 1.004e+01 us per call\n                 preamble     =     1.753 secs (  9.873%),\t with     3433 calls at 5.106e+02 us per call\n                  compute     =    15.709 secs ( 88.488%),\t with    32995 calls at 4.761e+02 us per call\n                 epilogue     =     0.089 secs (  0.501%),\t with      894 calls at 9.958e+01 us per call\n                     free     =     0.001 secs (  0.005%),\t with     1491 calls at 5.412e-01 us per call\n                    eigen     =     0.015 secs (  0.084%),\t with     2762 calls at 5.411e+00 us per call\n        total accounted       =    17.685 secs ( 99.621%)\n        total missing         =     0.067 secs (  0.379%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.102 secs\n                     init     =     0.001 secs (  1.091%),\t with        2 calls at 5.580e+02 us per call\n                  compute     =     0.007 secs (  6.645%),\t with        1 calls at 6.796e+03 us per call\n                    comms     =     0.056 secs ( 54.486%),\t with        1 calls at 5.572e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.064 secs ( 62.224%)\n        total missing         =     0.039 secs ( 37.776%)\n\n                endQuda Total time =     0.039 secs\n                     free     =     0.000 secs (  0.028%),\t with       11 calls at 1.000e+00 us per call\n        total accounted       =     0.000 secs (  0.028%)\n        total missing         =     0.039 secs ( 99.972%)\n\n       initQuda-endQuda Total time =    74.082 secs\n\n                   QUDA Total time =    72.587 secs\n                 download     =     0.131 secs (  0.180%),\t with        7 calls at 1.866e+04 us per call\n                   upload     =     0.002 secs (  0.003%),\t with        1 calls at 2.042e+03 us per call\n                     init     =     5.026 secs (  6.925%),\t with    15506 calls at 3.242e+02 us per call\n                 preamble     =     1.753 secs (  2.415%),\t with     3577 calls at 4.901e+02 us per call\n                  compute     =    60.205 secs ( 82.942%),\t with    33206 calls at 1.813e+03 us per call\n                    comms     =     0.075 secs (  0.104%),\t with        9 calls at 8.386e+03 us per call\n                 epilogue     =     0.310 secs (  0.427%),\t with     1038 calls at 2.983e+02 us per call\n                     free     =     0.002 secs (  0.002%),\t with     2270 calls at 6.859e-01 us per call\n                    eigen     =     0.015 secs (  0.021%),\t with     2762 calls at 5.406e+00 us per call\n        total accounted       =    67.519 secs ( 93.018%)\n        total missing         =     5.068 secs (  6.982%)\n\nDevice memory used = 3662.2 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 147.2 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 115018465 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "115018465",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "115018465",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "115018465|COMPLETED|0:0\n115018465.batch|COMPLETED|0:0\n115018465.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u xywangsjtu",
+          "returncode": 0,
+          "stderr": "",
+          "user": "xywangsjtu",
+          "job_count": 1,
+          "job_found": false,
+          "submitted_job_id": "115018465",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         115018679 kshdexclu16    3pt_baryon_tes xywangsjtu     PD       0:00      1 (Priority)",
+            "stderr": ""
+          },
+          "squeue_jobs": [
+            {
+              "job_id": "115018679",
+              "partition": "kshdexclu16",
+              "name": "3pt_baryon_tes",
+              "user": "xywangsjtu",
+              "state": "PD",
+              "time": "0:00",
+              "nodes": "1",
+              "nodelist_or_reason": "(Priority)",
+              "reason": "Priority"
+            }
+          ],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_11/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_11/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-06-08T14:25:04.265951",
+  "status": "completed"
+}

@@ -1,0 +1,11 @@
+{
+  "summary": "The main.py script is structurally sound and follows the approved plan correctly. The einsum string carries the `FROM generate_einsum` watermark and is trusted. No blocking errors were found in the code, test script, or full submission script. A few operational risks and API-version concerns are noted as warnings.",
+  "errors": [],
+  "warnings": [
+    "The test submission script hardcodes `~/.cache` as the QUDA autotuning cache directory. On some clusters `~/.cache` may not be writable from compute nodes, which can cause QUDA to fail on first run or silently skip cache persistence, degrading performance on subsequent runs.",
+    "The full submission script `cd`s to the executor output directory before running `python3 main.py`. If `main.py` is not present in that directory (e.g., the framework places it elsewhere), the job will fail with 'No such file or directory'. Verify that the executor framework copies `main.py` into the working directory before submission.",
+    "The script uses `core.getClover` to create the Dirac operator. Some PyQUDA installations expose only `core.getDirac` (as seen in the `baryon_3pt_code.md` reference). If the target environment lacks `getClover`, the script will fail at import time. Confirm the installed PyQUDA version supports `getClover`.",
+    "The charm-quark Dirac operator reuses the same multigrid coarsening `[[6,6,6,3],[4,4,4,6]]` that is tuned for the light-quark near-null space. For the heavy charm (mass 0.4159), multigrid may provide negligible speedup or even stall. The plan acknowledges this and suggests falling back to `multigrid=None` if convergence is poor, but the script provides no automatic fallback — the user must manually edit and resubmit."
+  ],
+  "notes": "The static analysis report found zero errors across main.py, test submission, and full submission scripts, consistent with this manual review."
+}

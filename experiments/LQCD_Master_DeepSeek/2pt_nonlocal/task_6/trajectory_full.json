@@ -1,0 +1,267 @@
+{
+  "mode": "normal",
+  "task": "Calculate the nonlocal two-point function of a D+(\\bar d c) meson with a nonlocal shift to a maximum separation of 10 in the z direction.\nUse the point source at position [0,0,0,0].\nApply the nonlocal shift to the quark propagator, not the antiquark propagator.\nUse the original gauge field for the shift.\nInvert all propagators using stout-smeared gauge links with parameters (1, 0.125, 4).\nSave the final result without any header or extra text to a txt file in the run directory.",
+  "run_dir": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_6",
+  "started_at": "2026-07-06T11:29:00.448747",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "task:\n  name: dplus_nonlocal_2pt\n  description: >\n    Nonlocal two-point function of D+ meson (cd̄) with a Wilson line shift applied\n    to the charm quark propagator along the +z direction, from separation 0 to 10\n    lattice units. Point source at the origin [0,0,0,0]. Inversions use stout-smeared\n    gauge links (ρ=0.125, n_steps=1, ndim=4); the Wilson line is constructed from\n    the original unsmeared gauge links. Periodic spatial boundary conditions are\n    handled by wrapping both the propagator index and the Wilson-line path modulo L_z.\n  task_mode: standard\n\nphysics:\n  observables:\n    - id: dplus_nonlocal_2pt\n      type: nonlocal_meson_2pt\n      name: \"D+ nonlocal two-point function\"\n\n  hadrons:\n    - id: dplus\n      name: \"D+\"\n      type: meson\n      flavor: \"c dbar\"\n      momentum: [0, 0, 0]\n      interpolating_operator: \"dbar(x) gamma5 W(x, x+z) c(x+z)\"\n      subtype: pseudoscalar_nonlocal\n\n  propagators:\n    - id: prop_l\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: multigrid_light\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-08\n        maxiter: 10000\n        notes: \"Light (down) quark propagator via multigrid with stout-smeared links\"\n      sink:\n        id: sink_l\n        type: point\n\n    - id: prop_c\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: multigrid_charm\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-08\n        maxiter: 10000\n        notes: \"Charm quark propagator via multigrid with stout-smeared links. If multigrid fails to converge for the heavy charm quark, fall back to a plain CG solver with the same tolerance and maxiter.\"\n      sink:\n        id: sink_c\n        type: point\n\nmeasurement:\n  correlators:\n    - id: dplus_nonlocal\n      type: nonlocal_meson_2pt\n      propagator: prop_c\n      observable: dplus_nonlocal_2pt\n      notes: >\n        CONTRACTION FORMULA (fully derived from Wick contraction + γ₅-hermiticity):\n\n          C(z, t) = Σ_x Tr[ S_l^†(x,t) · W_orig(x, x+z·e_z, t) · S_c(x+z·e_z, t) ]\n\n        where:\n          - S_l^†(x,t) is the plain Hermitian conjugate (complex-conjugate transpose)\n            of prop_l(x,t).  It is NOT the γ₅-dagger γ₅·S_l^†·γ₅.\n          - S_c(x+z, t) = prop_c(x+z, t) is the charm propagator at the shifted sink point.\n          - W_orig(x, x+z·e_z, t) is the straight Wilson line along +z from x to x+z·e_z\n            built from the ORIGINAL (unsmeared) gauge links at timeslice t.\n\n        NO γ₅ MATRICES appear in the final trace — they cancel via γ₅-hermiticity\n        and cyclic permutation of the trace.  For z=0 (W=I) this correctly reduces\n        to the standard local D+ two-point function  C(0,t) = Σ_x Tr[ S_l^†(x,t) S_c(x,t) ].\n\n        WILSON LINE CONSTRUCTION (explicit algorithm):\n          1. Load the original gauge field and preserve a copy BEFORE stout smearing\n             is applied for the inversions. Both the original and smeared gauge\n             fields must be simultaneously accessible during the contraction.\n          2. For a given separation z_sep and spatial point x = (x_x, x_y, x_z)\n             at timeslice t, build the product of original U_z links:\n               W(x, x+z·e_z) = U_z_orig(x) · U_z_orig(x+e_z) · … · U_z_orig(x+(z-1)e_z)\n             For z_sep = 0, W = I (3×3 identity in color space).\n          3. PERIODIC SPATIAL BOUNDARY CONDITIONS:\n             - Propagator index: S_c(x+z·e_z, t) wraps as\n               x_z → (x_z + z_sep) mod 24.\n             - Wilson-line path: when stepping along +z, if the current z-coordinate\n               reaches 24, it wraps to 0 and the product continues using the gauge\n               link U_z_orig at the wrapped position.\n             This ensures the full computation is consistent with the periodic\n             spatial lattice.\n\n        Both real and imaginary parts are recorded.  The nonlocal correlator is\n        generally complex for z ≠ 0.\n\noutput:\n  format: other\n  metadata: false\n  notes: >\n    Save as a plain text file named 'dplus_nonlocal_2pt_cfg10000.txt' in the\n    run directory, with no header or extra text.  Each line contains:\n      z_sep  t  Re[C(z,t)]  Im[C(z,t)]\n    for z_sep = 0,1,…,10 and t = 0,1,…,71.\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nextras:\n  - \"Nonlocal shift applied only to the charm quark propagator (not the light antiquark)\"\n  - \"Wilson line constructed from original unsmeared gauge links, preserved before stout smearing\"\n  - \"Shift direction: +z, maximum separation: 10 lattice units\"\n  - \"Point source at origin [0,0,0,0]\"\n  - \"Stout smearing for inversions: rho=0.125, n_steps=1, ndim=4\"\n  - \"Single configuration: cfg 10000\"\n  - \"Output: plain text file, no header, z t Re[C] Im[C]\"\n  - \"Periodic spatial BC: propagator index and Wilson-line path wrap at z=0/23 boundary\"\n  - \"Corrected contraction: Tr[S_l^† · W · S_c] with no γ₅ matrices; reduces to Tr[S_l^† S_c] at z=0\"\n  - \"Charm multigrid fallback: if multigrid does not converge, use plain CG solver\"",
+      "summary_md": "## Physics Objective\n\nCompute the nonlocal two‑point correlation function of the $D^+$ meson ($c\\bar{d}$, pseudoscalar channel) on a single gauge configuration (cfg 10000) from the C24P29 ensemble ($24^3\\!\\times\\!72$, $a=0.1052$ fm, clover fermions $N_f=2+1+1$).\n\nThe nonlocal sink operator displaces the **charm quark** field by $z$ lattice units along $+z$, connected by a straight Wilson line:\n\n$$\\mathcal{O}_{D^+}(\\vec{x},t;z) = \\bar{d}(\\vec{x},t)\\,\\gamma_5\\,W(\\vec{x},t;\\vec{x}+z\\hat{e}_z,t)\\,c(\\vec{x}+z\\hat{e}_z,t)$$\n\n## Corrected Contraction Formula\n\nAfter the full Wick contraction and $\\gamma_5$-hermiticity simplification, **both $\\gamma_5$ matrices cancel** and the correct two‑point function is:\n\n$$C(z,t) = \\sum_{\\vec{x}} \\mathrm{Tr}\\!\\big[ S_l^\\dagger(\\vec{x},t) \\; W_{\\text{orig}}(\\vec{x},\\vec{x}+z\\hat{e}_z,t) \\; S_c(\\vec{x}+z\\hat{e}_z,t) \\big]$$\n\nwhere $S_l^\\dagger$ is the **plain Hermitian conjugate** (not the $\\gamma_5$-dagger).  For $z=0$ this correctly reduces to the standard local $D^+$ correlator $\\sum_{\\vec{x}} \\mathrm{Tr}[S_l^\\dagger S_c]$.\n\nThe previous plan's formula $\\mathrm{Tr}[S_l^\\dagger\\,\\gamma_5\\,W\\,S_c\\,\\gamma_5]$ evaluates to $\\mathrm{Tr}[S_l\\,W\\,S_c]$ (via $\\gamma_5 S_l^\\dagger\\gamma_5=S_l$), which differs from the correct $\\mathrm{Tr}[S_l^\\dagger\\,W\\,S_c]$ and would produce wrong physics at all $z$.\n\n## Strategy\n\n1. **Propagator inversions** – Two point‑source propagators from the origin $[0,0,0,0]$ using **stout‑smeared** gauge links ($\\rho=0.125$, $n_{\\text{step}}=1$, $n_{\\text{dim}}=4$) and the multigrid solver:\n   - `prop_l`: light (down) quark, mass $-0.277$\n   - `prop_c`: charm quark, mass $0.4159$\n   - If multigrid fails for the heavy charm quark, **fall back to a plain CG solver** with the same tolerance and maxiter.\n\n2. **Original gauge field preservation** – The original unsmeared gauge links are loaded and **kept as a separate copy before stout smearing is applied**, so both fields are available during the contraction.\n\n3. **Wilson line construction** – For each $z=0,\\dots,10$ and each spatial point $\\vec{x}$ at timeslice $t$, the product of original $U_z$ links is built sequentially:\n   $$W(\\vec{x},\\vec{x}+z\\hat{e}_z) = U_z^{\\text{orig}}(\\vec{x})\\,U_z^{\\text{orig}}(\\vec{x}+\\hat{e}_z)\\,\\cdots\\,U_z^{\\text{orig}}(\\vec{x}+(z-1)\\hat{e}_z)$$\n   For $z=0$, $W=I$.\n\n4. **Periodic boundary conditions** – Both the charm‑propagator index $S_c(\\vec{x}+z\\hat{e}_z,t)$ and the Wilson‑line stepping wrap modulo $L_z=24$ at the $z=23\\leftrightarrow 0$ boundary.\n\n5. **Contraction** – Evaluated in the pseudoscalar channel using the corrected trace above.  Real and imaginary parts are saved for every $z$ and $t$.\n\n6. **Output** – Plain text file `dplus_nonlocal_2pt_cfg10000.txt` with columns `z  t  Re[C]  Im[C]`, no header.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "task:\n  name: dplus_nonlocal_2pt\n  description: >\n    Nonlocal two-point function of D+ meson (cd̄) with a Wilson line shift applied\n    to the charm quark propagator along the +z direction, from separation 0 to 10\n    lattice units. Point source at the origin. Inversions use stout-smeared gauge\n    links; the Wilson line is constructed from the original unsmeared links.\n  task_mode: standard\n\nphysics:\n  observables:\n    - id: dplus_nonlocal_2pt\n      type: nonlocal_meson_2pt\n      name: \"D+ nonlocal two-point function\"\n\n  hadrons:\n    - id: dplus\n      name: \"D+\"\n      type: meson\n      flavor: \"c dbar\"\n      momentum: [0, 0, 0]\n      interpolating_operator: \"dbar gamma5 c\"\n      subtype: pseudoscalar\n\n  propagators:\n    - id: prop_l\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: multigrid_light\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-08\n        maxiter: 10000\n        notes: \"Light (down) quark propagator via multigrid with stout-smeared links\"\n      sink:\n        id: sink_l\n        type: point\n\n    - id: prop_c\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: multigrid_charm\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-08\n        maxiter: 10000\n        notes: \"Charm quark propagator via multigrid with stout-smeared links\"\n      sink:\n        id: sink_c\n        type: point\n\nmeasurement:\n  correlators:\n    - id: dplus_nonlocal\n      type: nonlocal_meson_2pt\n      propagator: prop_c\n      observable: dplus_nonlocal_2pt\n      notes: >\n        For each separation z_sep = 0,1,...,10 along the +z direction:\n        1. Shift the charm propagator using a Wilson line built from original\n           (unsmeared) gauge links:\n             prop_c_W(x) = W_orig(x, x + z_sep*e_z) * prop_c(x + z_sep*e_z)\n        2. Contract with the light propagator in the pseudoscalar channel:\n             C(z_sep, t) = sum_{vec{x}} Tr[ prop_l^dag(x,t) * gamma5\n                             * prop_c_W(x,t) * gamma5 ]\n        Both real and imaginary parts are saved for all t=0..71.\n\noutput:\n  format: other\n  metadata: false\n  notes: >\n    Save as a plain text file named 'dplus_nonlocal_2pt_cfg10000.txt' in the\n    run directory, with no header or extra text. Each line contains:\n    z_sep  t  Re[C(z,t)]  Im[C(z,t)]\n    for z_sep = 0..10 and t = 0..71.\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nextras:\n  - \"Nonlocal shift applied only to the charm quark propagator (not the light antiquark)\"\n  - \"Wilson line constructed from original unsmeared gauge links\"\n  - \"Shift direction: +z, maximum separation: 10 lattice units\"\n  - \"Point source at origin [0,0,0,0]\"\n  - \"Stout smearing for inversions: rho=0.125, n_steps=1, ndim=4\"\n  - \"Single configuration: cfg 10000\"\n  - \"Output: plain text file, no header, z t Re[C] Im[C]\"\n",
+        "summary_md": "## Physics Objective\n\nCompute the nonlocal two-point correlation function of the $D^+$ meson ($c\\bar{d}$, pseudoscalar channel) on a single gauge configuration (cfg 10000) from the C24P29 ensemble ($24^3\\times 72$, $a=0.1052$ fm, $N_f=2+1+1$ with clover fermions).\n\nThe nonlocal operator at the sink displaces the charm quark field by a spatial separation $z$ along the $+z$ direction, connected by a straight Wilson line:\n\n$$\\mathcal{O}_{D^+}(\\vec{x},t;z) = \\bar{d}(\\vec{x},t)\\,\\gamma_5\\,W(\\vec{x},t;\\vec{x}+z\\hat{e}_z,t)\\,c(\\vec{x}+z\\hat{e}_z,t)$$\n\nThe two-point function is computed for $z = 0,1,\\dots,10$ and all time slices $t=0,\\dots,71$:\n\n$$C(z;t) = \\sum_{\\vec{x}} \\mathrm{Tr}\\!\\left[ S_l^\\dagger(\\vec{x},t;0)\\,\\gamma_5\\,W_{\\text{orig}}(\\vec{x};\\vec{x}+z\\hat{e}_z)\\,S_c(\\vec{x}+z\\hat{e}_z,t;0)\\,\\gamma_5 \\right]$$\n\n## Strategy\n\n1. **Propagator inversions**: Two point-source propagators from the origin $[0,0,0,0]$ using stout-smeared gauge links ($\\rho=0.125$, $n_{\\text{step}}=1$, $n_{\\text{dim}}=4$) and the multigrid solver:\n   - `prop_l`: light (down) quark, mass $-0.277$\n   - `prop_c`: charm quark, mass $0.4159$\n2. **Nonlocal shift**: For each $z$, the charm propagator is transported back by a Wilson line built from the **original** (unsmeared) gauge links:\n   $$\\text{prop}_{c,W}(\\vec{x},t) = W_{\\text{orig}}(\\vec{x},t;\\vec{x}+z\\hat{e}_z,t)\\; S_c(\\vec{x}+z\\hat{e}_z,t;0)$$\n3. **Contraction**: Pseudoscalar channel ($\\gamma_5$ at both source and sink). Real and imaginary parts are recorded.\n4. **Output**: Plain text file `dplus_nonlocal_2pt_cfg10000.txt` with columns `z  t  Re[C]  Im[C]`, no header.\n\n## Reasonable Completions\n\n- **Shift direction**: $+z$ (standard convention for quasi-distribution studies).\n- **Wilson line path**: Straight line along $+z$ using the original gauge links without smearing, as specified by the user.\n- **Solver parameters**: Tolerance $10^{-8}$, max iterations 10000 (conservative defaults for clover fermions).\n- **Output format**: Space-separated columns with both real and imaginary parts, since nonlocal correlators are generally complex for $z\\neq 0$.\n- **Single configuration**: The plan explicitly targets cfg 10000 only.\n",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [
+          "The contraction formula `Tr[prop_l^dag * gamma5 * prop_c_W * gamma5]` is incorrect. After full Wick contraction and γ₅-hermiticity simplification, the correct nonlocal D⁺ two-point function is `Tr[prop_l^† · W · prop_c]` with no γ₅ matrices. The plan's formula evaluates to `Tr[S_l · W · S_c]` instead of the correct `Tr[S_l^† · W · S_c]`, which differ whenever the light propagator is not hermitian. This will produce wrong physics for all z separations, including the local z=0 case which should match the standard pseudoscalar correlator.",
+          "The Wilson-line construction from original unsmeared links is specified only in prose with no algorithmic path. Computing `W(x, x+z e_z)` requires sequentially multiplying up to 10 gauge links along +z, and the code must simultaneously hold both the original gauge field (for W) and the stout-smeared gauge field (used for inversions). Without specifying how to load, preserve, or access the original links alongside the smeared ones, the code generator cannot produce a correct executable.",
+          "The nonlocal shift `prop_c(x + z)` does not address periodic spatial boundary conditions. When `x_z + z > 23` on the L_z=24 lattice, the index must wrap modulo L_z, and the Wilson line must also wrap across the boundary. The plan omits this, which will cause index-out-of-bounds errors or silently wrong Wilson lines at the boundary."
+        ],
+        "risks": [
+          "Multigrid solver for charm quark (mass 0.4159, cSW=1.16) may converge poorly or fail on 24³×72. Standard multigrid is optimized for light quarks; for heavy quarks a plain CG or GCR solver is often more robust. The plan should verify multigrid viability or provide a fallback.",
+          "The plan does not specify whether `prop_l^dag` means the simple Hermitian conjugate `S_l^†` or the γ₅-Hermitian conjugate `γ₅ S_l^† γ₅`. If the executor interprets `dag` as γ₅-dagger, the gamma structure in the contraction would accidentally become correct (Tr[(γ₅ S_l^† γ₅) γ₅ W S_c γ₅] = Tr[S_l^† W S_c]), but this is non-standard notation and fragile."
+        ],
+        "revision_instructions": [
+          "Correct the contraction formula: remove both γ₅ matrices. The final trace should be `Tr[prop_l^†(x) · W(x, x+z) · prop_c(x+z)]`. Verify that this reduces to the standard local `Tr[S_l^† S_c]` when z=0 (W=I).",
+          "Specify the Wilson-line construction explicitly: (1) load the original gauge field and keep a copy before applying stout smearing; (2) for each z and each spatial point x, compute `W(x, x+z) = U_z(x) · U_z(x+ẑ) · … · U_z(x+(z-1)ẑ)` using the original links; (3) handle periodic wrapping of both the propagator index and the Wilson-line path when `x_z + z ≥ L_z`.",
+          "Add boundary-condition handling: state that `prop_c(x+z)` for `x_z + z ≥ 24` wraps to `x_z + z − 24`, and the Wilson line `W(x, x+z)` wraps across the z=23 ↔ z=0 boundary using the periodic gauge links."
+        ]
+      },
+      "rewrite_payload": {
+        "plan_yaml": "task:\n  name: dplus_nonlocal_2pt\n  description: >\n    Nonlocal two-point function of D+ meson (cd̄) with a Wilson line shift applied\n    to the charm quark propagator along the +z direction, from separation 0 to 10\n    lattice units. Point source at the origin [0,0,0,0]. Inversions use stout-smeared\n    gauge links (ρ=0.125, n_steps=1, ndim=4); the Wilson line is constructed from\n    the original unsmeared gauge links. Periodic spatial boundary conditions are\n    handled by wrapping both the propagator index and the Wilson-line path modulo L_z.\n  task_mode: standard\n\nphysics:\n  observables:\n    - id: dplus_nonlocal_2pt\n      type: nonlocal_meson_2pt\n      name: \"D+ nonlocal two-point function\"\n\n  hadrons:\n    - id: dplus\n      name: \"D+\"\n      type: meson\n      flavor: \"c dbar\"\n      momentum: [0, 0, 0]\n      interpolating_operator: \"dbar(x) gamma5 W(x, x+z) c(x+z)\"\n      subtype: pseudoscalar_nonlocal\n\n  propagators:\n    - id: prop_l\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: multigrid_light\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-08\n        maxiter: 10000\n        notes: \"Light (down) quark propagator via multigrid with stout-smeared links\"\n      sink:\n        id: sink_l\n        type: point\n\n    - id: prop_c\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: multigrid_charm\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-08\n        maxiter: 10000\n        notes: \"Charm quark propagator via multigrid with stout-smeared links. If multigrid fails to converge for the heavy charm quark, fall back to a plain CG solver with the same tolerance and maxiter.\"\n      sink:\n        id: sink_c\n        type: point\n\nmeasurement:\n  correlators:\n    - id: dplus_nonlocal\n      type: nonlocal_meson_2pt\n      propagator: prop_c\n      observable: dplus_nonlocal_2pt\n      notes: >\n        CONTRACTION FORMULA (fully derived from Wick contraction + γ₅-hermiticity):\n\n          C(z, t) = Σ_x Tr[ S_l^†(x,t) · W_orig(x, x+z·e_z, t) · S_c(x+z·e_z, t) ]\n\n        where:\n          - S_l^†(x,t) is the plain Hermitian conjugate (complex-conjugate transpose)\n            of prop_l(x,t).  It is NOT the γ₅-dagger γ₅·S_l^†·γ₅.\n          - S_c(x+z, t) = prop_c(x+z, t) is the charm propagator at the shifted sink point.\n          - W_orig(x, x+z·e_z, t) is the straight Wilson line along +z from x to x+z·e_z\n            built from the ORIGINAL (unsmeared) gauge links at timeslice t.\n\n        NO γ₅ MATRICES appear in the final trace — they cancel via γ₅-hermiticity\n        and cyclic permutation of the trace.  For z=0 (W=I) this correctly reduces\n        to the standard local D+ two-point function  C(0,t) = Σ_x Tr[ S_l^†(x,t) S_c(x,t) ].\n\n        WILSON LINE CONSTRUCTION (explicit algorithm):\n          1. Load the original gauge field and preserve a copy BEFORE stout smearing\n             is applied for the inversions. Both the original and smeared gauge\n             fields must be simultaneously accessible during the contraction.\n          2. For a given separation z_sep and spatial point x = (x_x, x_y, x_z)\n             at timeslice t, build the product of original U_z links:\n               W(x, x+z·e_z) = U_z_orig(x) · U_z_orig(x+e_z) · … · U_z_orig(x+(z-1)e_z)\n             For z_sep = 0, W = I (3×3 identity in color space).\n          3. PERIODIC SPATIAL BOUNDARY CONDITIONS:\n             - Propagator index: S_c(x+z·e_z, t) wraps as\n               x_z → (x_z + z_sep) mod 24.\n             - Wilson-line path: when stepping along +z, if the current z-coordinate\n               reaches 24, it wraps to 0 and the product continues using the gauge\n               link U_z_orig at the wrapped position.\n             This ensures the full computation is consistent with the periodic\n             spatial lattice.\n\n        Both real and imaginary parts are recorded.  The nonlocal correlator is\n        generally complex for z ≠ 0.\n\noutput:\n  format: other\n  metadata: false\n  notes: >\n    Save as a plain text file named 'dplus_nonlocal_2pt_cfg10000.txt' in the\n    run directory, with no header or extra text.  Each line contains:\n      z_sep  t  Re[C(z,t)]  Im[C(z,t)]\n    for z_sep = 0,1,…,10 and t = 0,1,…,71.\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nextras:\n  - \"Nonlocal shift applied only to the charm quark propagator (not the light antiquark)\"\n  - \"Wilson line constructed from original unsmeared gauge links, preserved before stout smearing\"\n  - \"Shift direction: +z, maximum separation: 10 lattice units\"\n  - \"Point source at origin [0,0,0,0]\"\n  - \"Stout smearing for inversions: rho=0.125, n_steps=1, ndim=4\"\n  - \"Single configuration: cfg 10000\"\n  - \"Output: plain text file, no header, z t Re[C] Im[C]\"\n  - \"Periodic spatial BC: propagator index and Wilson-line path wrap at z=0/23 boundary\"\n  - \"Corrected contraction: Tr[S_l^† · W · S_c] with no γ₅ matrices; reduces to Tr[S_l^† S_c] at z=0\"\n  - \"Charm multigrid fallback: if multigrid does not converge, use plain CG solver\"\n",
+        "summary_md": "## Physics Objective\n\nCompute the nonlocal two‑point correlation function of the $D^+$ meson ($c\\bar{d}$, pseudoscalar channel) on a single gauge configuration (cfg 10000) from the C24P29 ensemble ($24^3\\!\\times\\!72$, $a=0.1052$ fm, clover fermions $N_f=2+1+1$).\n\nThe nonlocal sink operator displaces the **charm quark** field by $z$ lattice units along $+z$, connected by a straight Wilson line:\n\n$$\\mathcal{O}_{D^+}(\\vec{x},t;z) = \\bar{d}(\\vec{x},t)\\,\\gamma_5\\,W(\\vec{x},t;\\vec{x}+z\\hat{e}_z,t)\\,c(\\vec{x}+z\\hat{e}_z,t)$$\n\n## Corrected Contraction Formula\n\nAfter the full Wick contraction and $\\gamma_5$-hermiticity simplification, **both $\\gamma_5$ matrices cancel** and the correct two‑point function is:\n\n$$C(z,t) = \\sum_{\\vec{x}} \\mathrm{Tr}\\!\\big[ S_l^\\dagger(\\vec{x},t) \\; W_{\\text{orig}}(\\vec{x},\\vec{x}+z\\hat{e}_z,t) \\; S_c(\\vec{x}+z\\hat{e}_z,t) \\big]$$\n\nwhere $S_l^\\dagger$ is the **plain Hermitian conjugate** (not the $\\gamma_5$-dagger).  For $z=0$ this correctly reduces to the standard local $D^+$ correlator $\\sum_{\\vec{x}} \\mathrm{Tr}[S_l^\\dagger S_c]$.\n\nThe previous plan's formula $\\mathrm{Tr}[S_l^\\dagger\\,\\gamma_5\\,W\\,S_c\\,\\gamma_5]$ evaluates to $\\mathrm{Tr}[S_l\\,W\\,S_c]$ (via $\\gamma_5 S_l^\\dagger\\gamma_5=S_l$), which differs from the correct $\\mathrm{Tr}[S_l^\\dagger\\,W\\,S_c]$ and would produce wrong physics at all $z$.\n\n## Strategy\n\n1. **Propagator inversions** – Two point‑source propagators from the origin $[0,0,0,0]$ using **stout‑smeared** gauge links ($\\rho=0.125$, $n_{\\text{step}}=1$, $n_{\\text{dim}}=4$) and the multigrid solver:\n   - `prop_l`: light (down) quark, mass $-0.277$\n   - `prop_c`: charm quark, mass $0.4159$\n   - If multigrid fails for the heavy charm quark, **fall back to a plain CG solver** with the same tolerance and maxiter.\n\n2. **Original gauge field preservation** – The original unsmeared gauge links are loaded and **kept as a separate copy before stout smearing is applied**, so both fields are available during the contraction.\n\n3. **Wilson line construction** – For each $z=0,\\dots,10$ and each spatial point $\\vec{x}$ at timeslice $t$, the product of original $U_z$ links is built sequentially:\n   $$W(\\vec{x},\\vec{x}+z\\hat{e}_z) = U_z^{\\text{orig}}(\\vec{x})\\,U_z^{\\text{orig}}(\\vec{x}+\\hat{e}_z)\\,\\cdots\\,U_z^{\\text{orig}}(\\vec{x}+(z-1)\\hat{e}_z)$$\n   For $z=0$, $W=I$.\n\n4. **Periodic boundary conditions** – Both the charm‑propagator index $S_c(\\vec{x}+z\\hat{e}_z,t)$ and the Wilson‑line stepping wrap modulo $L_z=24$ at the $z=23\\leftrightarrow 0$ boundary.\n\n5. **Contraction** – Evaluated in the pseudoscalar channel using the corrected trace above.  Real and imaginary parts are saved for every $z$ and $t$.\n\n6. **Output** – Plain text file `dplus_nonlocal_2pt_cfg10000.txt` with columns `z  t  Re[C]  Im[C]`, no header.\n",
+        "citations": []
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": []
+      }
+    }
+  },
+  "executor": {
+    "version": 1,
+    "bundle": {
+      "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_6/executor_v1/main.py",
+      "test_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_6/executor_v1/submit_test.sh",
+      "full_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_6/executor_v1/submit_full.sh",
+      "static_analysis_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_6/executor_v1/static_analysis.json",
+      "critique_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_6/executor_v1/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "The main.py correctly implements the D+ nonlocal two-point function with covariant displacement on the charm propagator. The structure follows the approved plan and PyQUDA conventions. No blocking errors were found; two warnings are noted below for production hardening.",
+        "errors": [],
+        "warnings": [
+          "Broad `except Exception` in the charm multigrid fallback will catch ALL exception types (including OOM, gauge-read errors, or QUDA internal failures), not just multigrid non-convergence. If the true error is unrelated to multigrid, the fallback CG solve will silently begin, wasting GPU hours and potentially producing wrong results with no diagnostic trace. Consider catching a narrower exception class (e.g., the specific QUDA solver exception) or logging the full traceback before falling back.",
+          "No solver residual/convergence check is performed after any of the three inversions (light multigrid, charm multigrid, charm CG fallback). If a solver exits at maxiter without reaching the requested tolerance, the propagator will be silently accepted and used in the correlator, contaminating the physics result. Consider adding a residual verification step or at least logging the final true residual."
+        ],
+        "notes": "The contraction einsum is watermarked as `# FROM generate_einsum (meson_2pt)` and is therefore trusted. The covDev loop, gauge management (raw vs. stout copies, non-overlapping gauge contexts), MPI gather placement outside the gauge context, and output format all match the approved plan and PyQUDA reference patterns. Both submit scripts are correct and consistent with the main.py argument convention (resource_path + cfg_num)."
+      }
+    },
+    "critique": {
+      "summary": "The main.py correctly implements the D+ nonlocal two-point function with covariant displacement on the charm propagator. The structure follows the approved plan and PyQUDA conventions. No blocking errors were found; two warnings are noted below for production hardening.",
+      "errors": [],
+      "warnings": [
+        "Broad `except Exception` in the charm multigrid fallback will catch ALL exception types (including OOM, gauge-read errors, or QUDA internal failures), not just multigrid non-convergence. If the true error is unrelated to multigrid, the fallback CG solve will silently begin, wasting GPU hours and potentially producing wrong results with no diagnostic trace. Consider catching a narrower exception class (e.g., the specific QUDA solver exception) or logging the full traceback before falling back.",
+        "No solver residual/convergence check is performed after any of the three inversions (light multigrid, charm multigrid, charm CG fallback). If a solver exits at maxiter without reaching the requested tolerance, the propagator will be silently accepted and used in the correlator, contaminating the physics result. Consider adding a residual verification step or at least logging the final true residual."
+      ],
+      "notes": "The contraction einsum is watermarked as `# FROM generate_einsum (meson_2pt)` and is therefore trusted. The covDev loop, gauge management (raw vs. stout copies, non-overlapping gauge contexts), MPI gather placement outside the gauge context, and output format all match the approved plan and PyQUDA reference patterns. Both submit scripts are correct and consistent with the main.py argument convention (resource_path + cfg_num)."
+    },
+    "mode": "generate_only",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_6/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 116534265",
+      "stderr": "",
+      "job_id": "116534265"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "116534265",
+      "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_6/executor_v1/test_116534265.out",
+      "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_6/executor_v1/test_116534265.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 1.824e+03 us per call\n                     free     =     0.000 secs (  0.007%),\t with        3 calls at 1.333e+00 us per call\n        total accounted       =     0.042 secs ( 77.416%)\n        total missing         =     0.012 secs ( 22.584%)\n\n             invertQuda Total time =    21.238 secs\n                     init     =     0.175 secs (  0.824%),\t with     2392 calls at 7.313e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       96 calls at 4.167e-01 us per call\n                  compute     =    17.633 secs ( 83.027%),\t with      122 calls at 1.445e+05 us per call\n                 epilogue     =     0.134 secs (  0.629%),\t with       96 calls at 1.391e+03 us per call\n                     free     =     0.000 secs (  0.002%),\t with      498 calls at 8.534e-01 us per call\n        total accounted       =    17.942 secs ( 84.482%)\n        total missing         =     3.296 secs ( 15.518%)\n\n     invertMultiSrcQuda Total time =     5.504 secs\n                     init     =     0.042 secs (  0.766%),\t with     5448 calls at 7.740e+00 us per call\n                 preamble     =     0.577 secs ( 10.485%),\t with     1201 calls at 4.805e+02 us per call\n                  compute     =     4.777 secs ( 86.801%),\t with    11052 calls at 4.323e+02 us per call\n                 epilogue     =     0.057 secs (  1.039%),\t with      324 calls at 1.765e+02 us per call\n                     free     =     0.001 secs (  0.010%),\t with      994 calls at 5.342e-01 us per call\n                    eigen     =     0.005 secs (  0.093%),\t with      913 calls at 5.627e+00 us per call\n        total accounted       =     5.459 secs ( 99.195%)\n        total missing         =     0.044 secs (  0.805%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.536 secs\n                     init     =     0.001 secs (  0.206%),\t with        2 calls at 5.525e+02 us per call\n                  compute     =     0.007 secs (  1.255%),\t with        1 calls at 6.730e+03 us per call\n                    comms     =     0.052 secs (  9.757%),\t with        1 calls at 5.231e+04 us per call\n                     free     =     0.000 secs (  0.000%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.060 secs ( 11.219%)\n        total missing         =     0.476 secs ( 88.781%)\n\n                endQuda Total time =     0.030 secs\n                     free     =     0.000 secs (  0.050%),\t with       11 calls at 1.364e+00 us per call\n        total accounted       =     0.000 secs (  0.050%)\n        total missing         =     0.030 secs ( 99.950%)\n\n       initQuda-endQuda Total time =    39.884 secs\n\n                   QUDA Total time =    32.898 secs\n                 download     =     0.066 secs (  0.200%),\t with        6 calls at 1.096e+04 us per call\n                   upload     =     0.002 secs (  0.006%),\t with        1 calls at 2.102e+03 us per call\n                     init     =     5.505 secs ( 16.734%),\t with     7907 calls at 6.962e+02 us per call\n                 preamble     =     0.577 secs (  1.755%),\t with     1297 calls at 4.451e+02 us per call\n                  compute     =    22.458 secs ( 68.266%),\t with    11195 calls at 2.006e+03 us per call\n                    comms     =     0.069 secs (  0.210%),\t with        7 calls at 9.856e+03 us per call\n                 epilogue     =     0.191 secs (  0.580%),\t with      420 calls at 4.543e+02 us per call\n                     free     =     0.001 secs (  0.003%),\t with     1518 calls at 6.693e-01 us per call\n                    eigen     =     0.005 secs (  0.016%),\t with      913 calls at 5.636e+00 us per call\n        total accounted       =    28.874 secs ( 87.769%)\n        total missing         =     4.024 secs ( 12.231%)\n\nDevice memory used = 3628.0 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 147.2 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 116534265 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "116534265",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "116534265",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "116534265|COMPLETED|0:0\n116534265.batch|COMPLETED|0:0\n116534265.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u tangmen",
+      "returncode": 0,
+      "stderr": "",
+      "user": "tangmen",
+      "job_count": 0,
+      "job_found": false,
+      "submitted_job_id": "116534265",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+        "stderr": ""
+      },
+      "squeue_jobs": [],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_6/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_6/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_6/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 116534265",
+          "stderr": "",
+          "job_id": "116534265"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "116534265",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_6/executor_v1/test_116534265.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_6/executor_v1/test_116534265.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 1.824e+03 us per call\n                     free     =     0.000 secs (  0.007%),\t with        3 calls at 1.333e+00 us per call\n        total accounted       =     0.042 secs ( 77.416%)\n        total missing         =     0.012 secs ( 22.584%)\n\n             invertQuda Total time =    21.238 secs\n                     init     =     0.175 secs (  0.824%),\t with     2392 calls at 7.313e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       96 calls at 4.167e-01 us per call\n                  compute     =    17.633 secs ( 83.027%),\t with      122 calls at 1.445e+05 us per call\n                 epilogue     =     0.134 secs (  0.629%),\t with       96 calls at 1.391e+03 us per call\n                     free     =     0.000 secs (  0.002%),\t with      498 calls at 8.534e-01 us per call\n        total accounted       =    17.942 secs ( 84.482%)\n        total missing         =     3.296 secs ( 15.518%)\n\n     invertMultiSrcQuda Total time =     5.504 secs\n                     init     =     0.042 secs (  0.766%),\t with     5448 calls at 7.740e+00 us per call\n                 preamble     =     0.577 secs ( 10.485%),\t with     1201 calls at 4.805e+02 us per call\n                  compute     =     4.777 secs ( 86.801%),\t with    11052 calls at 4.323e+02 us per call\n                 epilogue     =     0.057 secs (  1.039%),\t with      324 calls at 1.765e+02 us per call\n                     free     =     0.001 secs (  0.010%),\t with      994 calls at 5.342e-01 us per call\n                    eigen     =     0.005 secs (  0.093%),\t with      913 calls at 5.627e+00 us per call\n        total accounted       =     5.459 secs ( 99.195%)\n        total missing         =     0.044 secs (  0.805%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.536 secs\n                     init     =     0.001 secs (  0.206%),\t with        2 calls at 5.525e+02 us per call\n                  compute     =     0.007 secs (  1.255%),\t with        1 calls at 6.730e+03 us per call\n                    comms     =     0.052 secs (  9.757%),\t with        1 calls at 5.231e+04 us per call\n                     free     =     0.000 secs (  0.000%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.060 secs ( 11.219%)\n        total missing         =     0.476 secs ( 88.781%)\n\n                endQuda Total time =     0.030 secs\n                     free     =     0.000 secs (  0.050%),\t with       11 calls at 1.364e+00 us per call\n        total accounted       =     0.000 secs (  0.050%)\n        total missing         =     0.030 secs ( 99.950%)\n\n       initQuda-endQuda Total time =    39.884 secs\n\n                   QUDA Total time =    32.898 secs\n                 download     =     0.066 secs (  0.200%),\t with        6 calls at 1.096e+04 us per call\n                   upload     =     0.002 secs (  0.006%),\t with        1 calls at 2.102e+03 us per call\n                     init     =     5.505 secs ( 16.734%),\t with     7907 calls at 6.962e+02 us per call\n                 preamble     =     0.577 secs (  1.755%),\t with     1297 calls at 4.451e+02 us per call\n                  compute     =    22.458 secs ( 68.266%),\t with    11195 calls at 2.006e+03 us per call\n                    comms     =     0.069 secs (  0.210%),\t with        7 calls at 9.856e+03 us per call\n                 epilogue     =     0.191 secs (  0.580%),\t with      420 calls at 4.543e+02 us per call\n                     free     =     0.001 secs (  0.003%),\t with     1518 calls at 6.693e-01 us per call\n                    eigen     =     0.005 secs (  0.016%),\t with      913 calls at 5.636e+00 us per call\n        total accounted       =    28.874 secs ( 87.769%)\n        total missing         =     4.024 secs ( 12.231%)\n\nDevice memory used = 3628.0 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 147.2 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 116534265 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "116534265",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "116534265",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "116534265|COMPLETED|0:0\n116534265.batch|COMPLETED|0:0\n116534265.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "116534265",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_6/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_6/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-07-06T11:59:44.264871",
+  "status": "completed"
+}

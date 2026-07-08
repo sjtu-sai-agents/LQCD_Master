@@ -1,0 +1,11 @@
+{
+  "summary": "The main.py implements a Ds+ → φ three-point correlator via sequential source but has two critical issues: (1) the sequential source construction omits the mandatory G5-dagger step on the sink block B before calling sequential12, which is explicitly required by the PyQUDA 3pt workflow pattern and is not equivalent to the ad-hoc G5-conjugation embedded in the gamma matrices; (2) the contraction code is manually written rather than obtained from the generate_einsum tool, creating a code-generation risk. The output format also deviates from the task specification (3 columns vs. 2).",
+  "errors": [
+    "Missing G5-dagger on sink block B before sequential source construction. The PyQUDA 3pt workflow (both meson_3pt and baryon_3pt) explicitly requires: B = γ₅ · B_raw† · γ₅ applied BEFORE source.sequential12(B, t_seq). The main.py skips this step, claiming the G5-conjugation is 'embedded' in the gamma matrices (Gamma_snk_bar, Gamma_src_bar). This is not equivalent — the documented pattern conjugates the entire propagator (S_s → S_s†), while the manual approach only conjugates the gamma insertions. The resulting sequential source η_seq will differ, producing incorrect physics."
+  ],
+  "warnings": [
+    "Contraction code in main.py is not from the generate_einsum tool — the einsum strings and sink block construction are manually written. The comment block '# FROM generate_einsum (meson_3pt):' is only an informational mapping, not verified tool output. This is a code-generation risk.",
+    "Output format mismatch: main.py writes three columns (tau, Re, Im) but the task specification states 'Plain-text output: two columns (tau, C3(tau))'. The task expects a complex number in the second column (e.g., 'tau C3_complex'), not separate real/imaginary columns."
+  ],
+  "notes": "The charm solver uses multigrid=None which selects BiCGStab (not CG). This is acceptable for heavy quarks where multigrid is inappropriate, and BiCGStab is the standard fallback in the PyQUDA getDirac API. The stout smearing configuration, propagator flavors, momentum phases, and MPI gather dimensions all appear correct for the Ds+ → φ c→s transition."
+}

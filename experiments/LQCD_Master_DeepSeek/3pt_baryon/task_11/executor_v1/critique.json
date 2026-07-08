@@ -1,0 +1,11 @@
+{
+  "summary": "The main.py correctly implements the Xi⁻→Λ three-point function with sequential source, following the approved plan. The einsum strings are from the generate_einsum tool (watermark present) and should be trusted. One concrete format mismatch (output writes two columns rather than the single-column spec) and a few points worth human verification are flagged below.",
+  "errors": [],
+  "warnings": [
+    "Output format: the script saves two columns (real, imag) via np.savetxt with fmt=['%.16e','%.16e'], but the task spec says 'a whitespace-separated column (one value per line, 9 lines total)'. Two columns per line may cause a downstream consumer expecting exactly one column to fail.",
+    "The plan itself notes that a single configuration (cfg 10000) with a single point source provides no statistical sampling — this is validation/debugging, not production.",
+    "The sequential source is built via source.sequential12(B, t_seq). The plan describes a 'sequential wall source … summing over all spatial x at the sink time slice'. Reviewers should confirm that sequential12 creates a source with support at all spatial points of the target time slice rather than, e.g., a point-like source at a single spatial position.",
+    "The ensemble YAML metadata lists m_s = -0.2356 while the approved plan corrects it to -0.2400 (sea-matched). The code correctly uses -0.2400; the registry discrepancy is cosmetic but could confuse future readers."
+  ],
+  "notes": "Static analysis found no errors. The generate_einsum watermark is present on the sink-block and contraction code, so those sections are trusted. All other PyQUDA API usage (getClover, invertPropagator, gatherLattice, array.arrayAsNumpy with backend=, the two-dagger convention, MPI guard on rank 0) follows the reference patterns."
+}

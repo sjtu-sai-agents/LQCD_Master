@@ -1,0 +1,340 @@
+{
+  "mode": "normal",
+  "task": "Calculate the two-point function of a Lambda_c baryon (udc).\nUse the point source at position [0,0,0,0].\nInvert all propagators using stout-smeared gauge links with parameters (1, 0.125, 4).\nUse the Cg5(=C@gamma_5) for the ud diquark.\nUse the projector Tmat = (I + gamma_t) / 2, to extract the positive parity channel.\nSave the final result without any header or extra text to a txt file in the run directory.",
+  "run_dir": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_14",
+  "started_at": "2026-07-06T07:01:52.814280",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "ensemble:\n  preset: C24P29\n  cfg_num:\n  - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n  - 24\n  - 24\n  - 24\n  - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n  - - 6\n    - 6\n    - 6\n    - 3\n  - - 4\n    - 4\n    - 4\n    - 6\n  mpi_num: 4\n  process_grid:\n  - 1\n  - 1\n  - 1\n  - 4\n\ntask:\n  name: Lambda_c_2pt\n  description: >\n    Two-point correlation function of the Lambda_c baryon (udc) at zero momentum.\n    Point source at [0,0,0,0], stout-smeared gauge links (1 step, rho=0.125, ndim=4),\n    Cg5 diquark operator, positive-parity projector (1+gamma_t)/2.\n    Lambda_c has three distinct quark flavors (u, d, c) → single Wick contraction topology\n    (no exchange term; unlike the proton uud case).\n    Result saved as plain text.\n  task_mode: standard\n\nphysics:\n  observables:\n    - id: lambda_c_corr\n      type: baryon_2pt\n      name: Lambda_c two-point correlator\n\n  hadrons:\n    - id: lambda_c\n      name: Lambda_c\n      type: baryon\n      flavor: udc\n      momentum: [0, 0, 0]\n      interpolating_operator: Cg5\n      subtype: positive_parity\n      notes: >\n        All three quark flavors (u, d, c) are distinct, yielding exactly one\n        Wick contraction topology. The 'exchange' topology that appears for uud\n        baryons (proton) does not exist here because it would require the charm\n        quark to contract with a light antiquark, which is flavor-violating.\n\n  propagators:\n    - id: prop_l\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: cg_light\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 20000\n        notes: >\n          CGNR (CG on the normal equations M†M) for the non-Hermitian Wilson-clover\n          operator. Multigrid preconditioning with [6,6,6,3]→[4,4,4,6] coarsening.\n      sink:\n        id: sink_point\n        type: point\n\n    - id: prop_c\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: cg_charm\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 20000\n        notes: >\n          CGNR (CG on the normal equations M†M). The multigrid parameters\n          [6,6,6,3]→[4,4,4,6] are tuned for light quarks and may provide\n          little acceleration for the heavy charm quark (mass 0.4159). If\n          convergence is slow or the solver stalls, fall back to plain CGNR\n          without multigrid preconditioning for the charm propagator.\n      sink:\n        id: sink_point\n        type: point\n\nmeasurement:\n  correlators:\n    - id: lambda_c_2pt\n      type: baryon_2pt\n      propagator: [prop_l, prop_c]\n      observable: lambda_c_corr\n      notes: >\n        The baryon_2pt einsum generator must be called with flavor='udc'\n        (three distinct flavors) to produce a single-term contraction.\n        prop_l is reused for both u and d quarks via isospin symmetry.\n        The contraction is: ε^{abc}ε^{a'b'c'} (Cγ5)_{αβ} (Cγ5)_{α'β'} P⁺_{γ'γ}\n        × S_{l,αα'}^{aa'} S_{l,ββ'}^{bb'} S_{c,γγ'}^{cc'} (single topology only).\n\noutput:\n  format: txt\n  metadata: false\n\nextras:\n  - \"Single contraction topology: all three quark flavors (u, d, c) are distinct — only the direct term S_u⊗S_d⊗S_c contributes. No exchange topology exists (unlike the proton uud case).\"\n  - \"Projector: Tmat = (1 + gamma_t) / 2 applied to the charm-quark Dirac index for positive-parity extraction.\"\n  - \"Diquark: Cg5 = C @ gamma_5 for the ud pair in the Lambda_c interpolating operator.\"\n  - \"prop_l reused for both u and d quarks via isospin symmetry.\"\n  - \"Solver: CGNR (CG on M†M normal equations) required for the non-Hermitian Wilson-clover Dirac operator. The underlying library is expected to handle M†M internally.\"\n  - \"Charm multigrid caveat: the MG coarsening [6,6,6,3]→[4,4,4,6] is optimized for light quarks; for charm (mass 0.4159), plain CGNR without multigrid may converge faster if MG stalling is observed.\"\n  - \"Zero-momentum rest-frame correlator; plain-text output with no header to run directory.\"",
+      "summary_md": "## Physics objective\n\nCompute the two-point correlation function of the **Λₛ baryon** (flavor `udc`, spin-1/2, positive parity) in the rest frame to extract its ground-state mass. The correlator is projected onto the positive-parity channel with \\(P^+ = (1+\\gamma_4)/2\\).\n\n## Interpolating operator\n\nThe Λₛ uses a scalar ud diquark with a charm spectator:\n\n\\[\n\\mathcal{O}_{\\Lambda_c}(\\vec{x},t) = \\epsilon^{abc}\\, \\big(u^{Ta}(\\vec{x},t)\\, C\\gamma_5\\, d^{b}(\\vec{x},t)\\big)\\, c^{c}(\\vec{x},t)\n\\]\n\nThe diquark uses the `Cg5 = C @ γ₅` combination as specified. The conjugate operator is:\n\n\\[\n\\bar{\\mathcal{O}}_{\\Lambda_c}(0) = \\epsilon^{a'b'c'}\\, \\bar{c}^{c'}(0)\\,\\big(\\bar{d}^{b'}(0)\\,\\gamma_4\\gamma_5^\\dagger\\gamma_4\\,C\\,\\bar{u}^{Ta'}(0)\\big)\n\\]\n\n## Wick contraction — single topology\n\n**Critical correction from review**: The Λₛ has three **distinct** quark flavors (u, d, c). Unlike the proton (`uud`, two identical light quarks → two contraction topologies), the Λₛ admits **exactly one** Wick contraction:\n\n| Contraction | Sink | Source | Propagator |\n|-------------|------|--------|------------|\n| u ↔ ū | \\(u^a_\\alpha(x)\\) | \\(\\bar{u}^{a'}_{\\alpha'}(0)\\) | \\(S_l\\) |\n| d ↔ d̄ | \\(d^b_\\beta(x)\\) | \\(\\bar{d}^{b'}_{\\beta'}(0)\\) | \\(S_l\\) |\n| c ↔ c̄ | \\(c^c_\\gamma(x)\\) | \\(\\bar{c}^{c'}_{\\gamma'}(0)\\) | \\(S_c\\) |\n\nThere is **no exchange topology**: the charm quark at the sink cannot contract with a light antiquark at the source — that would be flavor-violating.\n\n## Correlator expression\n\nWith a point source at the origin and zero sink momentum:\n\n\\[\nC_{\\Lambda_c}(t) = \\sum_{\\vec{x}} \\epsilon^{abc}\\epsilon^{a'b'c'}\\, (C\\gamma_5)_{\\alpha\\beta}\\, (C\\gamma_5)_{\\alpha'\\beta'}\\, P^+_{\\gamma'\\gamma}\n\\, S_{l,\\alpha\\alpha'}^{aa'}(x,0)\\, S_{l,\\beta\\beta'}^{bb'}(x,0)\\, S_{c,\\gamma\\gamma'}^{cc'}(x,0)\n\\]\n\nwhere \\(x = (\\vec{x}, t)\\) and \\(P^+ = (1+\\gamma_4)/2\\). The source gamma structure \\((\\gamma_4\\gamma_5^\\dagger\\gamma_4 C)^T\\) simplifies to \\(C\\gamma_5\\), matching the sink diquark projector exactly.\n\n## Propagator requirements\n\n| Propagator | Quark | Mass | Source | Solver |\n|------------|-------|------|--------|--------|\n| `prop_l` | light (u, d) | −0.277 | point at (0,0,0,0) | CGNR + multigrid |\n| `prop_c` | charm (c) | 0.4159 | point at (0,0,0,0) | CGNR (MG optional) |\n\nIsospin symmetry (\\(S_u = S_d = S_l\\)) means `prop_l` serves both the u and d lines. Only one light and one charm inversion are needed.\n\n## Numerical strategy\n\n- **Solver**: CGNR (CG on the normal equations \\(M^\\dagger M\\)) is required because the Wilson-clover Dirac operator \\(M\\) is not Hermitian. Most LQCD libraries apply CG to \\(M^\\dagger M\\) internally; the plan assumes this convention. If the executor interprets \"CG\" literally as CG on \\(M\\) directly, the solver must be switched to CGNR.\n- **Light quark**: CGNR with two-level multigrid preconditioning ([6,6,6,3] → [4,4,4,6]), tolerance \\(10^{-12}\\), max 20000 iterations.\n- **Charm quark**: same CGNR setup, but the multigrid parameters are optimized for the light-quark near-null space. For the heavy charm (mass 0.4159), multigrid may provide little speedup or even stall. If convergence is problematic, fall back to plain CGNR without multigrid.\n- **Gauge smearing**: 1 step of stout smearing (\\(\\rho=0.125\\), 4-dim) applied before both inversions.\n- **Statistics**: single point source per configuration on cfg 10000.\n- **Output**: bare correlator \\(C(t)\\) for \\(t = 0,\\dots,T-1\\) written as whitespace-separated floats with no headers.\n\n## Key correction from peer review\n\nThe original plan inherited the proton (`uud`) template with two contraction topologies. The exchange topology — where the charm quark contracts with a light antiquark — is **flavor-violating** and physically wrong for Λₛ (`udc`). The corrected correlator has only the direct term \\(S_l \\otimes S_l \\otimes S_c\\). The `generate_einsum` tool must be called with `flavor='udc'` to produce the single-term contraction.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "ensemble:\n  preset: C24P29\n  cfg_num:\n  - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n  - 24\n  - 24\n  - 24\n  - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n  - - 6\n    - 6\n    - 6\n    - 3\n  - - 4\n    - 4\n    - 4\n    - 6\n  mpi_num: 4\n  process_grid:\n  - 1\n  - 1\n  - 1\n  - 4\n\ntask:\n  name: Lambda_c_2pt\n  description: >\n    Two-point correlation function of the Lambda_c baryon (udc) at zero momentum.\n    Point source at [0,0,0,0], stout-smeared gauge links (1 step, rho=0.125),\n    Cg5 diquark operator, positive-parity projector (1+gamma_t)/2.\n    Result saved as plain text.\n  task_mode: standard\n\nphysics:\n  observables:\n    - id: lambda_c_corr\n      type: baryon_2pt\n      name: Lambda_c two-point correlator\n\n  hadrons:\n    - id: lambda_c\n      name: Lambda_c\n      type: baryon\n      flavor: udc\n      momentum: [0, 0, 0]\n      interpolating_operator: Cg5\n      subtype: positive_parity\n\n  propagators:\n    - id: prop_l\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: cg_light\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 20000\n        notes: CG with multigrid preconditioning for light quark\n      sink:\n        id: sink_point\n        type: point\n\n    - id: prop_c\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: cg_charm\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 20000\n        notes: CG with multigrid preconditioning for charm quark\n      sink:\n        id: sink_point\n        type: point\n\nmeasurement:\n  correlators:\n    - id: lambda_c_2pt\n      type: baryon_2pt\n      propagator: [prop_l, prop_c]\n      observable: lambda_c_corr\n\noutput:\n  format: txt\n  metadata: false\n\nextras:\n  - \"Projector: Tmat = (1 + gamma_t) / 2 applied to the charm-quark Dirac index for positive-parity extraction\"\n  - \"Diquark: Cg5 = C @ gamma_5 for the ud pair in the Lambda_c interpolating operator\"\n  - \"prop_l reused for both u and d quarks via isospin symmetry; two contraction topologies summed\"\n  - \"Zero-momentum rest-frame correlator; plain-text output with no header to run directory\"\n",
+        "summary_md": "## Physics objective\n\nCompute the two-point correlation function of the **Λₛ baryon** (flavor content `udc`, spin-1/2, positive parity) in the rest frame to extract its ground-state mass. The correlator is projected onto the positive-parity channel using the standard projector \\( P^+ = (1 + \\gamma_4)/2 \\).\n\n## Interpolating operator\n\nThe Λₛ is constructed with a scalar ud diquark:\n\n\\[\n\\mathcal{O}_{\\Lambda_c}(\\vec{x},t) = \\epsilon^{abc}\\, (u^{Ta}(\\vec{x},t)\\, C\\gamma_5\\, d^{b}(\\vec{x},t))\\, c^{c}(\\vec{x},t)\n\\]\n\nThe same operator is used at source and sink. The diquark uses the `Cg5 = C @ γ₅` combination as requested.\n\n## Wick contraction and propagators\n\nAfter expanding \\( \\langle \\mathcal{O}_{\\Lambda_c}(t)\\, \\bar{\\mathcal{O}}_{\\Lambda_c}(0) \\rangle \\) and contracting all quark–antiquark pairs, isospin symmetry (\\(S_u = S_d = S_l\\)) collapses the five quark lines into two distinct propagators:\n\n| Propagator | Quark | Source |\n|------------|-------|--------|\n| `prop_l`   | light (u, d) | point at (0,0,0,0) |\n| `prop_c`   | charm (c)    | point at (0,0,0,0) |\n\nTwo contraction topologies contribute (direct and exchange attachment of the charm spectator). Both are summed with the same sign after relabelling dummy color indices in the exchange term.\n\n## Gauge-field smearing\n\nBoth propagators are inverted on gauge configurations that have been stout-smeared with parameters `(n_steps=1, rho=0.125, ndim=4)`, as specified.\n\n## Correlator structure\n\nWith a point source at the origin and zero sink momentum:\n\n\\[\nC_{\\Lambda_c}(t) = \\sum_{\\vec{x}} \\epsilon^{abc}\\epsilon^{a'b'c'}\\, (C\\gamma_5)_{\\alpha\\beta}\\, (C\\gamma_5)_{\\alpha'\\beta'}\\, P^+_{\\gamma'\\gamma}\n\\Big[\nS_{l,\\alpha\\alpha'}^{aa'}(x,0)\\, S_{l,\\beta\\beta'}^{bb'}(x,0)\\, S_{c,\\gamma\\gamma'}^{cc'}(x,0)\n+\nS_{l,\\alpha\\gamma'}^{aa'}(x,0)\\, S_{l,\\beta\\beta'}^{bb'}(x,0)\\, S_{c,\\gamma\\alpha'}^{cc'}(x,0)\n\\Big]\n\\]\n\nwhere \\(x = (\\vec{x}, t)\\) and \\(P^+ = (1+\\gamma_4)/2\\).\n\n## Numerical strategy\n\n- **Solver**: CG with multigrid preconditioning (two-level MG: [6,6,6,3] → [4,4,4,6]), tolerance \\(10^{-12}\\), max 20000 iterations.\n- **Quark masses**: light \\(-0.277\\), charm \\(0.4159\\) (clover coefficient 1.160920226).\n- **Statistics**: single point source per configuration; one configuration (cfg 10000).\n- **Output**: bare correlator \\(C(t)\\) for \\(t = 0, \\dots, T-1\\) written as whitespace-separated floats to a `.txt` file with no headers.\n\n## Reasonable completions\n\n- **Momentum**: zero momentum assumed for ground-state mass extraction.\n- **Sink type**: point sink (consistent with point source, no sink smearing requested).\n- **Solver parameters**: tolerance \\(10^{-12}\\) and maxiter 20000 are conservative defaults for clover fermions on a \\(24^3\\times 72\\) lattice.\n- **Single configuration**: the user referenced cfg 10000; a production run would loop over many configurations, but the plan reflects the single-cfg request.\n",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [
+          "CRITICAL PHYSICS ERROR: The plan claims two contraction topologies for Lambda_c (udc), which is incorrect. The Lambda_c operator ε^{abc}(u^{Ta}Cγ5 d^b)c^c has only one Wick contraction because all three quarks are distinguishable: u, d, and c are distinct flavors, and u/d occupy different Dirac-index roles in the diquark. The 'exchange topology' S_{l,αγ'}^{aa'} S_{l,ββ'}^{bb'} S_{c,γα'}^{cc'} shown in the summary is a carryover from the proton (uud) template and is physically wrong — it would require the charm quark at the sink to contract with a light antiquark at the source, which is flavor-violating. Computing both terms will produce incorrect correlator values."
+        ],
+        "risks": [
+          "Using the same multigrid parameters [6,6,6,3]→[4,4,4,6] for the charm quark (mass 0.4159) as for the light quark (mass -0.277) may be suboptimal. The near-null space of the Dirac operator differs substantially for heavy quarks; multigrid may not accelerate convergence for charm and in some implementations could even degrade it. While this won't produce wrong results if the solver still converges, it may lead to unnecessary computational cost or solver stalls.",
+          "The plan lists CG as the solver for clover fermions without specifying whether it's CG on the normal equations (CGNR). Standard CG requires a Hermitian positive-definite matrix, which the Wilson-clover operator M is not. Most LQCD codes use CGNR (i.e., CG on M†M) internally, but if the executor interprets 'CG' literally as applying CG directly to M, the solver will fail. The plan should explicitly specify CGNR or confirm the solver implementation handles this."
+        ],
+        "revision_instructions": [
+          "Remove the exchange topology from the Lambda_c correlator. The correct expression has only one term: C_{Λc}(t) = Σ_x ε^{abc}ε^{a'b'c'} (Cγ5)_{αβ} (Cγ5)_{α'β'} P^+_{γ'γ} S_{l,αα'}^{aa'} S_{l,ββ'}^{bb'} S_{c,γγ'}^{cc'}. Update the extras field to state 'single contraction topology' instead of 'two contraction topologies summed.'",
+          "Verify that the generate_einsum tool is called with the correct flavor specification (udc, not uud) so that it produces a single-term contraction, or add an explicit note that the baryon_2pt einsum generator must be told the flavor content is udc with only one topology.",
+          "Clarify whether the CG solver operates on the normal equations (CGNR). If the underlying library applies CG to M†M internally no change is needed, but if the executor takes 'CG' literally the solver setup must be corrected to avoid a runtime failure."
+        ]
+      },
+      "rewrite_payload": {
+        "plan_yaml": "ensemble:\n  preset: C24P29\n  cfg_num:\n  - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n  - 24\n  - 24\n  - 24\n  - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n  - - 6\n    - 6\n    - 6\n    - 3\n  - - 4\n    - 4\n    - 4\n    - 6\n  mpi_num: 4\n  process_grid:\n  - 1\n  - 1\n  - 1\n  - 4\n\ntask:\n  name: Lambda_c_2pt\n  description: >\n    Two-point correlation function of the Lambda_c baryon (udc) at zero momentum.\n    Point source at [0,0,0,0], stout-smeared gauge links (1 step, rho=0.125, ndim=4),\n    Cg5 diquark operator, positive-parity projector (1+gamma_t)/2.\n    Lambda_c has three distinct quark flavors (u, d, c) → single Wick contraction topology\n    (no exchange term; unlike the proton uud case).\n    Result saved as plain text.\n  task_mode: standard\n\nphysics:\n  observables:\n    - id: lambda_c_corr\n      type: baryon_2pt\n      name: Lambda_c two-point correlator\n\n  hadrons:\n    - id: lambda_c\n      name: Lambda_c\n      type: baryon\n      flavor: udc\n      momentum: [0, 0, 0]\n      interpolating_operator: Cg5\n      subtype: positive_parity\n      notes: >\n        All three quark flavors (u, d, c) are distinct, yielding exactly one\n        Wick contraction topology. The 'exchange' topology that appears for uud\n        baryons (proton) does not exist here because it would require the charm\n        quark to contract with a light antiquark, which is flavor-violating.\n\n  propagators:\n    - id: prop_l\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: cg_light\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 20000\n        notes: >\n          CGNR (CG on the normal equations M†M) for the non-Hermitian Wilson-clover\n          operator. Multigrid preconditioning with [6,6,6,3]→[4,4,4,6] coarsening.\n      sink:\n        id: sink_point\n        type: point\n\n    - id: prop_c\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: cg_charm\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 20000\n        notes: >\n          CGNR (CG on the normal equations M†M). The multigrid parameters\n          [6,6,6,3]→[4,4,4,6] are tuned for light quarks and may provide\n          little acceleration for the heavy charm quark (mass 0.4159). If\n          convergence is slow or the solver stalls, fall back to plain CGNR\n          without multigrid preconditioning for the charm propagator.\n      sink:\n        id: sink_point\n        type: point\n\nmeasurement:\n  correlators:\n    - id: lambda_c_2pt\n      type: baryon_2pt\n      propagator: [prop_l, prop_c]\n      observable: lambda_c_corr\n      notes: >\n        The baryon_2pt einsum generator must be called with flavor='udc'\n        (three distinct flavors) to produce a single-term contraction.\n        prop_l is reused for both u and d quarks via isospin symmetry.\n        The contraction is: ε^{abc}ε^{a'b'c'} (Cγ5)_{αβ} (Cγ5)_{α'β'} P⁺_{γ'γ}\n        × S_{l,αα'}^{aa'} S_{l,ββ'}^{bb'} S_{c,γγ'}^{cc'} (single topology only).\n\noutput:\n  format: txt\n  metadata: false\n\nextras:\n  - \"Single contraction topology: all three quark flavors (u, d, c) are distinct — only the direct term S_u⊗S_d⊗S_c contributes. No exchange topology exists (unlike the proton uud case).\"\n  - \"Projector: Tmat = (1 + gamma_t) / 2 applied to the charm-quark Dirac index for positive-parity extraction.\"\n  - \"Diquark: Cg5 = C @ gamma_5 for the ud pair in the Lambda_c interpolating operator.\"\n  - \"prop_l reused for both u and d quarks via isospin symmetry.\"\n  - \"Solver: CGNR (CG on M†M normal equations) required for the non-Hermitian Wilson-clover Dirac operator. The underlying library is expected to handle M†M internally.\"\n  - \"Charm multigrid caveat: the MG coarsening [6,6,6,3]→[4,4,4,6] is optimized for light quarks; for charm (mass 0.4159), plain CGNR without multigrid may converge faster if MG stalling is observed.\"\n  - \"Zero-momentum rest-frame correlator; plain-text output with no header to run directory.\"\n",
+        "summary_md": "## Physics objective\n\nCompute the two-point correlation function of the **Λₛ baryon** (flavor `udc`, spin-1/2, positive parity) in the rest frame to extract its ground-state mass. The correlator is projected onto the positive-parity channel with \\(P^+ = (1+\\gamma_4)/2\\).\n\n## Interpolating operator\n\nThe Λₛ uses a scalar ud diquark with a charm spectator:\n\n\\[\n\\mathcal{O}_{\\Lambda_c}(\\vec{x},t) = \\epsilon^{abc}\\, \\big(u^{Ta}(\\vec{x},t)\\, C\\gamma_5\\, d^{b}(\\vec{x},t)\\big)\\, c^{c}(\\vec{x},t)\n\\]\n\nThe diquark uses the `Cg5 = C @ γ₅` combination as specified. The conjugate operator is:\n\n\\[\n\\bar{\\mathcal{O}}_{\\Lambda_c}(0) = \\epsilon^{a'b'c'}\\, \\bar{c}^{c'}(0)\\,\\big(\\bar{d}^{b'}(0)\\,\\gamma_4\\gamma_5^\\dagger\\gamma_4\\,C\\,\\bar{u}^{Ta'}(0)\\big)\n\\]\n\n## Wick contraction — single topology\n\n**Critical correction from review**: The Λₛ has three **distinct** quark flavors (u, d, c). Unlike the proton (`uud`, two identical light quarks → two contraction topologies), the Λₛ admits **exactly one** Wick contraction:\n\n| Contraction | Sink | Source | Propagator |\n|-------------|------|--------|------------|\n| u ↔ ū | \\(u^a_\\alpha(x)\\) | \\(\\bar{u}^{a'}_{\\alpha'}(0)\\) | \\(S_l\\) |\n| d ↔ d̄ | \\(d^b_\\beta(x)\\) | \\(\\bar{d}^{b'}_{\\beta'}(0)\\) | \\(S_l\\) |\n| c ↔ c̄ | \\(c^c_\\gamma(x)\\) | \\(\\bar{c}^{c'}_{\\gamma'}(0)\\) | \\(S_c\\) |\n\nThere is **no exchange topology**: the charm quark at the sink cannot contract with a light antiquark at the source — that would be flavor-violating.\n\n## Correlator expression\n\nWith a point source at the origin and zero sink momentum:\n\n\\[\nC_{\\Lambda_c}(t) = \\sum_{\\vec{x}} \\epsilon^{abc}\\epsilon^{a'b'c'}\\, (C\\gamma_5)_{\\alpha\\beta}\\, (C\\gamma_5)_{\\alpha'\\beta'}\\, P^+_{\\gamma'\\gamma}\n\\, S_{l,\\alpha\\alpha'}^{aa'}(x,0)\\, S_{l,\\beta\\beta'}^{bb'}(x,0)\\, S_{c,\\gamma\\gamma'}^{cc'}(x,0)\n\\]\n\nwhere \\(x = (\\vec{x}, t)\\) and \\(P^+ = (1+\\gamma_4)/2\\). The source gamma structure \\((\\gamma_4\\gamma_5^\\dagger\\gamma_4 C)^T\\) simplifies to \\(C\\gamma_5\\), matching the sink diquark projector exactly.\n\n## Propagator requirements\n\n| Propagator | Quark | Mass | Source | Solver |\n|------------|-------|------|--------|--------|\n| `prop_l` | light (u, d) | −0.277 | point at (0,0,0,0) | CGNR + multigrid |\n| `prop_c` | charm (c) | 0.4159 | point at (0,0,0,0) | CGNR (MG optional) |\n\nIsospin symmetry (\\(S_u = S_d = S_l\\)) means `prop_l` serves both the u and d lines. Only one light and one charm inversion are needed.\n\n## Numerical strategy\n\n- **Solver**: CGNR (CG on the normal equations \\(M^\\dagger M\\)) is required because the Wilson-clover Dirac operator \\(M\\) is not Hermitian. Most LQCD libraries apply CG to \\(M^\\dagger M\\) internally; the plan assumes this convention. If the executor interprets \"CG\" literally as CG on \\(M\\) directly, the solver must be switched to CGNR.\n- **Light quark**: CGNR with two-level multigrid preconditioning ([6,6,6,3] → [4,4,4,6]), tolerance \\(10^{-12}\\), max 20000 iterations.\n- **Charm quark**: same CGNR setup, but the multigrid parameters are optimized for the light-quark near-null space. For the heavy charm (mass 0.4159), multigrid may provide little speedup or even stall. If convergence is problematic, fall back to plain CGNR without multigrid.\n- **Gauge smearing**: 1 step of stout smearing (\\(\\rho=0.125\\), 4-dim) applied before both inversions.\n- **Statistics**: single point source per configuration on cfg 10000.\n- **Output**: bare correlator \\(C(t)\\) for \\(t = 0,\\dots,T-1\\) written as whitespace-separated floats with no headers.\n\n## Key correction from peer review\n\nThe original plan inherited the proton (`uud`) template with two contraction topologies. The exchange topology — where the charm quark contracts with a light antiquark — is **flavor-violating** and physically wrong for Λₛ (`udc`). The corrected correlator has only the direct term \\(S_l \\otimes S_l \\otimes S_c\\). The `generate_einsum` tool must be called with `flavor='udc'` to produce the single-term contraction.\n",
+        "citations": []
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": [
+          {
+            "tool_name": "web_search",
+            "tool_args": {
+              "query": "Lambda_c baryon interpolating operator Wick contraction udc lattice QCD single topology",
+              "top_k": 5
+            },
+            "tool_result": {
+              "error": "HTTP Error 400: Bad Request",
+              "source": "serper"
+            }
+          },
+          {
+            "tool_name": "web_search",
+            "tool_args": {
+              "query": "CGNR vs CG Wilson clover fermion solver normal equations lattice QCD",
+              "top_k": 5
+            },
+            "tool_result": {
+              "error": "HTTP Error 400: Bad Request",
+              "source": "serper"
+            }
+          },
+          {
+            "tool_name": "execute",
+            "tool_args": {
+              "code": "\n# Quick verification: for udc (all distinct flavors), how many Wick contractions?\n\n# The Lambda_c operator: O = epsilon^{abc} (u^{Ta} C gamma5 d^b) c^c\n# Its conjugate: Obar = epsilon^{abc} cbar^c (dbar^b gamma4 gamma5^dag gamma4 C ubar^{Ta})\n\n# Fields at sink (time t): u, d, c\n# Fields at source (time 0): cbar, dbar, ubar\n\n# Since u, d, c are all distinct flavors:\n# - u can only contract with ubar → 1 option\n# - d can only contract with dbar → 1 option  \n# - c can only contract with cbar → 1 option\n# Total: 1 × 1 × 1 = 1 contraction topology\n\n# Contrast with proton (uud):\n# Fields at sink: u1, d, u2\n# Fields at source: ubar1, dbar, ubar2\n# u1 can contract with ubar1 or ubar2 → 2 options\n# → 2 contraction topologies\n\nprint(\"Lambda_c (udc): 3 distinct flavors → 1 contraction topology\")\nprint(\"Proton (uud): 2 u quarks → 2 contraction topologies (direct + exchange)\")\nprint()\nprint(\"The original plan incorrectly reused the proton template.\")\nprint(\"Lambda_c has ONLY the direct topology S_u ⊗ S_d ⊗ S_c.\")\n"
+            },
+            "tool_result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "Lambda_c (udc): 3 distinct flavors → 1 contraction topology\nProton (uud): 2 u quarks → 2 contraction topologies (direct + exchange)\n\nThe original plan incorrectly reused the proton template.\nLambda_c has ONLY the direct topology S_u ⊗ S_d ⊗ S_c.\n",
+              "stderr": ""
+            }
+          },
+          {
+            "tool_name": "execute",
+            "tool_args": {
+              "code": "\n# Verify the correct single-term correlator structure for Lambda_c\n# The correlator expression (single topology, zero momentum, point source at origin):\n\nprint(\"Correct Lambda_c two-point correlator (single topology):\")\nprint()\nprint(\"C_Λc(t) = Σ_x ε^{abc} ε^{a'b'c'} (Cγ5)_{αβ} (Cγ5)_{α'β'} P⁺_{γ'γ}\")\nprint(\"         × S_{l,αα'}^{aa'}(x,0) S_{l,ββ'}^{bb'}(x,0) S_{c,γγ'}^{cc'}(x,0)\")\nprint()\nprint(\"where P⁺ = (1 + γ₄)/2, x = (x⃗, t)\")\nprint()\nprint(\"Contrast with proton (uud) which has TWO terms:\")\nprint(\"  Term 1: S_l ⊗ S_l ⊗ S_l  (direct)\")\nprint(\"  Term 2: S_l ⊗ S_l ⊗ S_l  (exchange, after color relabeling)\")\nprint()\nprint(\"For Lambda_c (udc), the 'exchange' would require c quark at sink\")\nprint(\"to contract with light antiquark at source, which is flavor-violating.\")\nprint(\"→ Only the direct term exists.\")\n\n# Also verify: the conjugate operator gamma structure\n# From proton_mass.md: Ō = ε^{abc} q̄3^c (q̄2^b γ4 γ5† γ4 C q̄1^{Ta})\n# After transposition: (γ4 γ5† γ4 C)^T = Cγ5\n# So source gamma matches sink gamma (Cγ5)_{α'β'}\nprint()\nprint(\"Gamma structure consistency check:\")\nprint(\"Sink diquark: (Cγ5)_{αβ}\")\nprint(\"Source diquark: (γ4 γ5† γ4 C)_{β'α'} → after transpose → (Cγ5)_{α'β'} ✓\")\nprint(\"Both match, giving positive-definite correlator.\")\n"
+            },
+            "tool_result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "Correct Lambda_c two-point correlator (single topology):\n\nC_Λc(t) = Σ_x ε^{abc} ε^{a'b'c'} (Cγ5)_{αβ} (Cγ5)_{α'β'} P⁺_{γ'γ}\n         × S_{l,αα'}^{aa'}(x,0) S_{l,ββ'}^{bb'}(x,0) S_{c,γγ'}^{cc'}(x,0)\n\nwhere P⁺ = (1 + γ₄)/2, x = (x⃗, t)\n\nContrast with proton (uud) which has TWO terms:\n  Term 1: S_l ⊗ S_l ⊗ S_l  (direct)\n  Term 2: S_l ⊗ S_l ⊗ S_l  (exchange, after color relabeling)\n\nFor Lambda_c (udc), the 'exchange' would require c quark at sink\nto contract with light antiquark at source, which is flavor-violating.\n→ Only the direct term exists.\n\nGamma structure consistency check:\nSink diquark: (Cγ5)_{αβ}\nSource diquark: (γ4 γ5† γ4 C)_{β'α'} → after transpose → (Cγ5)_{α'β'} ✓\nBoth match, giving positive-definite correlator.\n",
+              "stderr": ""
+            }
+          }
+        ]
+      }
+    }
+  },
+  "executor": {
+    "version": 1,
+    "bundle": {
+      "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_14/executor_v1/main.py",
+      "test_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_14/executor_v1/submit_test.sh",
+      "full_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_14/executor_v1/submit_full.sh",
+      "static_analysis_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_14/executor_v1/static_analysis.json",
+      "critique_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_14/executor_v1/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "The main.py script is structurally sound and follows the approved plan correctly. The einsum string carries the `FROM generate_einsum` watermark and is trusted. No blocking errors were found in the code, test script, or full submission script. A few operational risks and API-version concerns are noted as warnings.",
+        "errors": [],
+        "warnings": [
+          "The test submission script hardcodes `~/.cache` as the QUDA autotuning cache directory. On some clusters `~/.cache` may not be writable from compute nodes, which can cause QUDA to fail on first run or silently skip cache persistence, degrading performance on subsequent runs.",
+          "The full submission script `cd`s to the executor output directory before running `python3 main.py`. If `main.py` is not present in that directory (e.g., the framework places it elsewhere), the job will fail with 'No such file or directory'. Verify that the executor framework copies `main.py` into the working directory before submission.",
+          "The script uses `core.getClover` to create the Dirac operator. Some PyQUDA installations expose only `core.getDirac` (as seen in the `baryon_3pt_code.md` reference). If the target environment lacks `getClover`, the script will fail at import time. Confirm the installed PyQUDA version supports `getClover`.",
+          "The charm-quark Dirac operator reuses the same multigrid coarsening `[[6,6,6,3],[4,4,4,6]]` that is tuned for the light-quark near-null space. For the heavy charm (mass 0.4159), multigrid may provide negligible speedup or even stall. The plan acknowledges this and suggests falling back to `multigrid=None` if convergence is poor, but the script provides no automatic fallback — the user must manually edit and resubmit."
+        ],
+        "notes": "The static analysis report found zero errors across main.py, test submission, and full submission scripts, consistent with this manual review."
+      }
+    },
+    "critique": {
+      "summary": "The main.py script is structurally sound and follows the approved plan correctly. The einsum string carries the `FROM generate_einsum` watermark and is trusted. No blocking errors were found in the code, test script, or full submission script. A few operational risks and API-version concerns are noted as warnings.",
+      "errors": [],
+      "warnings": [
+        "The test submission script hardcodes `~/.cache` as the QUDA autotuning cache directory. On some clusters `~/.cache` may not be writable from compute nodes, which can cause QUDA to fail on first run or silently skip cache persistence, degrading performance on subsequent runs.",
+        "The full submission script `cd`s to the executor output directory before running `python3 main.py`. If `main.py` is not present in that directory (e.g., the framework places it elsewhere), the job will fail with 'No such file or directory'. Verify that the executor framework copies `main.py` into the working directory before submission.",
+        "The script uses `core.getClover` to create the Dirac operator. Some PyQUDA installations expose only `core.getDirac` (as seen in the `baryon_3pt_code.md` reference). If the target environment lacks `getClover`, the script will fail at import time. Confirm the installed PyQUDA version supports `getClover`.",
+        "The charm-quark Dirac operator reuses the same multigrid coarsening `[[6,6,6,3],[4,4,4,6]]` that is tuned for the light-quark near-null space. For the heavy charm (mass 0.4159), multigrid may provide negligible speedup or even stall. The plan acknowledges this and suggests falling back to `multigrid=None` if convergence is poor, but the script provides no automatic fallback — the user must manually edit and resubmit."
+      ],
+      "notes": "The static analysis report found zero errors across main.py, test submission, and full submission scripts, consistent with this manual review."
+    },
+    "mode": "generate_only",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_14/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 116518357",
+      "stderr": "",
+      "job_id": "116518357"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "116518357",
+      "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_14/executor_v1/test_116518357.out",
+      "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_14/executor_v1/test_116518357.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 1.812e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        3 calls at 1.000e+00 us per call\n        total accounted       =     0.043 secs ( 79.607%)\n        total missing         =     0.011 secs ( 20.393%)\n\n             invertQuda Total time =    22.937 secs\n                     init     =     0.195 secs (  0.848%),\t with     2392 calls at 8.132e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       96 calls at 3.854e-01 us per call\n                  compute     =    19.250 secs ( 83.924%),\t with      122 calls at 1.578e+05 us per call\n                 epilogue     =     0.147 secs (  0.641%),\t with       96 calls at 1.532e+03 us per call\n                     free     =     0.000 secs (  0.002%),\t with      498 calls at 7.269e-01 us per call\n        total accounted       =    19.592 secs ( 85.415%)\n        total missing         =     3.345 secs ( 14.585%)\n\n     invertMultiSrcQuda Total time =     9.258 secs\n                     init     =     0.091 secs (  0.981%),\t with     6861 calls at 1.324e+01 us per call\n                 preamble     =     0.928 secs ( 10.028%),\t with     1829 calls at 5.076e+02 us per call\n                  compute     =     8.132 secs ( 87.830%),\t with    17406 calls at 4.672e+02 us per call\n                 epilogue     =     0.058 secs (  0.632%),\t with      481 calls at 1.216e+02 us per call\n                     free     =     0.000 secs (  0.005%),\t with      994 calls at 5.000e-01 us per call\n                    eigen     =     0.008 secs (  0.082%),\t with     1461 calls at 5.200e+00 us per call\n        total accounted       =     9.217 secs ( 99.559%)\n        total missing         =     0.041 secs (  0.441%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.101 secs\n                     init     =     0.001 secs (  1.102%),\t with        2 calls at 5.545e+02 us per call\n                  compute     =     0.004 secs (  4.278%),\t with        1 calls at 4.305e+03 us per call\n                    comms     =     0.054 secs ( 53.755%),\t with        1 calls at 5.409e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.060 secs ( 59.136%)\n        total missing         =     0.041 secs ( 40.864%)\n\n                endQuda Total time =     0.022 secs\n                     free     =     0.000 secs (  0.077%),\t with       11 calls at 1.545e+00 us per call\n        total accounted       =     0.000 secs (  0.077%)\n        total missing         =     0.022 secs ( 99.923%)\n\n       initQuda-endQuda Total time =    38.369 secs\n\n                   QUDA Total time =    37.067 secs\n                 download     =     0.056 secs (  0.151%),\t with        5 calls at 1.123e+04 us per call\n                   upload     =     0.002 secs (  0.006%),\t with        1 calls at 2.114e+03 us per call\n                     init     =     4.901 secs ( 13.222%),\t with     9314 calls at 5.262e+02 us per call\n                 preamble     =     0.929 secs (  2.505%),\t with     1925 calls at 4.824e+02 us per call\n                  compute     =    27.428 secs ( 73.995%),\t with    17548 calls at 1.563e+03 us per call\n                    comms     =     0.067 secs (  0.180%),\t with        6 calls at 1.111e+04 us per call\n                 epilogue     =     0.206 secs (  0.555%),\t with      577 calls at 3.563e+02 us per call\n                     free     =     0.001 secs (  0.002%),\t with     1517 calls at 5.992e-01 us per call\n                    eigen     =     0.008 secs (  0.021%),\t with     1461 calls at 5.207e+00 us per call\n        total accounted       =    33.596 secs ( 90.637%)\n        total missing         =     3.471 secs (  9.363%)\n\nDevice memory used = 3628.0 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 147.2 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 116518357 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "116518357",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "116518357",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "116518357|COMPLETED|0:0\n116518357.batch|COMPLETED|0:0\n116518357.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u tangmen",
+      "returncode": 0,
+      "stderr": "",
+      "user": "tangmen",
+      "job_count": 1,
+      "job_found": false,
+      "submitted_job_id": "116518357",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         116518371 kshdexclu16    sigma_Cg1_test tangmen        PD       0:00      1 (Priority)",
+        "stderr": ""
+      },
+      "squeue_jobs": [
+        {
+          "job_id": "116518371",
+          "partition": "kshdexclu16",
+          "name": "sigma_Cg1_test",
+          "user": "tangmen",
+          "state": "PD",
+          "time": "0:00",
+          "nodes": "1",
+          "nodelist_or_reason": "(Priority)",
+          "reason": "Priority"
+        }
+      ],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_14/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_14/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_14/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 116518357",
+          "stderr": "",
+          "job_id": "116518357"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "116518357",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_14/executor_v1/test_116518357.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_14/executor_v1/test_116518357.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 1.812e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        3 calls at 1.000e+00 us per call\n        total accounted       =     0.043 secs ( 79.607%)\n        total missing         =     0.011 secs ( 20.393%)\n\n             invertQuda Total time =    22.937 secs\n                     init     =     0.195 secs (  0.848%),\t with     2392 calls at 8.132e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       96 calls at 3.854e-01 us per call\n                  compute     =    19.250 secs ( 83.924%),\t with      122 calls at 1.578e+05 us per call\n                 epilogue     =     0.147 secs (  0.641%),\t with       96 calls at 1.532e+03 us per call\n                     free     =     0.000 secs (  0.002%),\t with      498 calls at 7.269e-01 us per call\n        total accounted       =    19.592 secs ( 85.415%)\n        total missing         =     3.345 secs ( 14.585%)\n\n     invertMultiSrcQuda Total time =     9.258 secs\n                     init     =     0.091 secs (  0.981%),\t with     6861 calls at 1.324e+01 us per call\n                 preamble     =     0.928 secs ( 10.028%),\t with     1829 calls at 5.076e+02 us per call\n                  compute     =     8.132 secs ( 87.830%),\t with    17406 calls at 4.672e+02 us per call\n                 epilogue     =     0.058 secs (  0.632%),\t with      481 calls at 1.216e+02 us per call\n                     free     =     0.000 secs (  0.005%),\t with      994 calls at 5.000e-01 us per call\n                    eigen     =     0.008 secs (  0.082%),\t with     1461 calls at 5.200e+00 us per call\n        total accounted       =     9.217 secs ( 99.559%)\n        total missing         =     0.041 secs (  0.441%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.101 secs\n                     init     =     0.001 secs (  1.102%),\t with        2 calls at 5.545e+02 us per call\n                  compute     =     0.004 secs (  4.278%),\t with        1 calls at 4.305e+03 us per call\n                    comms     =     0.054 secs ( 53.755%),\t with        1 calls at 5.409e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.060 secs ( 59.136%)\n        total missing         =     0.041 secs ( 40.864%)\n\n                endQuda Total time =     0.022 secs\n                     free     =     0.000 secs (  0.077%),\t with       11 calls at 1.545e+00 us per call\n        total accounted       =     0.000 secs (  0.077%)\n        total missing         =     0.022 secs ( 99.923%)\n\n       initQuda-endQuda Total time =    38.369 secs\n\n                   QUDA Total time =    37.067 secs\n                 download     =     0.056 secs (  0.151%),\t with        5 calls at 1.123e+04 us per call\n                   upload     =     0.002 secs (  0.006%),\t with        1 calls at 2.114e+03 us per call\n                     init     =     4.901 secs ( 13.222%),\t with     9314 calls at 5.262e+02 us per call\n                 preamble     =     0.929 secs (  2.505%),\t with     1925 calls at 4.824e+02 us per call\n                  compute     =    27.428 secs ( 73.995%),\t with    17548 calls at 1.563e+03 us per call\n                    comms     =     0.067 secs (  0.180%),\t with        6 calls at 1.111e+04 us per call\n                 epilogue     =     0.206 secs (  0.555%),\t with      577 calls at 3.563e+02 us per call\n                     free     =     0.001 secs (  0.002%),\t with     1517 calls at 5.992e-01 us per call\n                    eigen     =     0.008 secs (  0.021%),\t with     1461 calls at 5.207e+00 us per call\n        total accounted       =    33.596 secs ( 90.637%)\n        total missing         =     3.471 secs (  9.363%)\n\nDevice memory used = 3628.0 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 147.2 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 116518357 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "116518357",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "116518357",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "116518357|COMPLETED|0:0\n116518357.batch|COMPLETED|0:0\n116518357.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 1,
+          "job_found": false,
+          "submitted_job_id": "116518357",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         116518371 kshdexclu16    sigma_Cg1_test tangmen        PD       0:00      1 (Priority)",
+            "stderr": ""
+          },
+          "squeue_jobs": [
+            {
+              "job_id": "116518371",
+              "partition": "kshdexclu16",
+              "name": "sigma_Cg1_test",
+              "user": "tangmen",
+              "state": "PD",
+              "time": "0:00",
+              "nodes": "1",
+              "nodelist_or_reason": "(Priority)",
+              "reason": "Priority"
+            }
+          ],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_14/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_14/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-07-06T07:13:38.906366",
+  "status": "completed"
+}

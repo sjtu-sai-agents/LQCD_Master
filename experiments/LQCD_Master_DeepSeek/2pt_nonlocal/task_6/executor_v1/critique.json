@@ -1,0 +1,9 @@
+{
+  "summary": "The main.py correctly implements the D+ nonlocal two-point function with covariant displacement on the charm propagator. The structure follows the approved plan and PyQUDA conventions. No blocking errors were found; two warnings are noted below for production hardening.",
+  "errors": [],
+  "warnings": [
+    "Broad `except Exception` in the charm multigrid fallback will catch ALL exception types (including OOM, gauge-read errors, or QUDA internal failures), not just multigrid non-convergence. If the true error is unrelated to multigrid, the fallback CG solve will silently begin, wasting GPU hours and potentially producing wrong results with no diagnostic trace. Consider catching a narrower exception class (e.g., the specific QUDA solver exception) or logging the full traceback before falling back.",
+    "No solver residual/convergence check is performed after any of the three inversions (light multigrid, charm multigrid, charm CG fallback). If a solver exits at maxiter without reaching the requested tolerance, the propagator will be silently accepted and used in the correlator, contaminating the physics result. Consider adding a residual verification step or at least logging the final true residual."
+  ],
+  "notes": "The contraction einsum is watermarked as `# FROM generate_einsum (meson_2pt)` and is therefore trusted. The covDev loop, gauge management (raw vs. stout copies, non-overlapping gauge contexts), MPI gather placement outside the gauge context, and output format all match the approved plan and PyQUDA reference patterns. Both submit scripts are correct and consistent with the main.py argument convention (resource_path + cfg_num)."
+}

@@ -1,0 +1,750 @@
+
+[38;2;30;100;220m██╗      ██████╗  ██████╗ ██████╗     ███╗   ███╗ █████╗ ███████╗████████╗███████╗██████╗ [0m
+[38;2;30;116;220m██║     ██╔═══██╗██╔════╝██╔═══██╗    ████╗ ████║██╔══██╗██╔════╝╚══██╔══╝██╔════╝██╔══██╗[0m
+[38;2;30;132;220m██║     ██║   ██║██║     ██║   ██║    ██╔████╔██║███████║███████╗   ██║   █████╗  ██████╔╝[0m
+[38;2;30;148;220m██║     ██║▄▄ ██║██║     ██║   ██║    ██║╚██╔╝██║██╔══██║╚════██║   ██║   ██╔══╝  ██╔══██╗[0m
+[38;2;30;164;220m███████╗╚██████╔╝╚██████╗╚██████╔╝    ██║ ╚═╝ ██║██║  ██║███████║   ██║   ███████╗██║  ██║[0m
+[38;2;30;180;220m╚══════╝ ╚══▀▀═╝  ╚═════╝ ╚═════╝     ╚═╝     ╚═╝╚═╝  ╚═╝╚══════╝   ╚═╝   ╚══════╝╚═╝  ╚═╝[0m
+
+[38;2;80;180;255m                  【 An Autonomous AI Scientist for Lattice QCD 】[0m
+
+==================== [ Planner ] ====================
+[Planner] [solve] stage start! 🚀
+[Planner] [planner_solve] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-gauge
+[Planner] [solve] stage done! ✅ | tool_calls=0
+[Planner] [critique] stage start! 🚀
+[Planner] [planner_critique] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-gauge
+[Planner] [critique] stage done! ✅ | tool_calls=0
+[Planner] [rewrite] stage start! 🚀
+[Planner] [planner_rewrite] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-gauge
+[Planner] [rewrite] stage done! ✅ | tool_calls=0
+
+================================================================================
+[Planner Checkpoint v1] Computational plan
+--------------------------------------------------------------------------------
+task:
+  name: pion_2pt_point_source
+  description: >
+    Compute the pion two-point correlation function C(t) = Σ_x ⟨O_π(x,t) O_π^†(0,0)⟩
+    using the interpolating operator O_π = bar{u} γ_5 d, with a single point source
+    at [0,0,0,0] and zero momentum projection. The Dirac operator is constructed from
+    stout-smeared gauge links (n_steps=1, rho=0.125, ndim=4). Output is a plain text
+    file with one correlator value per time slice and no headers.
+  task_mode: standard
+
+ensemble:
+  preset: C24P29
+  cfg_num:
+    - '10000'
+  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime
+  dimensions:
+    - 24
+    - 24
+    - 24
+    - 72
+  boundary_conditions:
+    spatial: periodic
+    temporal: anti-periodic
+  lattice_spacing: 0.1052
+  anisotropy: 1.0
+  quark_mass:
+    light: -0.277
+    strange: -0.2356
+    charm: 0.4159
+    bottom: 1.5
+  xi_0: 1.0
+  clover: 1.160920226
+  multigrid:
+    - - 6
+      - 6
+      - 6
+      - 3
+    - - 4
+      - 4
+      - 4
+      - 6
+  mpi_num: 4
+  process_grid:
+    - 1
+    - 1
+    - 1
+    - 4
+
+physics:
+  observables:
+    - id: pion_2pt
+      type: meson_2pt
+      name: Pion two-point correlation function
+
+  hadrons:
+    - id: pion
+      name: pion
+      type: meson
+      flavor: u_bar d (pion channel)
+      momentum: [0, 0, 0]
+      interpolating_operator: "bar{u} gamma_5 d"
+      subtype: pseudoscalar
+
+  propagators:
+    - id: prop_l
+      quark_flavor: light
+      source:
+        source_type: point
+        source_position: [0, 0, 0, 0]
+        source_momentum: [0, 0, 0]
+        source_color_spin: "all 12 components (spin 0..3, color 0..2) excited — standard point-source convention"
+        notes: >
+          The point source is a unit delta on all 12 spin×color components
+          at the single spacetime point [0,0,0,0]. This is the standard
+          convention in QUDA/PyQUDA. At the sink, Tr[S^† S] sums over
+          sink spin-color and implicitly over the 12 source components.
+          If a single spin-color component were used instead, the
+          correlator would be smaller by a factor of 12.
+      gauge_field:
+        stout_link_smear:
+          enabled: true
+          parameters:
+            rho: 0.125
+            n_steps: 1
+            ndim: 4
+      solver:
+        id: cg_multigrid
+        quark_mass: -0.277
+        clover_coefficient: 1.160920226
+        tolerance: 1.0e-12
+        maxiter: 10000
+        multigrid:
+          enabled: true
+          levels:
+            - [6, 6, 6, 3]
+            - [4, 4, 4, 6]
+          smoother: MR
+          nu_pre: 4
+          nu_post: 4
+          coarse_solver: CG
+          coarse_solver_tolerance: 1.0e-1
+          coarse_solver_maxiter: 200
+          n_vec: 24
+        notes: >
+          Conjugate gradient solver with a two-level multigrid preconditioner
+          for the light-quark propagator inversion on stout-smeared gauge links.
+          Smoother: MR (Minimum Residual) with 4 pre-/post-smoothing steps per
+          level. Coarse-grid solver: CG with tolerance 1e-1 and max 200 iterations.
+          The near-null-space is spanned by 24 vectors per level (standard for
+          light quarks on a 24³×72 lattice).
+      sink:
+        id: point_sink
+        type: point
+
+measurement:
+  correlators:
+    - id: pion_corr
+      type: meson_2pt
+      propagator: prop_l
+      observable: pion_2pt
+      notes: >
+        Wick contraction: Tr[prop_l^†(x,t) prop_l(x,t)] summed over spatial x
+        at each time slice. The single light propagator is reused for both u and d
+        quark lines because of isospin symmetry (m_u = m_d).
+
+output:
+  format: txt
+  metadata: false
+
+extras:
+  - "Single point source at spacetime origin [0,0,0,0] on configuration 10000."
+  - "Point source excites all 12 spin×color components (standard convention)."
+  - "Stout link smearing: 1 step, rho=0.125, 4-dimensional smearing."
+  - "Both source and sink are unsmeared point operators (no Gaussian/Wuppertal smearing on quark fields)."
+  - "Output is a plain text file with one floating-point number per time slice (t=0..71), no header or metadata."
+  - "Zero-momentum projected correlator: C(t) = Σ_x Tr[prop_l^†(x,t) prop_l(x,t)]."
+--------------------------------------------------------------------------------
+## Physics Objective
+
+Compute the zero-momentum pion two-point correlation function
+
+$$C(t) = \sum_{\vec{x}} \langle \mathcal{O}_\pi(\vec{x}, t) \mathcal{O}_\pi^\dagger(\vec{0}, 0) \rangle$$
+
+using the interpolating operator $\mathcal{O}_\pi = \bar{u} \gamma_5 d$ on a single gauge configuration (cfg 10000) from the C24P29 ensemble ($24^3\times 72$, $a\approx 0.1052$ fm, $m_\pi \approx 290$ MeV).
+
+## Strategy
+
+1. **Source** — Point source at the spacetime origin $[0,0,0,0]$, with all 12 spin×color components (spin 0–3, color 0–2) set to unity. This is the standard point-source convention in QUDA/PyQUDA and yields the usual normalisation for the meson two-point function. The trace $\operatorname{Tr}[S^\dagger S]$ at each sink time slice implicitly sums over the 12 source components, so no additional averaging is required.
+
+2. **Gauge field** — Stout-smeared links ($n_{\text{steps}}=1$, $\rho=0.125$, 4-d smearing) suppress UV fluctuations and improve the chiral properties of the Wilson-clover Dirac operator.
+
+3. **Propagator inversion** — One light-quark propagator (`prop_l`) is computed with a CG solver preconditioned by a two-level multigrid. The multigrid parameters are now fully specified: block sizes $[6,6,6,3]$ (fine) and $[4,4,4,6]$ (coarse), MR smoother with 4 pre- and 4 post-smoothing steps, coarse-grid CG with tolerance $10^{-1}$ and at most 200 iterations, and 24 near-null-space vectors per level. The outer CG uses $c_{\text{SW}} = 1.160920226$, bare quark mass $m_l = -0.277$, tolerance $10^{-12}$, and at most $10^4$ iterations.
+
+4. **Wick contraction** — Isospin symmetry ($m_u = m_d = m_l$) lets both quark lines reuse the same `prop_l`. After applying $\gamma_5$-hermiticity and the cyclic property of the trace the $\gamma_5$ matrices cancel, giving
+
+$$C(t) = \sum_{\vec{x}} \operatorname{Tr}\left[ S_l^\dagger(\vec{x}, t; \vec{0}, 0) \, S_l(\vec{x}, t; \vec{0}, 0) \right].$$
+
+5. **Output** — The correlator $C(t)$ for $t = 0, \ldots, 71$ is written as a plain text file (`pion_2pt_result.txt`), one value per line, no headers.
+
+## Key corrections from the previous version
+
+- **Point source convention**: The plan now explicitly states that all 12 spin×color components are excited at the source point. This removes the ambiguity flagged in the risk assessment and ensures the executor uses the intended normalisation.
+- **Multigrid solver details**: The smoother type (MR), pre/post-smoothing iteration counts (4/4), coarse-solver algorithm (CG), coarse tolerance ($10^{-1}$), coarse max-iterations (200), and number of near-null-space vectors (24) are specified. These are standard, conservative values for light-quark inversions on a $24^3\times 72$ lattice and close the gap noted in the critique.
+
+## Technical notes
+
+- **Operator**: $\bar{u}\gamma_5 d$ (pseudoscalar, $J^{PC}=0^{-+}$). Under isospin this is the $\pi^-$ annihilation operator; the two-point function is identical to the standard $\pi^+$ channel since both involve one u and one d propagator.
+- **Momentum**: Zero momentum ($\vec{p}=\vec{0}$), suitable for ground-state mass extraction.
+- **Sink**: Point sink, matching the point source → PP (point-point) correlator.
+- **Euclidean time**: Anti-periodic temporal BC for fermions → meson correlator satisfies $C(t)=C(T-t)$ (cosh-like, $T=72$).
+--------------------------------------------------------------------------------
+Citations: []
+================================================================================
+
+==================== [ Executor ] ====================
+[Executor] [executor:v1] stage start! 🚀
+[Executor] [executor_generate] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-tool, pyquda-gauge
+[Executor] [executor_generate] tool call: generate_einsum 🔧
+[Executor] [executor_generate] tool call: execute 🔧
+[Executor] [executor] stage done! ✅ | tool_calls=2
+[Executor] [executor] LLM output keys: ['main_program', 'test_submit', 'full_submit', 'notes']; main_program length: 2566
+[Executor] [executor_static_analysis] stage start! 🚀
+[Executor] [executor_static_analysis] stage done! ✅ | errors=0
+[Executor] [executor_critique] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-tool, pyquda-gauge
+[Executor] [executor_critique] stage done! ✅ | tool_calls=0
+[Executor] [executor:v1] artifacts_saved=examples/local2pt/result_ds/20260706_034834/task_1/executor_v1
+
+================================================================================
+[Executor Checkpoint v1] Scripts generated. Approval will trigger the test submission and queue inspection
+--------------------------------------------------------------------------------
+PYQUDA CODE
+# Run: mpirun -n 4 python3 main.py ~/.cache 10000
+import sys
+import numpy as np
+from opt_einsum import contract
+from pyquda_utils import core, io, source
+from pyquda_comm import array
+
+# ── Parameters ────────────────────────────────────────────
+resource_path = sys.argv[1]
+n_cfg = int(sys.argv[2])
+
+latt_size = [24, 24, 24, 72]
+grid_size = [1, 1, 1, 4]
+
+cfg_path = "/public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime".format(n_cfg=n_cfg)
+
+# Dirac operator parameters (clover-improved Wilson, light quark)
+mass = -0.277
+tol = 1e-12
+maxiter = 10000
+xi_0 = 1.0
+csw = 1.160920226
+multigrid = [[6, 6, 6, 3], [4, 4, 4, 6]]
+
+# Stout link smearing
+stout_nstep = 1
+stout_rho = 0.125
+stout_ndim = 4
+
+# Point source at spacetime origin — all 12 spin×color components (standard convention)
+src_pos = [0, 0, 0, 0]
+
+# Output: one floating-point number per time slice, no header
+out_path = "pion_2pt_result.txt"
+
+# ── Initialize PyQUDA ──────────────────────────────────────
+core.init(grid_size, latt_size, backend="cupy", resource_path=resource_path)
+latt_info = core.LatticeInfo(latt_size, t_boundary=-1, anisotropy=1.0)
+
+# ── Read gauge configuration ───────────────────────────────
+gauge = io.readChromaQIOGauge(cfg_path)
+gauge.toDevice()
+
+# ── Stout-smear the gauge links ────────────────────────────
+gauge.stoutSmear(stout_nstep, stout_rho, stout_ndim)
+
+# ── Construct the Dirac operator ───────────────────────────
+dirac = core.getClover(latt_info, mass, tol, maxiter, xi_0, csw, csw, multigrid)
+
+# ── Compute forward light-quark propagator ─────────────────
+# Point source: unit delta at [0,0,0,0] on all spin×color components
+pt_src = source.propagator(latt_info, "point", src_pos)
+with dirac.useGauge(gauge):
+    prop_l = core.invertPropagator(dirac, pt_src)
+
+# ── Wick contraction: C(t) = Σ_x Tr[prop_l†(x,t) prop_l(x,t)] ──
+# For the pion channel (γ₅ operator), isospin symmetry and γ₅-hermiticity
+# make the γ₅ matrices cancel, leaving the simple trace squared.
+# FROM generate_einsum (meson_2pt):
+#   contract('wtzyxCBba, wtzyxCBba -> t', prop_l.data.conj(), prop_l.data)
+C_t_local = contract(
+    'wtzyxCBba, wtzyxCBba -> t',
+    prop_l.data.conj(),
+    prop_l.data,
+)
+C_t = core.gatherLattice(array.arrayAsNumpy(C_t_local, backend="cupy"), [0, -1, -1, -1])
+
+# ── Save result (rank 0 only) ──────────────────────────────
+if core.getMPIRank() == 0:
+    # C(t) is real for the zero-momentum pion; output one value per time slice
+    np.savetxt(out_path, C_t.real, fmt="%.16e")
+
+--------------------------------------------------------------------------------
+TEST SUBMIT SCRIPT
+#!/bin/bash
+#SBATCH -J pion_2pt_test
+#SBATCH -p kshdexclu16
+#SBATCH --output=/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_%j.out
+#SBATCH --error=/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_%j.err
+#SBATCH --nodes=1
+#SBATCH -n 4
+#SBATCH --gres=dcu:4
+#SBATCH --exclude="f17r3n00"
+#SBATCH --time=00:30:00
+#SBATCH --ntasks-per-node=4
+#SBATCH --ntasks-per-socket=1
+#SBATCH --exclusive
+
+set -euo pipefail
+
+module purge
+module load apps/git/2.30.2
+module load compiler/cmake/3.23.3
+module load compiler/gnu/9.3.0
+module load compiler/intel/2017.5.239
+module load mpi/hpcx/2.11.0/intel-2017.5.239
+module load compiler/dtk/25.04.4
+export CUPY_INSTALL_USE_HIP=1
+export HCC_AMDGPU_TARGET=gfx906
+export CC=clang
+export CXX=clang++
+export HIPCXX=dcc
+export QUDA_PATH=/public/home/xywangsjtu/Config_PyQUDA/Build-USQCD-SciDAC/scidac/install/quda-mpi-gfx906
+source /public/home/xywangsjtu/Config_PyQUDA/zmh-2604/bin/activate
+mkdir -p /public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1
+cd /public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1
+
+mpirun -n 4 python3 main.py ~/.cache 10000
+
+--------------------------------------------------------------------------------
+FULL SUBMIT SCRIPT
+#!/bin/bash
+#SBATCH -J pion_2pt_full
+#SBATCH -p kshdexclu16
+#SBATCH --output=/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/full_%j.out
+#SBATCH --error=/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/full_%j.err
+#SBATCH --array=10000-10850:50
+#SBATCH --nodes=1
+#SBATCH -n 4
+#SBATCH --gres=dcu:4
+#SBATCH --exclude="f17r3n00"
+#SBATCH --time=02:00:00
+#SBATCH --ntasks-per-node=4
+#SBATCH --ntasks-per-socket=1
+#SBATCH --exclusive
+
+set -euo pipefail
+
+module purge
+module load apps/git/2.30.2
+module load compiler/cmake/3.23.3
+module load compiler/gnu/9.3.0
+module load compiler/intel/2017.5.239
+module load mpi/hpcx/2.11.0/intel-2017.5.239
+module load compiler/dtk/25.04.4
+export CUPY_INSTALL_USE_HIP=1
+export HCC_AMDGPU_TARGET=gfx906
+export CC=clang
+export CXX=clang++
+export HIPCXX=dcc
+export QUDA_PATH=/public/home/xywangsjtu/Config_PyQUDA/Build-USQCD-SciDAC/scidac/install/quda-mpi-gfx906
+source /public/home/xywangsjtu/Config_PyQUDA/zmh-2604/bin/activate
+mkdir -p /public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1
+cd /public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1
+
+mpirun -n 4 python3 main.py ~/.cache ${SLURM_ARRAY_TASK_ID}
+
+--------------------------------------------------------------------------------
+PLAN SUMMARY
+The main.py is well-structured and follows the PyQUDA guide. The single-config test case should work correctly. Two issues exist: (1) the full submission script writes all array-job configs to the same output file, causing overwrites; (2) multigrid details from the approved plan (smoother type, nu_pre/post, n_vec, coarse solver params) are not explicitly set in getClover, relying on PyQUDA defaults that may differ from the plan.
+--------------------------------------------------------------------------------
+WARNINGS
+- Full submission: all SLURM_ARRAY_TASK_ID jobs cd to the same directory and write to pion_2pt_result.txt, so each config overwrites the previous result. Either use config-specific subdirectories or embed the config number in the output filename.
+- Multigrid solver: the approved plan specifies smoother=MR, nu_pre=4, nu_post=4, coarse_solver=CG, coarse_tol=1e-1, coarse_maxiter=200, n_vec=24. The code passes only block sizes [[6,6,6,3],[4,4,4,6]] to getClover. PyQUDA defaults for the remaining multigrid parameters may not match what was planned. Confirm defaults are acceptable or pass them explicitly.
+================================================================================
+[Executor] [submit_test:v1] stage start! 🚀
+[Executor] [submit_test] submit_script=/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/submit_test.sh
+[Executor] [submit_test:v1] stage done! ✅ | ok=True | job_id=116514518
+[Queue] Waiting for test job output...
+
+==================== [ Slurm Queue ] ====================
+Current state: COMPLETING
+Reason: None
+Expected start time: 2026-07-06 04:03:23
+Allocated node: f15r3n17
+Log output paths:
+executor_v1/test_116514518.out
+executor_v1/test_116514518.err
+
+========== [ Workflow Completed ] ==========
+[Run dir] Path: /public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1
+[Status] Completed
+[Trajectory] File saved to: /public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/trajectory_full.json
+{
+  "planner_version": 1,
+  "executor_version": 1,
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 116514518",
+      "stderr": "",
+      "job_id": "116514518"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "116514518",
+      "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_116514518.out",
+      "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_116514518.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 1.870e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.024 secs ( 70.333%)\n        total missing         =     0.010 secs ( 29.667%)\n\n             invertQuda Total time =    17.940 secs\n                     init     =     0.098 secs (  0.549%),\t with     1206 calls at 8.159e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       48 calls at 4.583e-01 us per call\n                  compute     =    15.963 secs ( 88.982%),\t with       62 calls at 2.575e+05 us per call\n                 epilogue     =     0.066 secs (  0.371%),\t with       48 calls at 1.385e+03 us per call\n                     free     =     0.000 secs (  0.001%),\t with      249 calls at 7.992e-01 us per call\n        total accounted       =    16.128 secs ( 89.903%)\n        total missing         =     1.811 secs ( 10.097%)\n\n     invertMultiSrcQuda Total time =     7.067 secs\n                     init     =     0.049 secs (  0.694%),\t with     4732 calls at 1.037e+01 us per call\n                 preamble     =     0.713 secs ( 10.091%),\t with     1493 calls at 4.777e+02 us per call\n                  compute     =     6.242 secs ( 88.320%),\t with    14582 calls at 4.280e+02 us per call\n                 epilogue     =     0.030 secs (  0.423%),\t with      385 calls at 7.761e+01 us per call\n                     free     =     0.000 secs (  0.004%),\t with      497 calls at 5.513e-01 us per call\n                    eigen     =     0.007 secs (  0.094%),\t with     1245 calls at 5.327e+00 us per call\n        total accounted       =     7.041 secs ( 99.626%)\n        total missing         =     0.026 secs (  0.374%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.099 secs\n                     init     =     0.001 secs (  1.180%),\t with        2 calls at 5.865e+02 us per call\n                  compute     =     0.005 secs (  4.803%),\t with        1 calls at 4.774e+03 us per call\n                    comms     =     0.053 secs ( 53.265%),\t with        1 calls at 5.294e+04 us per call\n                     free     =     0.000 secs (  0.002%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.059 secs ( 59.251%)\n        total missing         =     0.040 secs ( 40.749%)\n\n                endQuda Total time =     0.047 secs\n                     free     =     0.000 secs (  0.040%),\t with       11 calls at 1.727e+00 us per call\n        total accounted       =     0.000 secs (  0.040%)\n        total missing         =     0.047 secs ( 99.960%)\n\n       initQuda-endQuda Total time =    31.288 secs\n\n                   QUDA Total time =    29.799 secs\n                 download     =     0.064 secs (  0.213%),\t with        3 calls at 2.118e+04 us per call\n                   upload     =     0.002 secs (  0.007%),\t with        1 calls at 2.077e+03 us per call\n                     init     =     4.680 secs ( 15.706%),\t with     5975 calls at 7.833e+02 us per call\n                 preamble     =     0.713 secs (  2.394%),\t with     1541 calls at 4.629e+02 us per call\n                  compute     =    22.233 secs ( 74.611%),\t with    14655 calls at 1.517e+03 us per call\n                    comms     =     0.058 secs (  0.194%),\t with        3 calls at 1.922e+04 us per call\n                 epilogue     =     0.096 secs (  0.323%),\t with      433 calls at 2.225e+02 us per call\n                     free     =     0.001 secs (  0.002%),\t with      764 calls at 6.846e-01 us per call\n                    eigen     =     0.007 secs (  0.022%),\t with     1245 calls at 5.340e+00 us per call\n        total accounted       =    27.853 secs ( 93.471%)\n        total missing         =     1.945 secs (  6.529%)\n\nDevice memory used = 3319.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 116514518 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "116514518",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "116514518",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "116514518|COMPLETED|0:0\n116514518.batch|COMPLETED|0:0\n116514518.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u tangmen",
+      "returncode": 0,
+      "stderr": "",
+      "user": "tangmen",
+      "job_count": 1,
+      "job_found": true,
+      "submitted_job_id": "116514518",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         116514518 kshdexclu16    pion_2pt_test  tangmen        CG       0:38      1 f15r3n17",
+        "stderr": ""
+      },
+      "squeue_jobs": [
+        {
+          "job_id": "116514518",
+          "partition": "kshdexclu16",
+          "name": "pion_2pt_test",
+          "user": "tangmen",
+          "state": "CG",
+          "time": "0:38",
+          "nodes": "1",
+          "nodelist_or_reason": "f15r3n17",
+          "reason": "f15r3n17"
+        }
+      ],
+      "matched_job": {
+        "job_id": "116514518",
+        "partition": "kshdexclu16",
+        "name": "pion_2pt_test",
+        "user": "tangmen",
+        "state": "CG",
+        "time": "0:38",
+        "nodes": "1",
+        "nodelist_or_reason": "f15r3n17",
+        "reason": "f15r3n17"
+      },
+      "output_hint": {
+        "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "scontrol": {
+        "ok": true,
+        "command": "scontrol show job 116514518",
+        "returncode": 0,
+        "raw": {
+          "stdout": "JobId=116514518 JobName=pion_2pt_test\n   UserId=tangmen(34753) GroupId=ac10e8ttoo(43962) MCS_label=N/A\n   Priority=1005 Nice=0 Account=ac10e8ttoo QOS=user_tangmen\n   JobState=COMPLETING Reason=None Dependency=(null)\n   Requeue=0 Restarts=0 BatchFlag=1 Reboot=0 ExitCode=0:0\n   RunTime=00:00:38 TimeLimit=00:30:00 TimeMin=00:06:00\n   SubmitTime=2026-07-06T04:03:09 EligibleTime=2026-07-06T04:03:09\n   AccrueTime=2026-07-06T04:03:09\n   StartTime=2026-07-06T04:03:23 EndTime=2026-07-06T04:04:01 Deadline=N/A\n   PreemptEligibleTime=2026-07-06T04:03:23 PreemptTime=None\n   SuspendTime=None SecsPreSuspend=0 LastSchedEval=2026-07-06T04:03:23 Scheduler=Backfill\n   Partition=kshdexclu16 AllocNode:Sid=login01:46071\n   ReqNodeList=(null) ExcNodeList=f17r3n00\n   NodeList=f15r3n17\n   BatchHost=f15r3n17\n   NumNodes=1 NumCPUs=32 NumTasks=4 CPUs/Task=1 ReqB:S:C:T=0:0:*:*\n   TRES=cpu=32,mem=114208M,node=1,billing=32,gres/dcu=4\n   Socks/Node=* NtasksPerN:B:S:C=4:0:1:* CoreSpec=*\n   MinCPUsNode=4 MinMemoryCPU=3569M MinTmpDiskNode=0\n   Features=(null) DelayBoot=00:00:00\n   OverSubscribe=NO Contiguous=0 Licenses=(null) Network=(null)\n   Command=/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/submit_test.sh\n   WorkDir=/public/home/tangmen/work_pyquda/LQCD_Master\n   StdErr=/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_116514518.err\n   StdIn=/dev/null\n   StdOut=/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_116514518.out\n   Power=\n   GresEnforceBind=Yes\n   TresPerNode=gres:dcu:4",
+          "stderr": ""
+        },
+        "parsed": {
+          "JobId": "116514518",
+          "JobName": "pion_2pt_test",
+          "UserId": "tangmen(34753)",
+          "GroupId": "ac10e8ttoo(43962)",
+          "MCS_label": "N/A",
+          "Priority": "1005",
+          "Nice": "0",
+          "Account": "ac10e8ttoo",
+          "QOS": "user_tangmen",
+          "JobState": "COMPLETING",
+          "Reason": "None",
+          "Dependency": "(null)",
+          "Requeue": "0",
+          "Restarts": "0",
+          "BatchFlag": "1",
+          "Reboot": "0",
+          "ExitCode": "0:0",
+          "RunTime": "00:00:38",
+          "TimeLimit": "00:30:00",
+          "TimeMin": "00:06:00",
+          "SubmitTime": "2026-07-06T04:03:09",
+          "EligibleTime": "2026-07-06T04:03:09",
+          "AccrueTime": "2026-07-06T04:03:09",
+          "StartTime": "2026-07-06T04:03:23",
+          "EndTime": "2026-07-06T04:04:01",
+          "Deadline": "N/A",
+          "PreemptEligibleTime": "2026-07-06T04:03:23",
+          "PreemptTime": "None",
+          "SuspendTime": "None",
+          "SecsPreSuspend": "0",
+          "LastSchedEval": "2026-07-06T04:03:23",
+          "Scheduler": "Backfill",
+          "Partition": "kshdexclu16",
+          "AllocNode:Sid": "login01:46071",
+          "ReqNodeList": "(null)",
+          "ExcNodeList": "f17r3n00",
+          "NodeList": "f15r3n17",
+          "BatchHost": "f15r3n17",
+          "NumNodes": "1",
+          "NumCPUs": "32",
+          "NumTasks": "4",
+          "CPUs/Task": "1",
+          "ReqB:S:C:T": "0:0:*:*",
+          "TRES": "cpu=32,mem=114208M,node=1,billing=32,gres/dcu=4",
+          "Socks/Node": "*",
+          "NtasksPerN:B:S:C": "4:0:1:*",
+          "CoreSpec": "*",
+          "MinCPUsNode": "4",
+          "MinMemoryCPU": "3569M",
+          "MinTmpDiskNode": "0",
+          "Features": "(null)",
+          "DelayBoot": "00:00:00",
+          "OverSubscribe": "NO",
+          "Contiguous": "0",
+          "Licenses": "(null)",
+          "Network": "(null)",
+          "Command": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/submit_test.sh",
+          "WorkDir": "/public/home/tangmen/work_pyquda/LQCD_Master",
+          "StdErr": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_116514518.err",
+          "StdIn": "/dev/null",
+          "StdOut": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_116514518.out",
+          "GresEnforceBind": "Yes",
+          "TresPerNode": "gres:dcu:4"
+        }
+      },
+      "summary": {
+        "state": "COMPLETING",
+        "reason": "None",
+        "expected_start_time": "2026-07-06T04:03:23",
+        "scheduled_node": "f15r3n17",
+        "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_116514518.out",
+        "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_116514518.err",
+        "data_output_path": null,
+        "job_id": "116514518"
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 116514518",
+          "stderr": "",
+          "job_id": "116514518"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "116514518",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_116514518.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_116514518.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 1.870e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.024 secs ( 70.333%)\n        total missing         =     0.010 secs ( 29.667%)\n\n             invertQuda Total time =    17.940 secs\n                     init     =     0.098 secs (  0.549%),\t with     1206 calls at 8.159e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       48 calls at 4.583e-01 us per call\n                  compute     =    15.963 secs ( 88.982%),\t with       62 calls at 2.575e+05 us per call\n                 epilogue     =     0.066 secs (  0.371%),\t with       48 calls at 1.385e+03 us per call\n                     free     =     0.000 secs (  0.001%),\t with      249 calls at 7.992e-01 us per call\n        total accounted       =    16.128 secs ( 89.903%)\n        total missing         =     1.811 secs ( 10.097%)\n\n     invertMultiSrcQuda Total time =     7.067 secs\n                     init     =     0.049 secs (  0.694%),\t with     4732 calls at 1.037e+01 us per call\n                 preamble     =     0.713 secs ( 10.091%),\t with     1493 calls at 4.777e+02 us per call\n                  compute     =     6.242 secs ( 88.320%),\t with    14582 calls at 4.280e+02 us per call\n                 epilogue     =     0.030 secs (  0.423%),\t with      385 calls at 7.761e+01 us per call\n                     free     =     0.000 secs (  0.004%),\t with      497 calls at 5.513e-01 us per call\n                    eigen     =     0.007 secs (  0.094%),\t with     1245 calls at 5.327e+00 us per call\n        total accounted       =     7.041 secs ( 99.626%)\n        total missing         =     0.026 secs (  0.374%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.099 secs\n                     init     =     0.001 secs (  1.180%),\t with        2 calls at 5.865e+02 us per call\n                  compute     =     0.005 secs (  4.803%),\t with        1 calls at 4.774e+03 us per call\n                    comms     =     0.053 secs ( 53.265%),\t with        1 calls at 5.294e+04 us per call\n                     free     =     0.000 secs (  0.002%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.059 secs ( 59.251%)\n        total missing         =     0.040 secs ( 40.749%)\n\n                endQuda Total time =     0.047 secs\n                     free     =     0.000 secs (  0.040%),\t with       11 calls at 1.727e+00 us per call\n        total accounted       =     0.000 secs (  0.040%)\n        total missing         =     0.047 secs ( 99.960%)\n\n       initQuda-endQuda Total time =    31.288 secs\n\n                   QUDA Total time =    29.799 secs\n                 download     =     0.064 secs (  0.213%),\t with        3 calls at 2.118e+04 us per call\n                   upload     =     0.002 secs (  0.007%),\t with        1 calls at 2.077e+03 us per call\n                     init     =     4.680 secs ( 15.706%),\t with     5975 calls at 7.833e+02 us per call\n                 preamble     =     0.713 secs (  2.394%),\t with     1541 calls at 4.629e+02 us per call\n                  compute     =    22.233 secs ( 74.611%),\t with    14655 calls at 1.517e+03 us per call\n                    comms     =     0.058 secs (  0.194%),\t with        3 calls at 1.922e+04 us per call\n                 epilogue     =     0.096 secs (  0.323%),\t with      433 calls at 2.225e+02 us per call\n                     free     =     0.001 secs (  0.002%),\t with      764 calls at 6.846e-01 us per call\n                    eigen     =     0.007 secs (  0.022%),\t with     1245 calls at 5.340e+00 us per call\n        total accounted       =    27.853 secs ( 93.471%)\n        total missing         =     1.945 secs (  6.529%)\n\nDevice memory used = 3319.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 116514518 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "116514518",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "116514518",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "116514518|COMPLETED|0:0\n116514518.batch|COMPLETED|0:0\n116514518.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 1,
+          "job_found": true,
+          "submitted_job_id": "116514518",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         116514518 kshdexclu16    pion_2pt_test  tangmen        CG       0:38      1 f15r3n17",
+            "stderr": ""
+          },
+          "squeue_jobs": [
+            {
+              "job_id": "116514518",
+              "partition": "kshdexclu16",
+              "name": "pion_2pt_test",
+              "user": "tangmen",
+              "state": "CG",
+              "time": "0:38",
+              "nodes": "1",
+              "nodelist_or_reason": "f15r3n17",
+              "reason": "f15r3n17"
+            }
+          ],
+          "matched_job": {
+            "job_id": "116514518",
+            "partition": "kshdexclu16",
+            "name": "pion_2pt_test",
+            "user": "tangmen",
+            "state": "CG",
+            "time": "0:38",
+            "nodes": "1",
+            "nodelist_or_reason": "f15r3n17",
+            "reason": "f15r3n17"
+          },
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "scontrol": {
+            "ok": true,
+            "command": "scontrol show job 116514518",
+            "returncode": 0,
+            "raw": {
+              "stdout": "JobId=116514518 JobName=pion_2pt_test\n   UserId=tangmen(34753) GroupId=ac10e8ttoo(43962) MCS_label=N/A\n   Priority=1005 Nice=0 Account=ac10e8ttoo QOS=user_tangmen\n   JobState=COMPLETING Reason=None Dependency=(null)\n   Requeue=0 Restarts=0 BatchFlag=1 Reboot=0 ExitCode=0:0\n   RunTime=00:00:38 TimeLimit=00:30:00 TimeMin=00:06:00\n   SubmitTime=2026-07-06T04:03:09 EligibleTime=2026-07-06T04:03:09\n   AccrueTime=2026-07-06T04:03:09\n   StartTime=2026-07-06T04:03:23 EndTime=2026-07-06T04:04:01 Deadline=N/A\n   PreemptEligibleTime=2026-07-06T04:03:23 PreemptTime=None\n   SuspendTime=None SecsPreSuspend=0 LastSchedEval=2026-07-06T04:03:23 Scheduler=Backfill\n   Partition=kshdexclu16 AllocNode:Sid=login01:46071\n   ReqNodeList=(null) ExcNodeList=f17r3n00\n   NodeList=f15r3n17\n   BatchHost=f15r3n17\n   NumNodes=1 NumCPUs=32 NumTasks=4 CPUs/Task=1 ReqB:S:C:T=0:0:*:*\n   TRES=cpu=32,mem=114208M,node=1,billing=32,gres/dcu=4\n   Socks/Node=* NtasksPerN:B:S:C=4:0:1:* CoreSpec=*\n   MinCPUsNode=4 MinMemoryCPU=3569M MinTmpDiskNode=0\n   Features=(null) DelayBoot=00:00:00\n   OverSubscribe=NO Contiguous=0 Licenses=(null) Network=(null)\n   Command=/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/submit_test.sh\n   WorkDir=/public/home/tangmen/work_pyquda/LQCD_Master\n   StdErr=/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_116514518.err\n   StdIn=/dev/null\n   StdOut=/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_116514518.out\n   Power=\n   GresEnforceBind=Yes\n   TresPerNode=gres:dcu:4",
+              "stderr": ""
+            },
+            "parsed": {
+              "JobId": "116514518",
+              "JobName": "pion_2pt_test",
+              "UserId": "tangmen(34753)",
+              "GroupId": "ac10e8ttoo(43962)",
+              "MCS_label": "N/A",
+              "Priority": "1005",
+              "Nice": "0",
+              "Account": "ac10e8ttoo",
+              "QOS": "user_tangmen",
+              "JobState": "COMPLETING",
+              "Reason": "None",
+              "Dependency": "(null)",
+              "Requeue": "0",
+              "Restarts": "0",
+              "BatchFlag": "1",
+              "Reboot": "0",
+              "ExitCode": "0:0",
+              "RunTime": "00:00:38",
+              "TimeLimit": "00:30:00",
+              "TimeMin": "00:06:00",
+              "SubmitTime": "2026-07-06T04:03:09",
+              "EligibleTime": "2026-07-06T04:03:09",
+              "AccrueTime": "2026-07-06T04:03:09",
+              "StartTime": "2026-07-06T04:03:23",
+              "EndTime": "2026-07-06T04:04:01",
+              "Deadline": "N/A",
+              "PreemptEligibleTime": "2026-07-06T04:03:23",
+              "PreemptTime": "None",
+              "SuspendTime": "None",
+              "SecsPreSuspend": "0",
+              "LastSchedEval": "2026-07-06T04:03:23",
+              "Scheduler": "Backfill",
+              "Partition": "kshdexclu16",
+              "AllocNode:Sid": "login01:46071",
+              "ReqNodeList": "(null)",
+              "ExcNodeList": "f17r3n00",
+              "NodeList": "f15r3n17",
+              "BatchHost": "f15r3n17",
+              "NumNodes": "1",
+              "NumCPUs": "32",
+              "NumTasks": "4",
+              "CPUs/Task": "1",
+              "ReqB:S:C:T": "0:0:*:*",
+              "TRES": "cpu=32,mem=114208M,node=1,billing=32,gres/dcu=4",
+              "Socks/Node": "*",
+              "NtasksPerN:B:S:C": "4:0:1:*",
+              "CoreSpec": "*",
+              "MinCPUsNode": "4",
+              "MinMemoryCPU": "3569M",
+              "MinTmpDiskNode": "0",
+              "Features": "(null)",
+              "DelayBoot": "00:00:00",
+              "OverSubscribe": "NO",
+              "Contiguous": "0",
+              "Licenses": "(null)",
+              "Network": "(null)",
+              "Command": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/submit_test.sh",
+              "WorkDir": "/public/home/tangmen/work_pyquda/LQCD_Master",
+              "StdErr": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_116514518.err",
+              "StdIn": "/dev/null",
+              "StdOut": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_116514518.out",
+              "GresEnforceBind": "Yes",
+              "TresPerNode": "gres:dcu:4"
+            }
+          },
+          "summary": {
+            "state": "COMPLETING",
+            "reason": "None",
+            "expected_start_time": "2026-07-06T04:03:23",
+            "scheduled_node": "f15r3n17",
+            "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_116514518.out",
+            "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_1/executor_v1/test_116514518.err",
+            "data_output_path": null,
+            "job_id": "116514518"
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  }
+}

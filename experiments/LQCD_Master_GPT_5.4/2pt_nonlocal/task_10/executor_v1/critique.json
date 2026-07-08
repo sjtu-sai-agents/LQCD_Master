@@ -1,0 +1,13 @@
+{
+  "summary": "Implementation is close to the requested workflow, but the nonlocal charm shift is built incorrectly and the correlator contraction does not match the requested D_s^* flavor/gamma structure safely enough to trust as-is.",
+  "errors": [
+    "The z-shifted charm propagator is constructed from `prop_c.getFermion(spin, color)` inside the spin/color loop instead of from the working copy `prop_c_shift`. This means the repeated `covDev` applications for z>1 do not build the shifted field by successively updating the copied propagator component, which is a clear implementation error in the requested nonlocal sink shift.",
+    "The meson contraction uses `prop_s.data.conj()` directly with hand-inserted `G5 @ g1` and `g1 @ G5`, but for the requested D_s^* correlator the approved scheme requires the nonlocal meson contraction to follow the verified meson-2pt pattern for the specific flavor assignment and vector operators. As written, the code does not show a full trusted generate_einsum-produced contraction block for the actual nonlocal heavy-light vector correlator, so the physics target is not reliably implemented."
+  ],
+  "warnings": [
+    "Contraction code in main.py is not from the generate_einsum tool — this is a code-generation risk.",
+    "The code assumes `core.getClover(...)` is the correct PyQUDA constructor for this environment. The provided PyQUDA references mix `getClover`, `getDirac`, and `getWilson`; if this installation does not expose `getClover`, runtime failure will occur. This needs human confirmation against the actual PyQUDA version.",
+    "The shell scripts hardcode substantial environment and launch configuration. This is common on clusters, but if any QUDA runtime/resource logic beyond passing `resource_path` and config id is intended to be portable or calculation-specific, it should remain in Python rather than shell."
+  ],
+  "notes": "Static analysis reported no extra script-level errors, so the findings above come from physics/PyQUDA review only."
+}

@@ -1,0 +1,735 @@
+
+[38;2;30;100;220m██╗      ██████╗  ██████╗ ██████╗     ███╗   ███╗ █████╗ ███████╗████████╗███████╗██████╗ [0m
+[38;2;30;116;220m██║     ██╔═══██╗██╔════╝██╔═══██╗    ████╗ ████║██╔══██╗██╔════╝╚══██╔══╝██╔════╝██╔══██╗[0m
+[38;2;30;132;220m██║     ██║   ██║██║     ██║   ██║    ██╔████╔██║███████║███████╗   ██║   █████╗  ██████╔╝[0m
+[38;2;30;148;220m██║     ██║▄▄ ██║██║     ██║   ██║    ██║╚██╔╝██║██╔══██║╚════██║   ██║   ██╔══╝  ██╔══██╗[0m
+[38;2;30;164;220m███████╗╚██████╔╝╚██████╗╚██████╔╝    ██║ ╚═╝ ██║██║  ██║███████║   ██║   ███████╗██║  ██║[0m
+[38;2;30;180;220m╚══════╝ ╚══▀▀═╝  ╚═════╝ ╚═════╝     ╚═╝     ╚═╝╚═╝  ╚═╝╚══════╝   ╚═╝   ╚══════╝╚═╝  ╚═╝[0m
+
+[38;2;80;180;255m                  【 An Autonomous AI Scientist for Lattice QCD 】[0m
+
+==================== [ Planner ] ====================
+[Planner] [solve] stage start! 🚀
+[Planner] [planner_solve] skills selected! ✅ | skills=pyquda-gauge, lqcd-physics-correlator
+[Planner] [solve] stage done! ✅ | tool_calls=0
+[Planner] [critique] stage start! 🚀
+[Planner] [planner_critique] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-gauge
+[Planner] [critique] stage done! ✅ | tool_calls=0
+[Planner] [rewrite] stage start! 🚀
+[Planner] [planner_rewrite] skills selected! ✅ | skills=pyquda-gauge, lqcd-physics-correlator
+[Planner] [rewrite] stage done! ✅ | tool_calls=0
+
+================================================================================
+[Planner Checkpoint v1] Computational plan
+--------------------------------------------------------------------------------
+task:
+  name: wilson_loop_R1_T2
+  description: |
+    Compute rectangular Wilson loop W(R=1, T=2) averaged over XT, YT, and ZT planes
+    using unsmeared gauge links. Pure-gauge measurement; no quark propagators or
+    fermion inversions required. Save the final scalar result to a plain text file.
+  task_mode: freeform
+
+ensemble:
+  preset: C24P29
+  cfg_num:
+    - '10000'
+  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime
+  dimensions:
+    - 24
+    - 24
+    - 24
+    - 72
+  boundary_conditions:
+    spatial: periodic
+    temporal: anti-periodic
+  lattice_spacing: 0.1052
+  anisotropy: 1.0
+  quark_mass:
+    light: -0.277
+    strange: -0.2356
+    charm: 0.4159
+    bottom: 1.5
+  xi_0: 1.0
+  clover: 1.160920226
+  multigrid:
+    - - 6
+      - 6
+      - 6
+      - 3
+    - - 4
+      - 4
+      - 4
+      - 6
+  mpi_num: 4
+  process_grid:
+    - 1
+    - 1
+    - 1
+    - 4
+
+physics:
+  observables:
+    - id: wl_R1_T2
+      type: wilsonloop
+      name: Wilson loop W(R=1,T=2), plane-averaged
+
+  hadrons: []
+
+  propagators: []
+
+measurement:
+  correlators: []
+
+output:
+  format: txt
+  metadata: false
+
+extras:
+  - "No gauge link smearing (stout smearing disabled)"
+  - "Wilson loop computed directly from original unsmeared gauge links"
+  - "Result averaged over XT, YT, ZT planes per configuration"
+  - "Final scalar value written as plain text (no header) to output file"
+
+freeform_plan: |
+  ## Physics Goal
+  Compute the rectangular Wilson loop W(R=1, T=2) defined as:
+
+    W_{μν}(R,T) = (1/N_c) Re Tr P[U_μ(x) U_ν(x+Rμ̂) ... U_μ†(x+Tν̂+Rμ̂) ... U_ν†(x+Tν̂)]
+
+  with R=1 spatial extent and T=2 temporal extent. The loop traces a 1×2 rectangle
+  in the μν plane. Average over the three spatial-temporal planes (XT, YT, ZT)
+  for improved statistics. The result is a single real number per gauge configuration.
+
+  ## Physical Context
+  Wilson loops at small (R,T) probe short-distance gauge dynamics and serve as
+  building blocks for larger loops. W(1,2) is the smallest non-trivial rectangle
+  beyond the plaquette and contributes to the static potential extraction and
+  Creutz ratio analysis at small separations.
+
+  ## Computational Steps
+
+  1. Initialization: PyQUDA initialization with lattice size [24,24,24,72] and
+     process grid [1,1,1,4] (4 MPI ranks along t-direction).
+
+  2. Gauge Loading: Read the gauge configuration from the provided Chroma QIO
+     (LIME) format file. No stout smearing or any other link smearing is applied.
+
+  3. Wilson Loop Construction:
+     - XT plane: path = [X] + [T,T] + [-X] + [-T,-T]
+     - YT plane: path = [Y] + [T,T] + [-Y] + [-T,-T]
+     - ZT plane: path = [Z] + [T,T] + [-Z] + [-T,-T]
+     Use gauge.loop() with 4 groups, weights [1,1,1,0].
+
+  4. Trace Extraction: For each plane (groups 0,1,2), transfer the per-site
+     SU(3) matrix to host via getHost(), reshape to (N_sites, 3, 3), compute
+     complex trace, take real part. Average the three planes' ReTr arrays
+     point-by-point.
+
+  5. Global Reduction: Reshape the local ReTr field to match the local lattice
+     volume, then use gatherLattice() with [-1,-1,-1,-1] to sum across MPI ranks.
+     On rank 0, sum all elements and divide by (total_sites * N_c) to obtain the
+     configuration-averaged Wilson loop value.
+
+  6. Output: Write the single scalar value (as a float) to a plain text file
+     named "wl_R1_T2_cfg10000.txt" in the run directory, with no header,
+     no extra text, no metadata. Just the number.
+
+  ## Key Parameters
+  - N_c = 3, normalization: divide by N_c in the final trace
+  - Total sites = 24 × 24 × 24 × 72 = 995,328
+  - Lattice dimensions: [24, 24, 24, 72]
+  - MPI: 4 ranks, process grid [1, 1, 1, 4]
+  - PyQUDA direction constants: X, Y, Z, T and their negatives -X, -Y, -Z, -T
+  - gauge.loop() returns LatticeGauge with 4 groups; each res[i] is a LatticeLink
+--------------------------------------------------------------------------------
+## Physics Objective
+
+Compute the rectangular Wilson loop $W(R=1,T=2)$ averaged over the XT, YT, and ZT planes using unsmeared gauge links. This is a pure-gauge measurement requiring no quark propagators or fermion inversions. The task uses the C24P29 ensemble ($24^3 \times 72$, $a \approx 0.1052$ fm) with a single configuration (cfg 10000).
+
+## Measurement Strategy
+
+1. **No smearing**: Original unsmeared gauge links are used directly, as explicitly requested.
+2. **Multi-plane averaging**: $W(R=1,T=2)$ is computed independently on XT, YT, and ZT planes. The per-site real traces from the three planes are averaged point-by-point before the global spatial average, effectively tripling statistics.
+3. **Single-configuration**: Only cfg 10000 is processed; the output is one scalar value.
+4. **Plain-text output**: The result is written as a bare floating-point number with no header or metadata.
+
+## Path Construction
+
+For each plane ($\mu\nu$ = XT, YT, ZT), the path is constructed as:
+- $R=1$ step forward along $\mu$
+- $T=2$ steps forward along $\nu$
+- $R=1$ step backward along $\mu$
+- $T=2$ steps backward along $\nu$
+
+In PyQUDA direction constants: `[μ] + [ν,ν] + [-μ] + [-ν,-ν]`.
+
+## Normalization
+
+$$W = \frac{1}{N_{\text{sites}} \cdot N_c} \sum_{\text{sites}} \text{Re}\,\text{Tr}\,U_{\text{path}}(x)$$
+
+with $N_c = 3$ and $N_{\text{sites}} = 24 \times 24 \times 24 \times 72 = 995\,328$.
+
+## Technical Implementation
+
+- **Library**: PyQUDA (`gauge.loop()`, `getHost()`, `gatherLattice()`)
+- **MPI**: 4 ranks along t-direction, process grid [1,1,1,4]
+- **Loop API**: `gauge.loop()` requires exactly 4 groups; three active planes use weights [1,1,1,0]
+- **MPI reduction**: `gatherLattice(field, [-1,-1,-1,-1])` sums across ranks; rank 0 performs final division and file I/O
+- **Output file**: `wl_R1_T2_cfg10000.txt`
+--------------------------------------------------------------------------------
+Citations: []
+================================================================================
+
+==================== [ Executor ] ====================
+[Executor] [executor:v1] stage start! 🚀
+[Executor] [executor_generate] skills selected! ✅ | skills=pyquda-gauge, pyquda-tool
+[Executor] [executor_generate] tool call: execute 🔧
+[Executor] [executor] stage done! ✅ | tool_calls=1
+[Executor] [executor] LLM output keys: ['main_program', 'test_submit', 'full_submit', 'notes']; main_program length: 2317
+[Executor] [executor_static_analysis] stage start! 🚀
+[Executor] [executor_static_analysis] stage done! ✅ | errors=0
+[Executor] [executor_critique] skills selected! ✅ | skills=pyquda-gauge, pyquda-tool
+[Executor] [executor_critique] stage done! ✅ | tool_calls=0
+[Executor] [executor:v1] artifacts_saved=examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1
+
+================================================================================
+[Executor Checkpoint v1] Scripts generated. Approval will trigger the test submission and queue inspection
+--------------------------------------------------------------------------------
+PYQUDA CODE
+import sys
+import numpy as np
+from pyquda_utils import core, io
+from pyquda_utils.core import X, Y, Z, T
+
+# ── Parameters ────────────────────────────────────────────
+latt_size = [24, 24, 24, 72]
+grid_size = [1, 1, 1, 4]
+Nc = 3
+R = 1
+Tlen = 2
+cfg_path_template = (
+    "/public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72"
+    "/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime"
+)
+
+# ── Read inputs ───────────────────────────────────────────
+resource_path = sys.argv[1]
+n_cfg = sys.argv[2]
+
+# ── Initialize PyQUDA ─────────────────────────────────────
+core.init(grid_size, latt_size, backend="cupy", resource_path=resource_path)
+
+# ── Load gauge configuration (unsmeared, no stout smearing) ──
+cfg_path = cfg_path_template.format(n_cfg=n_cfg)
+gauge = io.readChromaQIOGauge(cfg_path)
+gauge.toDevice()
+
+# ── Build Wilson loop paths for XT, YT, ZT planes ─────────
+# R=1 spatial step, T=2 temporal steps
+# Forward μ (R) → forward ν (T) → backward μ (R) → backward ν (T)
+path_XT = [X] + [T, T] + [-X] + [-T, -T]
+path_YT = [Y] + [T, T] + [-Y] + [-T, -T]
+path_ZT = [Z] + [T, T] + [-Z] + [-T, -T]
+
+# gauge.loop() requires exactly 4 outer groups;
+# three active planes with weights [1, 1, 1, 0]
+res = gauge.loop(
+    [[path_XT], [path_YT], [path_ZT], [path_XT]],
+    [1, 1, 1, 0],
+)
+
+# ── Extract per-site ReTr and average over XT, YT, ZT ─────
+# Each res[i] is a LatticeLink → getHost() → reshape → trace
+re_tr_sum = None
+for i in range(3):
+    U = res[i].getHost().reshape(-1, Nc, Nc)
+    re_tr = np.trace(U, axis1=-2, axis2=-1).real
+    re_tr_sum = re_tr if re_tr_sum is None else re_tr_sum + re_tr
+
+re_tr_avg = re_tr_sum / 3.0
+
+# ── MPI gather: reshape to local lattice and sum across ranks ──
+grid = core.getGridSize()
+local_shape = (
+    2,
+    latt_size[3] // grid[3],
+    latt_size[2],
+    latt_size[1],
+    (latt_size[0] // grid[0]) // 2,
+)
+field = re_tr_avg.reshape(local_shape)
+global_sum = core.gatherLattice(field, [-1, -1, -1, -1])
+
+total_sites = latt_size[0] * latt_size[1] * latt_size[2] * latt_size[3]
+
+# ── Save result: single scalar, no header, rank 0 only ────
+if core.getMPIRank() == 0:
+    W_val = float(global_sum.sum()) / (total_sites * Nc)
+    out_path = f"wl_R{R}_T{Tlen}_cfg{n_cfg}.txt"
+    with open(out_path, "w") as f:
+        f.write(f"{W_val:.16e}\n")
+
+--------------------------------------------------------------------------------
+TEST SUBMIT SCRIPT
+#!/bin/bash
+#SBATCH -J wl_R1_T2_test
+#SBATCH -p kshdexclu16
+#SBATCH --output=/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_%j.out
+#SBATCH --error=/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_%j.err
+#SBATCH --nodes=1
+#SBATCH -n 4
+#SBATCH --gres=dcu:4
+#SBATCH --exclude="f17r3n00"
+#SBATCH --time=00:30:00
+#SBATCH --ntasks-per-node=4
+#SBATCH --ntasks-per-socket=1
+#SBATCH --exclusive
+
+set -euo pipefail
+
+module purge
+module load apps/git/2.30.2
+module load compiler/cmake/3.23.3
+module load compiler/gnu/9.3.0
+module load compiler/intel/2017.5.239
+module load mpi/hpcx/2.11.0/intel-2017.5.239
+module load compiler/dtk/25.04.4
+export CUPY_INSTALL_USE_HIP=1
+export HCC_AMDGPU_TARGET=gfx906
+export CC=clang
+export CXX=clang++
+export HIPCXX=dcc
+export QUDA_PATH=/public/home/xywangsjtu/Config_PyQUDA/Build-USQCD-SciDAC/scidac/install/quda-mpi-gfx906
+source /public/home/xywangsjtu/Config_PyQUDA/zmh-2604/bin/activate
+mkdir -p /public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1
+cd /public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1
+
+mpirun -n 4 python3 main.py ~/.cache 10000
+
+--------------------------------------------------------------------------------
+FULL SUBMIT SCRIPT
+#!/bin/bash
+#SBATCH -J wl_R1_T2
+#SBATCH -p kshdexclu16
+#SBATCH --output=/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/full_%j.out
+#SBATCH --error=/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/full_%j.err
+#SBATCH --array=10000-10850:50
+#SBATCH --nodes=1
+#SBATCH -n 4
+#SBATCH --gres=dcu:4
+#SBATCH --exclude="f17r3n00"
+#SBATCH --time=02:00:00
+#SBATCH --ntasks-per-node=4
+#SBATCH --ntasks-per-socket=1
+#SBATCH --exclusive
+
+set -euo pipefail
+
+module purge
+module load apps/git/2.30.2
+module load compiler/cmake/3.23.3
+module load compiler/gnu/9.3.0
+module load compiler/intel/2017.5.239
+module load mpi/hpcx/2.11.0/intel-2017.5.239
+module load compiler/dtk/25.04.4
+export CUPY_INSTALL_USE_HIP=1
+export HCC_AMDGPU_TARGET=gfx906
+export CC=clang
+export CXX=clang++
+export HIPCXX=dcc
+export QUDA_PATH=/public/home/xywangsjtu/Config_PyQUDA/Build-USQCD-SciDAC/scidac/install/quda-mpi-gfx906
+source /public/home/xywangsjtu/Config_PyQUDA/zmh-2604/bin/activate
+mkdir -p /public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1
+cd /public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1
+
+mpirun -n 4 python3 main.py ~/.cache $SLURM_ARRAY_TASK_ID
+
+--------------------------------------------------------------------------------
+PLAN SUMMARY
+The main.py and submission scripts are structurally correct, follow PyQUDA conventions, and faithfully implement the approved plan. No blocking errors were found.
+--------------------------------------------------------------------------------
+WARNINGS
+- The full submission script uses --array=10000-10850:50, implying multi-configuration processing, while the task specification and approved plan target only cfg 10000. This discrepancy is likely intentional for production but deviates from the single-config scope.
+- main.py uses backend='cupy' but all post-loop data (getHost, trace, gatherLattice) stays on CPU/NumPy; 'cupy' is harmless here but unnecessary since no GPU-side linear algebra is performed after gauge.loop().
+================================================================================
+[Executor] [submit_test:v1] stage start! 🚀
+[Executor] [submit_test] submit_script=/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/submit_test.sh
+[Executor] [submit_test:v1] stage done! ✅ | ok=True | job_id=116540388
+[Queue] Waiting for test job output...
+
+==================== [ Slurm Queue ] ====================
+Current state: COMPLETING
+Reason: None
+Expected start time: 2026-07-06 14:24:09
+Allocated node: f15r3n17
+Log output paths:
+executor_v1/test_116540388.out
+executor_v1/test_116540388.err
+
+========== [ Workflow Completed ] ==========
+[Run dir] Path: /public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2
+[Status] Completed
+[Trajectory] File saved to: /public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/trajectory_full.json
+{
+  "planner_version": 1,
+  "executor_version": 1,
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 116540388",
+      "stderr": "",
+      "job_id": "116540388"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "116540388",
+      "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_116540388.out",
+      "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_116540388.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": "PyQUDA INFO: Using default grid mapping\nPyQUDA INFO: Using grid size [1, 1, 1, 4]\nPyQUDA INFO: Using cupy with hip as Array API\nPyQUDA INFO: Using device 0\nPyQUDA INFO: Using QUDA_RESOURCE_PATH=/public/home/tangmen/.cache\nDisabling GPU-Direct RDMA access\nEnabling peer-to-peer copy engine and direct load/store access\nPeer-to-peer enabled for rank   1 (gpu=1) with neighbor   0 (gpu=0) dir=0, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   1 (gpu=1) with neighbor   2 (gpu=2) dir=1, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   0 (gpu=0) with neighbor   3 (gpu=3) dir=0, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   0 (gpu=0) with neighbor   1 (gpu=1) dir=1, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   3 (gpu=3) with neighbor   2 (gpu=2) dir=0, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   2 (gpu=2) with neighbor   1 (gpu=1) dir=0, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   2 (gpu=2) with neighbor   3 (gpu=3) dir=1, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   3 (gpu=3) with neighbor   0 (gpu=0) dir=1, dim=3, access rank = (  2)\nQUDA 1.1.0 (git 1.1.0-d61517229-dirty-gfx906)\n*** HIP BACKEND ***\nHIP Driver version = 60325521\nHIP Runtime version = 60325521\nFound device 0: Z200SM_71\nFound device 1: Z200SM_71\nFound device 2: Z200SM_71\nFound device 3: Z200SM_71\nUsing device 0: Z200SM_71\nWARNING: Data reordering done on GPU (set with QUDA_REORDER_LOCATION=GPU/CPU)\nLoaded 1527 sets of cached parameters from /public/home/tangmen/.cache/tunecache.tsv\nWARNING: Using device memory pool allocator\nWARNING: Using pinned memory pool allocator\nhipblasCreated successfully\nWARNING: Environment variable QUDA_PROFILE_OUTPUT_BASE not set; writing to profile.tsv and profile_async.tsv\nSaving 13 sets of cached parameters to /public/home/tangmen/.cache/profile_0.tsv\nSaving 0 sets of cached profiles to /public/home/tangmen/.cache/profile_async_0.tsv\n\n               initQuda Total time =     4.543 secs\n                     init     =     4.543 secs (100.000%),\t with        2 calls at 2.271e+06 us per call\n        total accounted       =     4.543 secs (100.000%)\n        total missing         =     0.000 secs (  0.000%)\n\n                endQuda Total time =     0.022 secs\n\n       initQuda-endQuda Total time =     5.987 secs\n\n                   QUDA Total time =     4.677 secs\n                 download     =     0.031 secs (  0.656%),\t with        1 calls at 3.067e+04 us per call\n                   upload     =     0.003 secs (  0.065%),\t with        1 calls at 3.042e+03 us per call\n                     init     =     4.544 secs ( 97.174%),\t with       13 calls at 3.496e+05 us per call\n                  compute     =     0.001 secs (  0.031%),\t with        1 calls at 1.466e+03 us per call\n                    comms     =     0.051 secs (  1.096%),\t with        1 calls at 5.124e+04 us per call\n                     free     =     0.000 secs (  0.000%),\t with        3 calls at 0.000e+00 us per call\n        total accounted       =     4.631 secs ( 99.022%)\n        total missing         =     0.046 secs (  0.978%)\n\nDevice memory used = 577.1 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 121.5 MiB\nTotal host memory used >= 121.5 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 116540388 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "116540388",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "116540388",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "116540388|COMPLETED|0:0\n116540388.batch|COMPLETED|0:0\n116540388.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u tangmen",
+      "returncode": 0,
+      "stderr": "",
+      "user": "tangmen",
+      "job_count": 1,
+      "job_found": true,
+      "submitted_job_id": "116540388",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         116540388 kshdexclu16    wl_R1_T2_test  tangmen        CG       0:12      1 f15r3n17",
+        "stderr": ""
+      },
+      "squeue_jobs": [
+        {
+          "job_id": "116540388",
+          "partition": "kshdexclu16",
+          "name": "wl_R1_T2_test",
+          "user": "tangmen",
+          "state": "CG",
+          "time": "0:12",
+          "nodes": "1",
+          "nodelist_or_reason": "f15r3n17",
+          "reason": "f15r3n17"
+        }
+      ],
+      "matched_job": {
+        "job_id": "116540388",
+        "partition": "kshdexclu16",
+        "name": "wl_R1_T2_test",
+        "user": "tangmen",
+        "state": "CG",
+        "time": "0:12",
+        "nodes": "1",
+        "nodelist_or_reason": "f15r3n17",
+        "reason": "f15r3n17"
+      },
+      "output_hint": {
+        "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "scontrol": {
+        "ok": true,
+        "command": "scontrol show job 116540388",
+        "returncode": 0,
+        "raw": {
+          "stdout": "JobId=116540388 JobName=wl_R1_T2_test\n   UserId=tangmen(34753) GroupId=ac10e8ttoo(43962) MCS_label=N/A\n   Priority=1005 Nice=0 Account=ac10e8ttoo QOS=user_tangmen\n   JobState=COMPLETING Reason=None Dependency=(null)\n   Requeue=0 Restarts=0 BatchFlag=1 Reboot=0 ExitCode=0:0\n   RunTime=00:00:12 TimeLimit=00:30:00 TimeMin=00:06:00\n   SubmitTime=2026-07-06T14:23:23 EligibleTime=2026-07-06T14:23:23\n   AccrueTime=2026-07-06T14:23:23\n   StartTime=2026-07-06T14:24:09 EndTime=2026-07-06T14:24:21 Deadline=N/A\n   PreemptEligibleTime=2026-07-06T14:24:09 PreemptTime=None\n   SuspendTime=None SecsPreSuspend=0 LastSchedEval=2026-07-06T14:24:09 Scheduler=Backfill\n   Partition=kshdexclu16 AllocNode:Sid=login01:50025\n   ReqNodeList=(null) ExcNodeList=f17r3n00\n   NodeList=f15r3n17\n   BatchHost=f15r3n17\n   NumNodes=1 NumCPUs=32 NumTasks=4 CPUs/Task=1 ReqB:S:C:T=0:0:*:*\n   TRES=cpu=32,mem=114208M,node=1,billing=32,gres/dcu=4\n   Socks/Node=* NtasksPerN:B:S:C=4:0:1:* CoreSpec=*\n   MinCPUsNode=4 MinMemoryCPU=3569M MinTmpDiskNode=0\n   Features=(null) DelayBoot=00:00:00\n   OverSubscribe=NO Contiguous=0 Licenses=(null) Network=(null)\n   Command=/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/submit_test.sh\n   WorkDir=/public/home/tangmen/work_pyquda/LQCD_Master\n   StdErr=/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_116540388.err\n   StdIn=/dev/null\n   StdOut=/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_116540388.out\n   Power=\n   GresEnforceBind=Yes\n   TresPerNode=gres:dcu:4",
+          "stderr": ""
+        },
+        "parsed": {
+          "JobId": "116540388",
+          "JobName": "wl_R1_T2_test",
+          "UserId": "tangmen(34753)",
+          "GroupId": "ac10e8ttoo(43962)",
+          "MCS_label": "N/A",
+          "Priority": "1005",
+          "Nice": "0",
+          "Account": "ac10e8ttoo",
+          "QOS": "user_tangmen",
+          "JobState": "COMPLETING",
+          "Reason": "None",
+          "Dependency": "(null)",
+          "Requeue": "0",
+          "Restarts": "0",
+          "BatchFlag": "1",
+          "Reboot": "0",
+          "ExitCode": "0:0",
+          "RunTime": "00:00:12",
+          "TimeLimit": "00:30:00",
+          "TimeMin": "00:06:00",
+          "SubmitTime": "2026-07-06T14:23:23",
+          "EligibleTime": "2026-07-06T14:23:23",
+          "AccrueTime": "2026-07-06T14:23:23",
+          "StartTime": "2026-07-06T14:24:09",
+          "EndTime": "2026-07-06T14:24:21",
+          "Deadline": "N/A",
+          "PreemptEligibleTime": "2026-07-06T14:24:09",
+          "PreemptTime": "None",
+          "SuspendTime": "None",
+          "SecsPreSuspend": "0",
+          "LastSchedEval": "2026-07-06T14:24:09",
+          "Scheduler": "Backfill",
+          "Partition": "kshdexclu16",
+          "AllocNode:Sid": "login01:50025",
+          "ReqNodeList": "(null)",
+          "ExcNodeList": "f17r3n00",
+          "NodeList": "f15r3n17",
+          "BatchHost": "f15r3n17",
+          "NumNodes": "1",
+          "NumCPUs": "32",
+          "NumTasks": "4",
+          "CPUs/Task": "1",
+          "ReqB:S:C:T": "0:0:*:*",
+          "TRES": "cpu=32,mem=114208M,node=1,billing=32,gres/dcu=4",
+          "Socks/Node": "*",
+          "NtasksPerN:B:S:C": "4:0:1:*",
+          "CoreSpec": "*",
+          "MinCPUsNode": "4",
+          "MinMemoryCPU": "3569M",
+          "MinTmpDiskNode": "0",
+          "Features": "(null)",
+          "DelayBoot": "00:00:00",
+          "OverSubscribe": "NO",
+          "Contiguous": "0",
+          "Licenses": "(null)",
+          "Network": "(null)",
+          "Command": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/submit_test.sh",
+          "WorkDir": "/public/home/tangmen/work_pyquda/LQCD_Master",
+          "StdErr": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_116540388.err",
+          "StdIn": "/dev/null",
+          "StdOut": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_116540388.out",
+          "GresEnforceBind": "Yes",
+          "TresPerNode": "gres:dcu:4"
+        }
+      },
+      "summary": {
+        "state": "COMPLETING",
+        "reason": "None",
+        "expected_start_time": "2026-07-06T14:24:09",
+        "scheduled_node": "f15r3n17",
+        "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_116540388.out",
+        "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_116540388.err",
+        "data_output_path": null,
+        "job_id": "116540388"
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 116540388",
+          "stderr": "",
+          "job_id": "116540388"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "116540388",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_116540388.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_116540388.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": "PyQUDA INFO: Using default grid mapping\nPyQUDA INFO: Using grid size [1, 1, 1, 4]\nPyQUDA INFO: Using cupy with hip as Array API\nPyQUDA INFO: Using device 0\nPyQUDA INFO: Using QUDA_RESOURCE_PATH=/public/home/tangmen/.cache\nDisabling GPU-Direct RDMA access\nEnabling peer-to-peer copy engine and direct load/store access\nPeer-to-peer enabled for rank   1 (gpu=1) with neighbor   0 (gpu=0) dir=0, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   1 (gpu=1) with neighbor   2 (gpu=2) dir=1, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   0 (gpu=0) with neighbor   3 (gpu=3) dir=0, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   0 (gpu=0) with neighbor   1 (gpu=1) dir=1, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   3 (gpu=3) with neighbor   2 (gpu=2) dir=0, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   2 (gpu=2) with neighbor   1 (gpu=1) dir=0, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   2 (gpu=2) with neighbor   3 (gpu=3) dir=1, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   3 (gpu=3) with neighbor   0 (gpu=0) dir=1, dim=3, access rank = (  2)\nQUDA 1.1.0 (git 1.1.0-d61517229-dirty-gfx906)\n*** HIP BACKEND ***\nHIP Driver version = 60325521\nHIP Runtime version = 60325521\nFound device 0: Z200SM_71\nFound device 1: Z200SM_71\nFound device 2: Z200SM_71\nFound device 3: Z200SM_71\nUsing device 0: Z200SM_71\nWARNING: Data reordering done on GPU (set with QUDA_REORDER_LOCATION=GPU/CPU)\nLoaded 1527 sets of cached parameters from /public/home/tangmen/.cache/tunecache.tsv\nWARNING: Using device memory pool allocator\nWARNING: Using pinned memory pool allocator\nhipblasCreated successfully\nWARNING: Environment variable QUDA_PROFILE_OUTPUT_BASE not set; writing to profile.tsv and profile_async.tsv\nSaving 13 sets of cached parameters to /public/home/tangmen/.cache/profile_0.tsv\nSaving 0 sets of cached profiles to /public/home/tangmen/.cache/profile_async_0.tsv\n\n               initQuda Total time =     4.543 secs\n                     init     =     4.543 secs (100.000%),\t with        2 calls at 2.271e+06 us per call\n        total accounted       =     4.543 secs (100.000%)\n        total missing         =     0.000 secs (  0.000%)\n\n                endQuda Total time =     0.022 secs\n\n       initQuda-endQuda Total time =     5.987 secs\n\n                   QUDA Total time =     4.677 secs\n                 download     =     0.031 secs (  0.656%),\t with        1 calls at 3.067e+04 us per call\n                   upload     =     0.003 secs (  0.065%),\t with        1 calls at 3.042e+03 us per call\n                     init     =     4.544 secs ( 97.174%),\t with       13 calls at 3.496e+05 us per call\n                  compute     =     0.001 secs (  0.031%),\t with        1 calls at 1.466e+03 us per call\n                    comms     =     0.051 secs (  1.096%),\t with        1 calls at 5.124e+04 us per call\n                     free     =     0.000 secs (  0.000%),\t with        3 calls at 0.000e+00 us per call\n        total accounted       =     4.631 secs ( 99.022%)\n        total missing         =     0.046 secs (  0.978%)\n\nDevice memory used = 577.1 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 121.5 MiB\nTotal host memory used >= 121.5 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 116540388 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "116540388",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "116540388",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "116540388|COMPLETED|0:0\n116540388.batch|COMPLETED|0:0\n116540388.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 1,
+          "job_found": true,
+          "submitted_job_id": "116540388",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         116540388 kshdexclu16    wl_R1_T2_test  tangmen        CG       0:12      1 f15r3n17",
+            "stderr": ""
+          },
+          "squeue_jobs": [
+            {
+              "job_id": "116540388",
+              "partition": "kshdexclu16",
+              "name": "wl_R1_T2_test",
+              "user": "tangmen",
+              "state": "CG",
+              "time": "0:12",
+              "nodes": "1",
+              "nodelist_or_reason": "f15r3n17",
+              "reason": "f15r3n17"
+            }
+          ],
+          "matched_job": {
+            "job_id": "116540388",
+            "partition": "kshdexclu16",
+            "name": "wl_R1_T2_test",
+            "user": "tangmen",
+            "state": "CG",
+            "time": "0:12",
+            "nodes": "1",
+            "nodelist_or_reason": "f15r3n17",
+            "reason": "f15r3n17"
+          },
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "scontrol": {
+            "ok": true,
+            "command": "scontrol show job 116540388",
+            "returncode": 0,
+            "raw": {
+              "stdout": "JobId=116540388 JobName=wl_R1_T2_test\n   UserId=tangmen(34753) GroupId=ac10e8ttoo(43962) MCS_label=N/A\n   Priority=1005 Nice=0 Account=ac10e8ttoo QOS=user_tangmen\n   JobState=COMPLETING Reason=None Dependency=(null)\n   Requeue=0 Restarts=0 BatchFlag=1 Reboot=0 ExitCode=0:0\n   RunTime=00:00:12 TimeLimit=00:30:00 TimeMin=00:06:00\n   SubmitTime=2026-07-06T14:23:23 EligibleTime=2026-07-06T14:23:23\n   AccrueTime=2026-07-06T14:23:23\n   StartTime=2026-07-06T14:24:09 EndTime=2026-07-06T14:24:21 Deadline=N/A\n   PreemptEligibleTime=2026-07-06T14:24:09 PreemptTime=None\n   SuspendTime=None SecsPreSuspend=0 LastSchedEval=2026-07-06T14:24:09 Scheduler=Backfill\n   Partition=kshdexclu16 AllocNode:Sid=login01:50025\n   ReqNodeList=(null) ExcNodeList=f17r3n00\n   NodeList=f15r3n17\n   BatchHost=f15r3n17\n   NumNodes=1 NumCPUs=32 NumTasks=4 CPUs/Task=1 ReqB:S:C:T=0:0:*:*\n   TRES=cpu=32,mem=114208M,node=1,billing=32,gres/dcu=4\n   Socks/Node=* NtasksPerN:B:S:C=4:0:1:* CoreSpec=*\n   MinCPUsNode=4 MinMemoryCPU=3569M MinTmpDiskNode=0\n   Features=(null) DelayBoot=00:00:00\n   OverSubscribe=NO Contiguous=0 Licenses=(null) Network=(null)\n   Command=/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/submit_test.sh\n   WorkDir=/public/home/tangmen/work_pyquda/LQCD_Master\n   StdErr=/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_116540388.err\n   StdIn=/dev/null\n   StdOut=/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_116540388.out\n   Power=\n   GresEnforceBind=Yes\n   TresPerNode=gres:dcu:4",
+              "stderr": ""
+            },
+            "parsed": {
+              "JobId": "116540388",
+              "JobName": "wl_R1_T2_test",
+              "UserId": "tangmen(34753)",
+              "GroupId": "ac10e8ttoo(43962)",
+              "MCS_label": "N/A",
+              "Priority": "1005",
+              "Nice": "0",
+              "Account": "ac10e8ttoo",
+              "QOS": "user_tangmen",
+              "JobState": "COMPLETING",
+              "Reason": "None",
+              "Dependency": "(null)",
+              "Requeue": "0",
+              "Restarts": "0",
+              "BatchFlag": "1",
+              "Reboot": "0",
+              "ExitCode": "0:0",
+              "RunTime": "00:00:12",
+              "TimeLimit": "00:30:00",
+              "TimeMin": "00:06:00",
+              "SubmitTime": "2026-07-06T14:23:23",
+              "EligibleTime": "2026-07-06T14:23:23",
+              "AccrueTime": "2026-07-06T14:23:23",
+              "StartTime": "2026-07-06T14:24:09",
+              "EndTime": "2026-07-06T14:24:21",
+              "Deadline": "N/A",
+              "PreemptEligibleTime": "2026-07-06T14:24:09",
+              "PreemptTime": "None",
+              "SuspendTime": "None",
+              "SecsPreSuspend": "0",
+              "LastSchedEval": "2026-07-06T14:24:09",
+              "Scheduler": "Backfill",
+              "Partition": "kshdexclu16",
+              "AllocNode:Sid": "login01:50025",
+              "ReqNodeList": "(null)",
+              "ExcNodeList": "f17r3n00",
+              "NodeList": "f15r3n17",
+              "BatchHost": "f15r3n17",
+              "NumNodes": "1",
+              "NumCPUs": "32",
+              "NumTasks": "4",
+              "CPUs/Task": "1",
+              "ReqB:S:C:T": "0:0:*:*",
+              "TRES": "cpu=32,mem=114208M,node=1,billing=32,gres/dcu=4",
+              "Socks/Node": "*",
+              "NtasksPerN:B:S:C": "4:0:1:*",
+              "CoreSpec": "*",
+              "MinCPUsNode": "4",
+              "MinMemoryCPU": "3569M",
+              "MinTmpDiskNode": "0",
+              "Features": "(null)",
+              "DelayBoot": "00:00:00",
+              "OverSubscribe": "NO",
+              "Contiguous": "0",
+              "Licenses": "(null)",
+              "Network": "(null)",
+              "Command": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/submit_test.sh",
+              "WorkDir": "/public/home/tangmen/work_pyquda/LQCD_Master",
+              "StdErr": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_116540388.err",
+              "StdIn": "/dev/null",
+              "StdOut": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_116540388.out",
+              "GresEnforceBind": "Yes",
+              "TresPerNode": "gres:dcu:4"
+            }
+          },
+          "summary": {
+            "state": "COMPLETING",
+            "reason": "None",
+            "expected_start_time": "2026-07-06T14:24:09",
+            "scheduled_node": "f15r3n17",
+            "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_116540388.out",
+            "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/wilsonloop/result_ds/20260706_140501/task_2/executor_v1/test_116540388.err",
+            "data_output_path": null,
+            "job_id": "116540388"
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  }
+}

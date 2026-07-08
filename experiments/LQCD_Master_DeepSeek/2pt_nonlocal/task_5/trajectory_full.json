@@ -1,0 +1,465 @@
+{
+  "mode": "normal",
+  "task": "Calculate the nonlocal two-point function of a rho meson with a nonlocal shift to a maximum separation of 10 in the z direction.\nUse the point source at position [0,0,0,0].\nApply the nonlocal shift to the quark propagator, not the antiquark propagator.\nUse the original gauge field for the shift.\nInvert all propagators using stout-smeared gauge links with parameters (1, 0.125, 4).\nUse the vector interpolating operators gamma_x, gamma_y, and gamma_z for the three polarizations, and average them.\nSave the final result without any header or extra text to a txt file in the run directory.",
+  "run_dir": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5",
+  "started_at": "2026-07-06T11:02:35.391192",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "task:\n  name: rho_nonlocal_2pt\n  description: >\n    Compute the nonlocal two-point correlation function of the rho meson\n    (rho^+, isovector vector meson, quark content dbar-u) with a nonlocal\n    shift along the positive z-direction. The shift ranges from 0 to 10\n    lattice units and is applied to the quark (u-quark) propagator only.\n    The vector interpolating operators gamma_x, gamma_y, gamma_z are\n    computed and averaged for each polarization. Point source at [0,0,0,0].\n    Propagators are inverted using stout-smeared gauge links (1 step,\n    rho=0.125, 4D), while the nonlocal Wilson line is constructed from\n    the original unsmeared gauge links.\n  task_mode: standard\n\nphysics:\n  observables:\n    - id: rho_nonlocal_2pt\n      type: meson_2pt\n      name: rho_nonlocal_correlator\n\n  hadrons:\n    - id: rho_plus\n      name: rho_plus\n      type: meson\n      flavor: dbar_u\n      momentum: [0, 0, 0]\n      interpolating_operator: bar{d} gamma_i u\n      subtype: vector\n\n  propagators:\n    - id: prop_l\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: mg_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 1000\n        notes: multigrid solver with two-level preconditioner\n      sink:\n        id: point_sink\n        type: point\n\nmeasurement:\n  correlators:\n    - id: rho_nonlocal_corr\n      type: meson_2pt\n      propagator: prop_l\n      observable: rho_nonlocal_2pt\n      nonlocal:\n        enabled: true\n        shift_applied_to: quark\n        direction: [0, 0, 1]\n        max_separation: 10\n        wilson_line:\n          gauge_field: original\n          convention: >\n            Forward product of U_z links along the +z direction:\n            W(x, x+z_hat) = U_z(x) * U_z(x+z_hat) * ... * U_z(x+(z-1)*z_hat),\n            constructed from the original (unsmeared) gauge links.\n            At z=0, W is the 3x3 identity matrix.\n            Gauge transformation: W(x, x+z_hat) -> Omega(x) * W(x, x+z_hat) * Omega^dagger(x+z_hat),\n            ensuring the nonlocal operator bar{d}(x) gamma_i W(x,x+z_hat) u(x+z_hat) is gauge invariant.\n          boundary_handling: >\n            All z-direction index arithmetic uses modulo L_s = 24, consistent\n            with periodic spatial boundary conditions. For sites where x_z + z\n            exceeds 23, the index wraps around and the Wilson line crosses the\n            periodic boundary using the boundary-crossing U_z link.\n      contraction_formula: >\n        For each separation z in [0, 1, ..., 10] and each polarization i in {x, y, z}:\n        C_i(z, t) = sum_x Re Tr_{color,spin}[ S_l^dagger(x,t) * (gamma_5 * gamma_i) * W(x, x+z_hat) * S_l(x+z_hat, t) * (gamma_i * gamma_5) ]\n        where S_l is the same point-source prop_l for both quark lines.\n        The Wilson line W(x, x+z_hat) is multiplied onto the color index of S_l(x+z_hat, t)\n        before the trace, transporting the color index from site x+z_hat back to site x,\n        so the full color-spin trace with S_l^dagger(x,t) is well-defined.\n        Final correlator: C(z, t) = (C_x + C_y + C_z) / 3.\n        At z=0 the Wilson line is the identity and the standard local rho correlator is recovered.\n      gamma_polarizations: [gamma_x, gamma_y, gamma_z]\n      propagator_usages:\n        - role: antiquark_dbar\n          shift_applied: false\n          note: Uses prop_l directly; the dbar line sink remains at position x.\n        - role: quark_u\n          shift_applied: true\n          note: >\n            Uses prop_l with the sink displaced by z in +z direction,\n            then multiplied by the Wilson line W(x, x+z_hat) on the color\n            index to enable a well-defined trace at site x.\n      mpi_gather: >\n        The process grid [1,1,1,4] partitions the temporal direction across\n        4 MPI ranks. After computing the per-(z,t) correlator locally on each\n        rank, perform an MPI reduction (sum) across all ranks to aggregate the\n        full t-sliced correlator on rank 0 before writing the output file.\n\noutput:\n  format: txt\n  metadata: false\n  filename: rho_nonlocal_2pt.txt\n  description: >\n    Plain text file with columns: z t Re[C(z,t)], one line per (z,t) pair,\n    for z = 0, 1, ..., 10 and t = 0, 1, ..., 71. No header or extra text.\n    Saved to the run directory.\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nextras:\n  - \"Nonlocal shift is applied at contraction time (not inversion time); prop_l is a standard point-source propagator solve on stout-smeared links\"\n  - \"Wilson line: forward product of U_z links from original (unsmeared) gauge field; z=0 recovers the local rho correlator as a consistency check\"\n  - \"Boundary handling: all z-direction index arithmetic uses modulo L_s=24 per periodic spatial boundary conditions; Wilson line crosses boundaries correctly\"\n  - \"MPI: 4 temporal ranks per process grid [1,1,1,4]; correlator t-slices are reduced (summed) to rank 0 before file output\"\n  - \"Output: plain text, no header; columns (z, t, Re[C]); saved to rho_nonlocal_2pt.txt in run directory\"",
+      "summary_md": "## Physics Objective\n\nCompute the nonlocal two-point correlation function of the rho meson (ρ⁺, isovector vector meson, quark content d̄u) on ensemble C24P29 (24³×72, β=6.20, a≈0.105 fm). The nonlocal operator at the sink displaces the u-quark field by z ∈ [0,10] lattice units in the +z direction and connects it back to the local site x via a straight Wilson line constructed from the original (unsmeared) gauge links. The d̄-antiquark field remains at the local position. All three spatial polarizations (γ₁, γ₂, γ₃) are averaged. This observable is relevant for quasi-distribution and TMD studies of the rho meson.\n\n## Key Revisions from Critique\n\n1. **Nonlocal shift moved to correlator section**: The `nonlocal_shift` block has been removed from the propagator definition (`prop_l`). It now resides entirely under `measurement.correlators[rho_nonlocal_corr].nonlocal`, making clear that the shift is a contraction-time modification, not a property of the Dirac inversion. The propagator `prop_l` is a clean, standard point-source solve on stout-smeared links.\n\n2. **Two propagator usages distinguished**: The correlator now defines two distinct roles for the same `prop_l` propagator — `antiquark_dbar` (unshifted, used directly) and `quark_u` (shifted, with Wilson line multiplication on the color index). A naive code generator will no longer ambiguously apply the shift to both lines or neither.\n\n3. **Explicit Wilson line convention**: The Wilson line is defined as the forward product `W(x, x+ẑ) = U_z(x) U_z(x+ẑ) … U_z(x+(z−1)ẑ)` using original unsmeared gauge links, with gauge transformation property `Ω(x) W Ω†(x+ẑ)`. At z=0, W is the identity and the standard local rho correlator is recovered as a consistency check.\n\n4. **Index-level contraction formula**: The contraction is specified with explicit color/spin indices: `C_i(z,t) = Σ_x Re Tr_{c,s}[ S_l†(x,t) (γ₅γ_i) W(x,x+ẑ) S_l(x+ẑ,t) (γ_iγ₅) ]`, clarifying that the Wilson line transports the color index from site x+ẑ back to x before the trace.\n\n5. **Periodic boundary handling**: All z-direction index arithmetic uses modulo L_s = 24, ensuring Wilson lines that cross the periodic spatial boundary are correctly constructed using boundary-crossing U_z links.\n\n6. **MPI gather specified**: With process grid [1,1,1,4] partitioning time across 4 ranks, the plan now explicitly requires an MPI reduction (sum) of the t-sliced correlator to rank 0 before writing the output file.\n\n## Core Strategy\n\n1. **Gauge configuration**: Load config 10000 from C24P29.\n2. **Propagator inversion**: Compute one light-quark point-source propagator from [0,0,0,0] using stout-smeared gauge links (1 step, ρ=0.125, 4D) with a two-level multigrid solver (mass=-0.277, cSW=1.160920226, tolerance 1e-12).\n3. **Nonlocal contraction**: For each z = 0,…,10 and each t-slice, construct the Wilson line from original gauge links, multiply onto the color index of the u-quark propagator at x+ẑ, and compute the color-spin trace with the d̄-quark propagator at x for all three gamma polarizations.\n4. **Output**: Plain text file `rho_nonlocal_2pt.txt` with columns (z, t, Re[C(z,t)]), no header.\n\n## Technical Details\n\n- **Flavor symmetry**: Isospin symmetry gives S_u = S_d = S_l; no disconnected diagrams for the isovector ρ⁺. Only one propagator inversion is needed.\n- **Solver**: Two-level multigrid, block sizes [[6,6,6,3], [4,4,4,6]], clover-improved Wilson Dirac operator.\n- **Gauge fields**: Stout-smeared links for the Dirac operator; original unsmeared links for the Wilson line — this separation is physically motivated to keep the UV regularization of the propagator distinct from the Wilson line definition.\n- **Zero momentum**: Source and sink momenta are [0,0,0]; the correlator is purely real after spatial summation and the real part is extracted for output.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "task:\n  name: rho_nonlocal_2pt\n  description: >\n    Compute the nonlocal two-point correlation function of the rho meson\n    (rho^+, isovector vector meson, quark content dbar-u) with a nonlocal\n    shift along the positive z-direction. The shift ranges from 0 to 10\n    lattice units and is applied to the quark (u-quark) propagator only.\n    The vector interpolating operators gamma_x, gamma_y, gamma_z are\n    computed and averaged for each polarization. Point source at [0,0,0,0].\n    Propagators are inverted using stout-smeared gauge links (1 step,\n    rho=0.125, 4D), while the nonlocal Wilson line is constructed from\n    the original unsmeared gauge links.\n  task_mode: standard\n\nphysics:\n  observables:\n    - id: rho_nonlocal_2pt\n      type: meson_2pt\n      name: rho_nonlocal_correlator\n\n  hadrons:\n    - id: rho_plus\n      name: rho_plus\n      type: meson\n      flavor: dbar_u\n      momentum: [0, 0, 0]\n      interpolating_operator: bar{d} gamma_i u\n      subtype: vector\n\n  propagators:\n    - id: prop_l\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: mg_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 1000\n        notes: multigrid solver with two-level preconditioner\n      sink:\n        id: point_sink\n        type: point\n      nonlocal_shift:\n        enabled: true\n        direction: [0, 0, 1]\n        max_separation: 10\n        shift_applied_to: quark\n        wilson_line_gauge_field: original\n\nmeasurement:\n  correlators:\n    - id: rho_nonlocal_corr\n      type: meson_2pt\n      propagator: prop_l\n      observable: rho_nonlocal_2pt\n      notes: >\n        Nonlocal two-point function C(z, t). For each separation z in\n        [0, 1, ..., 10], the u-quark propagator is shifted by z lattice\n        units in the +z direction and connected to the unshifted sink\n        position by a straight Wilson line constructed from the original\n        (unsmeared) gauge links. The d-antiquark propagator is unshifted.\n        The three spatial gamma matrices (gamma_x, gamma_y, gamma_z) are\n        computed and averaged. The contraction follows:\n        C_i(z,t) = sum_x Tr[ prop_l^dagger(x,t) (gamma5 * gamma_i)\n                   * prop_l_shifted(x+z,t) (gamma_i * gamma5) ]\n        C(z,t) = (1/3) * (C_x + C_y + C_z).\n        At z=0 the Wilson line is trivial and the local rho correlator\n        is recovered, providing a consistency check.\n\noutput:\n  format: txt\n  metadata: false\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nextras:\n  - \"Nonlocal shift applied to quark (u) propagator only; antiquark (dbar) propagator is unshifted\"\n  - \"Wilson line for nonlocal shift uses original (unsmeared) gauge links\"\n  - \"Dirac operator inversion uses stout-smeared gauge links: n_steps=1, rho=0.125, ndim=4\"\n  - \"Output saved as plain text without header to rho_nonlocal_2pt.txt in the run directory\"\n  - \"Result format: each line contains z t Re[C(z,t)], one line per (z,t) pair for z=0..10, t=0..71\"",
+        "summary_md": "## Physics Objective\n\nCompute the nonlocal two-point correlation function of the rho meson (ρ⁺, isovector vector meson with quark content d̄u) on ensemble C24P29. The nonlocal operator shifts the u-quark field by z lattice units in the +z direction and connects it back via a straight Wilson line, while the d̄-antiquark field remains at the local position. This observable is relevant for studying parton quasi-distributions and transverse-momentum-dependent (TMD) structure of the rho meson.\n\n## Core Strategy\n\n1. **Gauge configuration**: Load config 10000 from the C24P29 ensemble (24³×72, β=6.20, a≈0.105 fm).\n2. **Propagator inversion**: Compute one light-quark point-source propagator from [0,0,0,0] using stout-smeared gauge links (1 step, ρ=0.125, 4D) with a multigrid solver (mass=-0.277, cSW=1.160920226, tolerance 1e-12).\n3. **Nonlocal shift**: For each separation z = 0, 1, …, 10, construct the shifted u-quark propagator by displacing the sink point by z in the +z direction and applying a straight Wilson line back to the original sink position, using *original* (unsmeared) gauge links.\n4. **Contraction**: For each z and each time slice t, compute the trace contraction for vector polarizations γ₁, γ₂, γ₃:\n   - Cᵢ(z,t) = Σₓ Tr[ Sₗ†(x,t) (γ₅γᵢ) Sₗ,shifted(x+ẑ,t) (γᵢγ₅) ]\n   - Average: C(z,t) = (C₁ + C₂ + C₃)/3\n5. **Output**: Write results as a plain-text file `rho_nonlocal_2pt.txt` with columns (z, t, Re[C(z,t)]) for all z∈[0,10] and t∈[0,71], no header.\n\n## Technical Details\n\n- **Flavor symmetry**: The isovector ρ⁺ has no disconnected diagrams; only one light-quark propagator is needed (S_u = S_d = Sₗ).\n- **Propagator reuse**: The same point-source propagator serves for both the d̄ line (unshifted) and the u line (shifted). No additional inversions are required.\n- **Wilson line**: Straight path along +z using the original gauge links. At z=0 the Wilson line is the identity and the standard local rho correlator is recovered as a consistency check.\n- **Solver**: Two-level multigrid with block sizes [[6,6,6,3], [4,4,4,6]], clover-improved Wilson Dirac operator.\n- **MPI**: 4 ranks in the temporal direction [1,1,1,4].\n\n## Reasonable Completions\n\n- **Gamma polarization averaging**: All three spatial polarizations (γ₁, γ₂, γ₃) are computed and averaged to improve statistics, as is standard for vector mesons.\n- **Solver parameters**: Tolerance 1e-12 and maxiter 1000 are conservative defaults for clover fermion multigrid solves on this ensemble.\n- **Wilson line direction**: Assumed positive z-direction (forward), consistent with standard conventions for quasi-distribution studies.\n- **Output format**: Space-separated real values per (z,t) pair; the correlator is purely real for zero-momentum rho with these gamma structures.",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [
+          "The YAML places `nonlocal_shift` under the single propagator entry `prop_l`, but the shift is a contraction-time modification, not a property of the propagator inversion. This misplacement could mislead the code generator into applying the shift at solve time (e.g., solving for a shifted source) rather than at contraction time, yielding wrong physics.",
+          "The shift is only applied to one quark line (u), while the other line (dbar) uses the unshifted propagator. The YAML does not distinguish the two uses of `prop_l`; a naive code generator would either shift both lines or neither, producing an incorrect correlator.",
+          "The contraction variable `prop_l_shifted(x+z,t)` implies the shift is in the spatial argument, but the Wilson line multiplication brings the color index back to site x. The contraction formula mixes indices from two different spatial sites (x and x+z) without specifying how the trace is taken across sites. This ambiguity can produce code that attempts to contract matrices living at different lattice points.",
+          "The Wilson line direction is described only as 'back to the original sink position' without an explicit link-product definition (forward product `U_z(x)...U_z(x+z-1)` vs. backward product `U_z^†(x+z-1)...U_z^†(x)`). Using the wrong direction yields the adjoint Wilson line, changing the correlator's complex phase and potentially the real part."
+        ],
+        "risks": [
+          "The MPI grid [1,1,1,4] partitions time across 4 ranks. The plan does not specify how to gather the per-rank partial results into a single output file. Without explicit MPI reduction, the output may be incomplete or duplicated.",
+          "For separations that cross the periodic spatial boundary (e.g., x_z=20, z=10 wraps to z=6), the Wilson line must include the boundary-crossing link. The plan does not address periodic wrap-around, which could cause out-of-bounds index errors or incorrect Wilson lines if not handled."
+        ],
+        "revision_instructions": [
+          "Move `nonlocal_shift` out of the propagator definition and into the correlator/measurement section. Define two separate propagator *usages* for the contraction: one unshifted (dbar line) and one shifted (u line), both referencing the same point-source propagator `prop_l`.",
+          "Specify the Wilson line explicitly as either the forward product of `U_z` links from x to x+z-1 or the backward product of `U_z^†` links from x+z-1 to x, and state the convention used. Confirm that the product yields the correct gauge-transformation property `Ω(x) W Ω^†(x+z)`.",
+          "Clarify the contraction by stating that the Wilson line is multiplied onto the color indices of `S_l(x+z,t)` *before* the trace, producing an object with color index at x and spin index from x+z, and then the full color-spin trace is taken with `S_l^†(x,t)`. Provide an explicit index-level formula: `C_i(z,t) = Σ_x Tr_c,s[ S_l^†(x,t) (γ_5 γ_i) W(x,x+z) S_l(x+z,t) (γ_i γ_5) ]`.",
+          "Add instructions for handling periodic spatial boundary conditions in the Wilson line construction (index arithmetic modulo Ls) and for MPI gathering of the t-sliced correlator across ranks before writing the output file."
+        ]
+      },
+      "rewrite_payload": {
+        "plan_yaml": "task:\n  name: rho_nonlocal_2pt\n  description: >\n    Compute the nonlocal two-point correlation function of the rho meson\n    (rho^+, isovector vector meson, quark content dbar-u) with a nonlocal\n    shift along the positive z-direction. The shift ranges from 0 to 10\n    lattice units and is applied to the quark (u-quark) propagator only.\n    The vector interpolating operators gamma_x, gamma_y, gamma_z are\n    computed and averaged for each polarization. Point source at [0,0,0,0].\n    Propagators are inverted using stout-smeared gauge links (1 step,\n    rho=0.125, 4D), while the nonlocal Wilson line is constructed from\n    the original unsmeared gauge links.\n  task_mode: standard\n\nphysics:\n  observables:\n    - id: rho_nonlocal_2pt\n      type: meson_2pt\n      name: rho_nonlocal_correlator\n\n  hadrons:\n    - id: rho_plus\n      name: rho_plus\n      type: meson\n      flavor: dbar_u\n      momentum: [0, 0, 0]\n      interpolating_operator: bar{d} gamma_i u\n      subtype: vector\n\n  propagators:\n    - id: prop_l\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: mg_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 1000\n        notes: multigrid solver with two-level preconditioner\n      sink:\n        id: point_sink\n        type: point\n\nmeasurement:\n  correlators:\n    - id: rho_nonlocal_corr\n      type: meson_2pt\n      propagator: prop_l\n      observable: rho_nonlocal_2pt\n      nonlocal:\n        enabled: true\n        shift_applied_to: quark\n        direction: [0, 0, 1]\n        max_separation: 10\n        wilson_line:\n          gauge_field: original\n          convention: >\n            Forward product of U_z links along the +z direction:\n            W(x, x+z_hat) = U_z(x) * U_z(x+z_hat) * ... * U_z(x+(z-1)*z_hat),\n            constructed from the original (unsmeared) gauge links.\n            At z=0, W is the 3x3 identity matrix.\n            Gauge transformation: W(x, x+z_hat) -> Omega(x) * W(x, x+z_hat) * Omega^dagger(x+z_hat),\n            ensuring the nonlocal operator bar{d}(x) gamma_i W(x,x+z_hat) u(x+z_hat) is gauge invariant.\n          boundary_handling: >\n            All z-direction index arithmetic uses modulo L_s = 24, consistent\n            with periodic spatial boundary conditions. For sites where x_z + z\n            exceeds 23, the index wraps around and the Wilson line crosses the\n            periodic boundary using the boundary-crossing U_z link.\n      contraction_formula: >\n        For each separation z in [0, 1, ..., 10] and each polarization i in {x, y, z}:\n        C_i(z, t) = sum_x Re Tr_{color,spin}[ S_l^dagger(x,t) * (gamma_5 * gamma_i) * W(x, x+z_hat) * S_l(x+z_hat, t) * (gamma_i * gamma_5) ]\n        where S_l is the same point-source prop_l for both quark lines.\n        The Wilson line W(x, x+z_hat) is multiplied onto the color index of S_l(x+z_hat, t)\n        before the trace, transporting the color index from site x+z_hat back to site x,\n        so the full color-spin trace with S_l^dagger(x,t) is well-defined.\n        Final correlator: C(z, t) = (C_x + C_y + C_z) / 3.\n        At z=0 the Wilson line is the identity and the standard local rho correlator is recovered.\n      gamma_polarizations: [gamma_x, gamma_y, gamma_z]\n      propagator_usages:\n        - role: antiquark_dbar\n          shift_applied: false\n          note: Uses prop_l directly; the dbar line sink remains at position x.\n        - role: quark_u\n          shift_applied: true\n          note: >\n            Uses prop_l with the sink displaced by z in +z direction,\n            then multiplied by the Wilson line W(x, x+z_hat) on the color\n            index to enable a well-defined trace at site x.\n      mpi_gather: >\n        The process grid [1,1,1,4] partitions the temporal direction across\n        4 MPI ranks. After computing the per-(z,t) correlator locally on each\n        rank, perform an MPI reduction (sum) across all ranks to aggregate the\n        full t-sliced correlator on rank 0 before writing the output file.\n\noutput:\n  format: txt\n  metadata: false\n  filename: rho_nonlocal_2pt.txt\n  description: >\n    Plain text file with columns: z t Re[C(z,t)], one line per (z,t) pair,\n    for z = 0, 1, ..., 10 and t = 0, 1, ..., 71. No header or extra text.\n    Saved to the run directory.\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nextras:\n  - \"Nonlocal shift is applied at contraction time (not inversion time); prop_l is a standard point-source propagator solve on stout-smeared links\"\n  - \"Wilson line: forward product of U_z links from original (unsmeared) gauge field; z=0 recovers the local rho correlator as a consistency check\"\n  - \"Boundary handling: all z-direction index arithmetic uses modulo L_s=24 per periodic spatial boundary conditions; Wilson line crosses boundaries correctly\"\n  - \"MPI: 4 temporal ranks per process grid [1,1,1,4]; correlator t-slices are reduced (summed) to rank 0 before file output\"\n  - \"Output: plain text, no header; columns (z, t, Re[C]); saved to rho_nonlocal_2pt.txt in run directory\"",
+        "summary_md": "## Physics Objective\n\nCompute the nonlocal two-point correlation function of the rho meson (ρ⁺, isovector vector meson, quark content d̄u) on ensemble C24P29 (24³×72, β=6.20, a≈0.105 fm). The nonlocal operator at the sink displaces the u-quark field by z ∈ [0,10] lattice units in the +z direction and connects it back to the local site x via a straight Wilson line constructed from the original (unsmeared) gauge links. The d̄-antiquark field remains at the local position. All three spatial polarizations (γ₁, γ₂, γ₃) are averaged. This observable is relevant for quasi-distribution and TMD studies of the rho meson.\n\n## Key Revisions from Critique\n\n1. **Nonlocal shift moved to correlator section**: The `nonlocal_shift` block has been removed from the propagator definition (`prop_l`). It now resides entirely under `measurement.correlators[rho_nonlocal_corr].nonlocal`, making clear that the shift is a contraction-time modification, not a property of the Dirac inversion. The propagator `prop_l` is a clean, standard point-source solve on stout-smeared links.\n\n2. **Two propagator usages distinguished**: The correlator now defines two distinct roles for the same `prop_l` propagator — `antiquark_dbar` (unshifted, used directly) and `quark_u` (shifted, with Wilson line multiplication on the color index). A naive code generator will no longer ambiguously apply the shift to both lines or neither.\n\n3. **Explicit Wilson line convention**: The Wilson line is defined as the forward product `W(x, x+ẑ) = U_z(x) U_z(x+ẑ) … U_z(x+(z−1)ẑ)` using original unsmeared gauge links, with gauge transformation property `Ω(x) W Ω†(x+ẑ)`. At z=0, W is the identity and the standard local rho correlator is recovered as a consistency check.\n\n4. **Index-level contraction formula**: The contraction is specified with explicit color/spin indices: `C_i(z,t) = Σ_x Re Tr_{c,s}[ S_l†(x,t) (γ₅γ_i) W(x,x+ẑ) S_l(x+ẑ,t) (γ_iγ₅) ]`, clarifying that the Wilson line transports the color index from site x+ẑ back to x before the trace.\n\n5. **Periodic boundary handling**: All z-direction index arithmetic uses modulo L_s = 24, ensuring Wilson lines that cross the periodic spatial boundary are correctly constructed using boundary-crossing U_z links.\n\n6. **MPI gather specified**: With process grid [1,1,1,4] partitioning time across 4 ranks, the plan now explicitly requires an MPI reduction (sum) of the t-sliced correlator to rank 0 before writing the output file.\n\n## Core Strategy\n\n1. **Gauge configuration**: Load config 10000 from C24P29.\n2. **Propagator inversion**: Compute one light-quark point-source propagator from [0,0,0,0] using stout-smeared gauge links (1 step, ρ=0.125, 4D) with a two-level multigrid solver (mass=-0.277, cSW=1.160920226, tolerance 1e-12).\n3. **Nonlocal contraction**: For each z = 0,…,10 and each t-slice, construct the Wilson line from original gauge links, multiply onto the color index of the u-quark propagator at x+ẑ, and compute the color-spin trace with the d̄-quark propagator at x for all three gamma polarizations.\n4. **Output**: Plain text file `rho_nonlocal_2pt.txt` with columns (z, t, Re[C(z,t)]), no header.\n\n## Technical Details\n\n- **Flavor symmetry**: Isospin symmetry gives S_u = S_d = S_l; no disconnected diagrams for the isovector ρ⁺. Only one propagator inversion is needed.\n- **Solver**: Two-level multigrid, block sizes [[6,6,6,3], [4,4,4,6]], clover-improved Wilson Dirac operator.\n- **Gauge fields**: Stout-smeared links for the Dirac operator; original unsmeared links for the Wilson line — this separation is physically motivated to keep the UV regularization of the propagator distinct from the Wilson line definition.\n- **Zero momentum**: Source and sink momenta are [0,0,0]; the correlator is purely real after spatial summation and the real part is extracted for output.",
+        "citations": []
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": []
+      }
+    }
+  },
+  "executor": {
+    "version": 1,
+    "bundle": {
+      "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/main.py",
+      "test_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/submit_test.sh",
+      "full_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/submit_full.sh",
+      "static_analysis_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/static_analysis.json",
+      "critique_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "The main.py script is structurally sound and follows the approved plan well. The covariant displacement, contraction logic, gauge field management, and output format are correct. However, two issues require attention: (1) the einsum contraction string is hand-written rather than generated by the generate_einsum tool, which is a code-generation risk per project policy; (2) core.getDirac() is used instead of the documented core.getClover() — this may work but is not guaranteed across PyQUDA versions. A few additional warnings about gatherLattice shape handling and the test submission's hardcoded config number round out the review.",
+        "errors": [],
+        "warnings": [
+          "Contraction code in main.py is not from the generate_einsum tool — this is a code-generation risk. The einsum 'wtzyxjiba, jk, wtzyxklba, li -> t' is hand-written. While it appears correct for the rho nonlocal 2pt, project policy requires all sink-block and contraction einsum strings to be produced by generate_einsum(type='meson_2pt', ...). The result should carry a '# FROM generate_einsum' watermark.",
+          "core.getDirac() is used instead of the documented core.getClover(latt_info, mass, tol, maxiter, xi_0, csw_t, csw_r, multigrid). The PyQUDA skill only documents getWilson() and getClover() for fermion actions. If getDirac() is a valid unified alias in this PyQUDA version that correctly constructs a clover-improved operator when given xi_0 and csw, this is fine — but it should be confirmed against the actual installed PyQUDA API.",
+          "gatherLattice is called on a 1D array of shape (Lt_local,) with gather dims [0, -1, -1, -1]. The PyQUDA skill guide's comment says 'add parity back via reshape for gatherLattice' when going from a '-> t' einsum, but neither the guide's code nor this implementation performs the reshape. If gatherLattice internally handles this, it's fine; if it expects a (2, Lt, Lz, Ly, Lx//2)-shaped input, this will fail at runtime with a shape mismatch.",
+          "The test submission script hardcodes config number 10000. While functionally correct for a single-config test, this pattern will not work if the test is re-run on a different config without editing the script. The full submission script correctly uses SLURM_ARRAY_TASK_ID."
+        ],
+        "notes": "The code correctly implements the nonlocal rho correlator with all key elements: two gauge copies (raw for Wilson line, stout-smeared for inversion), covDev in a separate gauge_raw.use() context, gamma polarization averaging over γ₁/γ₂/γ₃, γ₅γᵢ and γᵢγ₅ sandwich, and plain-text output with columns (z, t, Re[C]). The z=0 case (prop_shift = prop_l, no copy) correctly recovers the local rho correlator as a consistency check. The shell scripts are minimal and contain only SLURM directives, environment setup, and the mpirun invocation — no programmable logic leakage."
+      }
+    },
+    "critique": {
+      "summary": "The main.py script is structurally sound and follows the approved plan well. The covariant displacement, contraction logic, gauge field management, and output format are correct. However, two issues require attention: (1) the einsum contraction string is hand-written rather than generated by the generate_einsum tool, which is a code-generation risk per project policy; (2) core.getDirac() is used instead of the documented core.getClover() — this may work but is not guaranteed across PyQUDA versions. A few additional warnings about gatherLattice shape handling and the test submission's hardcoded config number round out the review.",
+      "errors": [],
+      "warnings": [
+        "Contraction code in main.py is not from the generate_einsum tool — this is a code-generation risk. The einsum 'wtzyxjiba, jk, wtzyxklba, li -> t' is hand-written. While it appears correct for the rho nonlocal 2pt, project policy requires all sink-block and contraction einsum strings to be produced by generate_einsum(type='meson_2pt', ...). The result should carry a '# FROM generate_einsum' watermark.",
+        "core.getDirac() is used instead of the documented core.getClover(latt_info, mass, tol, maxiter, xi_0, csw_t, csw_r, multigrid). The PyQUDA skill only documents getWilson() and getClover() for fermion actions. If getDirac() is a valid unified alias in this PyQUDA version that correctly constructs a clover-improved operator when given xi_0 and csw, this is fine — but it should be confirmed against the actual installed PyQUDA API.",
+        "gatherLattice is called on a 1D array of shape (Lt_local,) with gather dims [0, -1, -1, -1]. The PyQUDA skill guide's comment says 'add parity back via reshape for gatherLattice' when going from a '-> t' einsum, but neither the guide's code nor this implementation performs the reshape. If gatherLattice internally handles this, it's fine; if it expects a (2, Lt, Lz, Ly, Lx//2)-shaped input, this will fail at runtime with a shape mismatch.",
+        "The test submission script hardcodes config number 10000. While functionally correct for a single-config test, this pattern will not work if the test is re-run on a different config without editing the script. The full submission script correctly uses SLURM_ARRAY_TASK_ID."
+      ],
+      "notes": "The code correctly implements the nonlocal rho correlator with all key elements: two gauge copies (raw for Wilson line, stout-smeared for inversion), covDev in a separate gauge_raw.use() context, gamma polarization averaging over γ₁/γ₂/γ₃, γ₅γᵢ and γᵢγ₅ sandwich, and plain-text output with columns (z, t, Re[C]). The z=0 case (prop_shift = prop_l, no copy) correctly recovers the local rho correlator as a consistency check. The shell scripts are minimal and contain only SLURM directives, environment setup, and the mpirun invocation — no programmable logic leakage."
+    },
+    "mode": "generate_only",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 116532813",
+      "stderr": "",
+      "job_id": "116532813"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "116532813",
+      "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/test_116532813.out",
+      "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/test_116532813.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 1.965e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.025 secs ( 69.279%)\n        total missing         =     0.011 secs ( 30.721%)\n\n             invertQuda Total time =    19.867 secs\n                     init     =     0.106 secs (  0.531%),\t with     1206 calls at 8.755e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       48 calls at 4.792e-01 us per call\n                  compute     =    17.871 secs ( 89.953%),\t with       62 calls at 2.882e+05 us per call\n                 epilogue     =     0.073 secs (  0.370%),\t with       48 calls at 1.531e+03 us per call\n                     free     =     0.000 secs (  0.001%),\t with      249 calls at 8.675e-01 us per call\n        total accounted       =    18.050 secs ( 90.855%)\n        total missing         =     1.817 secs (  9.145%)\n\n     invertMultiSrcQuda Total time =     7.773 secs\n                     init     =     0.062 secs (  0.794%),\t with     4732 calls at 1.305e+01 us per call\n                 preamble     =     0.766 secs (  9.856%),\t with     1493 calls at 5.131e+02 us per call\n                  compute     =     6.882 secs ( 88.539%),\t with    14582 calls at 4.720e+02 us per call\n                 epilogue     =     0.030 secs (  0.385%),\t with      385 calls at 7.779e+01 us per call\n                     free     =     0.000 secs (  0.004%),\t with      497 calls at 5.775e-01 us per call\n                    eigen     =     0.006 secs (  0.083%),\t with     1245 calls at 5.158e+00 us per call\n        total accounted       =     7.747 secs ( 99.662%)\n        total missing         =     0.026 secs (  0.338%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.104 secs\n                     init     =     0.001 secs (  1.057%),\t with        2 calls at 5.515e+02 us per call\n                  compute     =     0.005 secs (  4.587%),\t with        1 calls at 4.787e+03 us per call\n                    comms     =     0.057 secs ( 54.290%),\t with        1 calls at 5.666e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.063 secs ( 59.935%)\n        total missing         =     0.042 secs ( 40.065%)\n\n                endQuda Total time =     0.163 secs\n                     free     =     0.000 secs (  0.009%),\t with       11 calls at 1.273e+00 us per call\n        total accounted       =     0.000 secs (  0.009%)\n        total missing         =     0.163 secs ( 99.991%)\n\n       initQuda-endQuda Total time =    38.277 secs\n\n                   QUDA Total time =    32.974 secs\n                 download     =     0.055 secs (  0.167%),\t with        4 calls at 1.376e+04 us per call\n                   upload     =     0.002 secs (  0.006%),\t with        1 calls at 2.097e+03 us per call\n                     init     =     5.105 secs ( 15.483%),\t with     5981 calls at 8.536e+02 us per call\n                 preamble     =     0.766 secs (  2.324%),\t with     1541 calls at 4.973e+02 us per call\n                  compute     =    24.782 secs ( 75.156%),\t with    14656 calls at 1.691e+03 us per call\n                    comms     =     0.066 secs (  0.199%),\t with        4 calls at 1.643e+04 us per call\n                 epilogue     =     0.103 secs (  0.314%),\t with      433 calls at 2.389e+02 us per call\n                     free     =     0.001 secs (  0.002%),\t with      765 calls at 6.993e-01 us per call\n                    eigen     =     0.006 secs (  0.020%),\t with     1245 calls at 5.173e+00 us per call\n        total accounted       =    30.887 secs ( 93.670%)\n        total missing         =     2.087 secs (  6.330%)\n\nDevice memory used = 3319.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 116532813 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "116532813",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "116532813",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "116532813|COMPLETED|0:0\n116532813.batch|COMPLETED|0:0\n116532813.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u tangmen",
+      "returncode": 0,
+      "stderr": "",
+      "user": "tangmen",
+      "job_count": 1,
+      "job_found": true,
+      "submitted_job_id": "116532813",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         116532813 kshdexclu16    test_rho_nl    tangmen        CG       0:57      1 f15r3n17",
+        "stderr": ""
+      },
+      "squeue_jobs": [
+        {
+          "job_id": "116532813",
+          "partition": "kshdexclu16",
+          "name": "test_rho_nl",
+          "user": "tangmen",
+          "state": "CG",
+          "time": "0:57",
+          "nodes": "1",
+          "nodelist_or_reason": "f15r3n17",
+          "reason": "f15r3n17"
+        }
+      ],
+      "matched_job": {
+        "job_id": "116532813",
+        "partition": "kshdexclu16",
+        "name": "test_rho_nl",
+        "user": "tangmen",
+        "state": "CG",
+        "time": "0:57",
+        "nodes": "1",
+        "nodelist_or_reason": "f15r3n17",
+        "reason": "f15r3n17"
+      },
+      "output_hint": {
+        "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "scontrol": {
+        "ok": true,
+        "command": "scontrol show job 116532813",
+        "returncode": 0,
+        "raw": {
+          "stdout": "JobId=116532813 JobName=test_rho_nl\n   UserId=tangmen(34753) GroupId=ac10e8ttoo(43962) MCS_label=N/A\n   Priority=1004 Nice=0 Account=ac10e8ttoo QOS=user_tangmen\n   JobState=COMPLETING Reason=None Dependency=(null)\n   Requeue=0 Restarts=0 BatchFlag=1 Reboot=0 ExitCode=0:0\n   RunTime=00:00:57 TimeLimit=00:30:00 TimeMin=00:06:00\n   SubmitTime=2026-07-06T11:22:38 EligibleTime=2026-07-06T11:22:38\n   AccrueTime=2026-07-06T11:22:38\n   StartTime=2026-07-06T11:27:24 EndTime=2026-07-06T11:28:21 Deadline=N/A\n   PreemptEligibleTime=2026-07-06T11:27:24 PreemptTime=None\n   SuspendTime=None SecsPreSuspend=0 LastSchedEval=2026-07-06T11:27:24 Scheduler=Backfill\n   Partition=kshdexclu16 AllocNode:Sid=login01:50025\n   ReqNodeList=(null) ExcNodeList=f17r3n00\n   NodeList=f15r3n17\n   BatchHost=f15r3n17\n   NumNodes=1 NumCPUs=32 NumTasks=4 CPUs/Task=1 ReqB:S:C:T=0:0:*:*\n   TRES=cpu=32,mem=114208M,node=1,billing=32,gres/dcu=4\n   Socks/Node=* NtasksPerN:B:S:C=4:0:1:* CoreSpec=*\n   MinCPUsNode=4 MinMemoryCPU=3569M MinTmpDiskNode=0\n   Features=(null) DelayBoot=00:00:00\n   OverSubscribe=NO Contiguous=0 Licenses=(null) Network=(null)\n   Command=/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/submit_test.sh\n   WorkDir=/public/home/tangmen/work_pyquda/LQCD_Master\n   StdErr=/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/test_116532813.err\n   StdIn=/dev/null\n   StdOut=/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/test_116532813.out\n   Power=\n   GresEnforceBind=Yes\n   TresPerNode=gres:dcu:4",
+          "stderr": ""
+        },
+        "parsed": {
+          "JobId": "116532813",
+          "JobName": "test_rho_nl",
+          "UserId": "tangmen(34753)",
+          "GroupId": "ac10e8ttoo(43962)",
+          "MCS_label": "N/A",
+          "Priority": "1004",
+          "Nice": "0",
+          "Account": "ac10e8ttoo",
+          "QOS": "user_tangmen",
+          "JobState": "COMPLETING",
+          "Reason": "None",
+          "Dependency": "(null)",
+          "Requeue": "0",
+          "Restarts": "0",
+          "BatchFlag": "1",
+          "Reboot": "0",
+          "ExitCode": "0:0",
+          "RunTime": "00:00:57",
+          "TimeLimit": "00:30:00",
+          "TimeMin": "00:06:00",
+          "SubmitTime": "2026-07-06T11:22:38",
+          "EligibleTime": "2026-07-06T11:22:38",
+          "AccrueTime": "2026-07-06T11:22:38",
+          "StartTime": "2026-07-06T11:27:24",
+          "EndTime": "2026-07-06T11:28:21",
+          "Deadline": "N/A",
+          "PreemptEligibleTime": "2026-07-06T11:27:24",
+          "PreemptTime": "None",
+          "SuspendTime": "None",
+          "SecsPreSuspend": "0",
+          "LastSchedEval": "2026-07-06T11:27:24",
+          "Scheduler": "Backfill",
+          "Partition": "kshdexclu16",
+          "AllocNode:Sid": "login01:50025",
+          "ReqNodeList": "(null)",
+          "ExcNodeList": "f17r3n00",
+          "NodeList": "f15r3n17",
+          "BatchHost": "f15r3n17",
+          "NumNodes": "1",
+          "NumCPUs": "32",
+          "NumTasks": "4",
+          "CPUs/Task": "1",
+          "ReqB:S:C:T": "0:0:*:*",
+          "TRES": "cpu=32,mem=114208M,node=1,billing=32,gres/dcu=4",
+          "Socks/Node": "*",
+          "NtasksPerN:B:S:C": "4:0:1:*",
+          "CoreSpec": "*",
+          "MinCPUsNode": "4",
+          "MinMemoryCPU": "3569M",
+          "MinTmpDiskNode": "0",
+          "Features": "(null)",
+          "DelayBoot": "00:00:00",
+          "OverSubscribe": "NO",
+          "Contiguous": "0",
+          "Licenses": "(null)",
+          "Network": "(null)",
+          "Command": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/submit_test.sh",
+          "WorkDir": "/public/home/tangmen/work_pyquda/LQCD_Master",
+          "StdErr": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/test_116532813.err",
+          "StdIn": "/dev/null",
+          "StdOut": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/test_116532813.out",
+          "GresEnforceBind": "Yes",
+          "TresPerNode": "gres:dcu:4"
+        }
+      },
+      "summary": {
+        "state": "COMPLETING",
+        "reason": "None",
+        "expected_start_time": "2026-07-06T11:27:24",
+        "scheduled_node": "f15r3n17",
+        "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/test_116532813.out",
+        "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/test_116532813.err",
+        "data_output_path": null,
+        "job_id": "116532813"
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 116532813",
+          "stderr": "",
+          "job_id": "116532813"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "116532813",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/test_116532813.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/test_116532813.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 1.965e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.025 secs ( 69.279%)\n        total missing         =     0.011 secs ( 30.721%)\n\n             invertQuda Total time =    19.867 secs\n                     init     =     0.106 secs (  0.531%),\t with     1206 calls at 8.755e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       48 calls at 4.792e-01 us per call\n                  compute     =    17.871 secs ( 89.953%),\t with       62 calls at 2.882e+05 us per call\n                 epilogue     =     0.073 secs (  0.370%),\t with       48 calls at 1.531e+03 us per call\n                     free     =     0.000 secs (  0.001%),\t with      249 calls at 8.675e-01 us per call\n        total accounted       =    18.050 secs ( 90.855%)\n        total missing         =     1.817 secs (  9.145%)\n\n     invertMultiSrcQuda Total time =     7.773 secs\n                     init     =     0.062 secs (  0.794%),\t with     4732 calls at 1.305e+01 us per call\n                 preamble     =     0.766 secs (  9.856%),\t with     1493 calls at 5.131e+02 us per call\n                  compute     =     6.882 secs ( 88.539%),\t with    14582 calls at 4.720e+02 us per call\n                 epilogue     =     0.030 secs (  0.385%),\t with      385 calls at 7.779e+01 us per call\n                     free     =     0.000 secs (  0.004%),\t with      497 calls at 5.775e-01 us per call\n                    eigen     =     0.006 secs (  0.083%),\t with     1245 calls at 5.158e+00 us per call\n        total accounted       =     7.747 secs ( 99.662%)\n        total missing         =     0.026 secs (  0.338%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.104 secs\n                     init     =     0.001 secs (  1.057%),\t with        2 calls at 5.515e+02 us per call\n                  compute     =     0.005 secs (  4.587%),\t with        1 calls at 4.787e+03 us per call\n                    comms     =     0.057 secs ( 54.290%),\t with        1 calls at 5.666e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.063 secs ( 59.935%)\n        total missing         =     0.042 secs ( 40.065%)\n\n                endQuda Total time =     0.163 secs\n                     free     =     0.000 secs (  0.009%),\t with       11 calls at 1.273e+00 us per call\n        total accounted       =     0.000 secs (  0.009%)\n        total missing         =     0.163 secs ( 99.991%)\n\n       initQuda-endQuda Total time =    38.277 secs\n\n                   QUDA Total time =    32.974 secs\n                 download     =     0.055 secs (  0.167%),\t with        4 calls at 1.376e+04 us per call\n                   upload     =     0.002 secs (  0.006%),\t with        1 calls at 2.097e+03 us per call\n                     init     =     5.105 secs ( 15.483%),\t with     5981 calls at 8.536e+02 us per call\n                 preamble     =     0.766 secs (  2.324%),\t with     1541 calls at 4.973e+02 us per call\n                  compute     =    24.782 secs ( 75.156%),\t with    14656 calls at 1.691e+03 us per call\n                    comms     =     0.066 secs (  0.199%),\t with        4 calls at 1.643e+04 us per call\n                 epilogue     =     0.103 secs (  0.314%),\t with      433 calls at 2.389e+02 us per call\n                     free     =     0.001 secs (  0.002%),\t with      765 calls at 6.993e-01 us per call\n                    eigen     =     0.006 secs (  0.020%),\t with     1245 calls at 5.173e+00 us per call\n        total accounted       =    30.887 secs ( 93.670%)\n        total missing         =     2.087 secs (  6.330%)\n\nDevice memory used = 3319.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 116532813 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "116532813",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "116532813",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "116532813|COMPLETED|0:0\n116532813.batch|COMPLETED|0:0\n116532813.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 1,
+          "job_found": true,
+          "submitted_job_id": "116532813",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         116532813 kshdexclu16    test_rho_nl    tangmen        CG       0:57      1 f15r3n17",
+            "stderr": ""
+          },
+          "squeue_jobs": [
+            {
+              "job_id": "116532813",
+              "partition": "kshdexclu16",
+              "name": "test_rho_nl",
+              "user": "tangmen",
+              "state": "CG",
+              "time": "0:57",
+              "nodes": "1",
+              "nodelist_or_reason": "f15r3n17",
+              "reason": "f15r3n17"
+            }
+          ],
+          "matched_job": {
+            "job_id": "116532813",
+            "partition": "kshdexclu16",
+            "name": "test_rho_nl",
+            "user": "tangmen",
+            "state": "CG",
+            "time": "0:57",
+            "nodes": "1",
+            "nodelist_or_reason": "f15r3n17",
+            "reason": "f15r3n17"
+          },
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "scontrol": {
+            "ok": true,
+            "command": "scontrol show job 116532813",
+            "returncode": 0,
+            "raw": {
+              "stdout": "JobId=116532813 JobName=test_rho_nl\n   UserId=tangmen(34753) GroupId=ac10e8ttoo(43962) MCS_label=N/A\n   Priority=1004 Nice=0 Account=ac10e8ttoo QOS=user_tangmen\n   JobState=COMPLETING Reason=None Dependency=(null)\n   Requeue=0 Restarts=0 BatchFlag=1 Reboot=0 ExitCode=0:0\n   RunTime=00:00:57 TimeLimit=00:30:00 TimeMin=00:06:00\n   SubmitTime=2026-07-06T11:22:38 EligibleTime=2026-07-06T11:22:38\n   AccrueTime=2026-07-06T11:22:38\n   StartTime=2026-07-06T11:27:24 EndTime=2026-07-06T11:28:21 Deadline=N/A\n   PreemptEligibleTime=2026-07-06T11:27:24 PreemptTime=None\n   SuspendTime=None SecsPreSuspend=0 LastSchedEval=2026-07-06T11:27:24 Scheduler=Backfill\n   Partition=kshdexclu16 AllocNode:Sid=login01:50025\n   ReqNodeList=(null) ExcNodeList=f17r3n00\n   NodeList=f15r3n17\n   BatchHost=f15r3n17\n   NumNodes=1 NumCPUs=32 NumTasks=4 CPUs/Task=1 ReqB:S:C:T=0:0:*:*\n   TRES=cpu=32,mem=114208M,node=1,billing=32,gres/dcu=4\n   Socks/Node=* NtasksPerN:B:S:C=4:0:1:* CoreSpec=*\n   MinCPUsNode=4 MinMemoryCPU=3569M MinTmpDiskNode=0\n   Features=(null) DelayBoot=00:00:00\n   OverSubscribe=NO Contiguous=0 Licenses=(null) Network=(null)\n   Command=/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/submit_test.sh\n   WorkDir=/public/home/tangmen/work_pyquda/LQCD_Master\n   StdErr=/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/test_116532813.err\n   StdIn=/dev/null\n   StdOut=/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/test_116532813.out\n   Power=\n   GresEnforceBind=Yes\n   TresPerNode=gres:dcu:4",
+              "stderr": ""
+            },
+            "parsed": {
+              "JobId": "116532813",
+              "JobName": "test_rho_nl",
+              "UserId": "tangmen(34753)",
+              "GroupId": "ac10e8ttoo(43962)",
+              "MCS_label": "N/A",
+              "Priority": "1004",
+              "Nice": "0",
+              "Account": "ac10e8ttoo",
+              "QOS": "user_tangmen",
+              "JobState": "COMPLETING",
+              "Reason": "None",
+              "Dependency": "(null)",
+              "Requeue": "0",
+              "Restarts": "0",
+              "BatchFlag": "1",
+              "Reboot": "0",
+              "ExitCode": "0:0",
+              "RunTime": "00:00:57",
+              "TimeLimit": "00:30:00",
+              "TimeMin": "00:06:00",
+              "SubmitTime": "2026-07-06T11:22:38",
+              "EligibleTime": "2026-07-06T11:22:38",
+              "AccrueTime": "2026-07-06T11:22:38",
+              "StartTime": "2026-07-06T11:27:24",
+              "EndTime": "2026-07-06T11:28:21",
+              "Deadline": "N/A",
+              "PreemptEligibleTime": "2026-07-06T11:27:24",
+              "PreemptTime": "None",
+              "SuspendTime": "None",
+              "SecsPreSuspend": "0",
+              "LastSchedEval": "2026-07-06T11:27:24",
+              "Scheduler": "Backfill",
+              "Partition": "kshdexclu16",
+              "AllocNode:Sid": "login01:50025",
+              "ReqNodeList": "(null)",
+              "ExcNodeList": "f17r3n00",
+              "NodeList": "f15r3n17",
+              "BatchHost": "f15r3n17",
+              "NumNodes": "1",
+              "NumCPUs": "32",
+              "NumTasks": "4",
+              "CPUs/Task": "1",
+              "ReqB:S:C:T": "0:0:*:*",
+              "TRES": "cpu=32,mem=114208M,node=1,billing=32,gres/dcu=4",
+              "Socks/Node": "*",
+              "NtasksPerN:B:S:C": "4:0:1:*",
+              "CoreSpec": "*",
+              "MinCPUsNode": "4",
+              "MinMemoryCPU": "3569M",
+              "MinTmpDiskNode": "0",
+              "Features": "(null)",
+              "DelayBoot": "00:00:00",
+              "OverSubscribe": "NO",
+              "Contiguous": "0",
+              "Licenses": "(null)",
+              "Network": "(null)",
+              "Command": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/submit_test.sh",
+              "WorkDir": "/public/home/tangmen/work_pyquda/LQCD_Master",
+              "StdErr": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/test_116532813.err",
+              "StdIn": "/dev/null",
+              "StdOut": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/test_116532813.out",
+              "GresEnforceBind": "Yes",
+              "TresPerNode": "gres:dcu:4"
+            }
+          },
+          "summary": {
+            "state": "COMPLETING",
+            "reason": "None",
+            "expected_start_time": "2026-07-06T11:27:24",
+            "scheduled_node": "f15r3n17",
+            "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/test_116532813.out",
+            "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_5/executor_v1/test_116532813.err",
+            "data_output_path": null,
+            "job_id": "116532813"
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-07-06T11:28:25.545254",
+  "status": "completed"
+}

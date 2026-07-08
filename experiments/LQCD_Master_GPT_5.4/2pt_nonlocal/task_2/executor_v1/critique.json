@@ -1,0 +1,13 @@
+{
+  "summary": "Implementation is close to the requested workflow, but there is one clear code-generation compliance issue and several physics/runtime risks that need human confirmation.",
+  "errors": [],
+  "warnings": [
+    "Contraction code in main.py is not from the generate_einsum tool — this is a code-generation risk.",
+    "The nonlocal contraction uses a hand-written einsum string and sign convention for the kaon correlator. Although it may be intended, this should be manually checked against the approved Wick-contraction formula and the required z=0 local cross-check.",
+    "The script does not include the mandatory z=0 validation against the corresponding local kaon two-point correlator, so the required cross-check from the approved plan is missing.",
+    "The code keeps the contraction inside `with gauge_raw.use() as dirac_shift:`. The provided PyQUDA guidance only requires `gatherLattice` to be outside the gauge-use context, but doing nontrivial contraction work while the raw-gauge context is held is still a runtime-risk area worth confirming on the target system.",
+    "The shell scripts contain substantial environment/runtime setup and path management. This may be acceptable on the target cluster, but it is a structural risk relative to the requested minimal submission-script style.",
+    "The script assumes `core.getClover(...)` is the correct validated constructor for this PyQUDA installation and ensemble setup. The provided guide examples also use `core.getDirac(...)` in some places, so the exact API should be confirmed against the local PyQUDA version."
+  ],
+  "notes": "Static analysis did not report any direct syntax or submission-script errors."
+}

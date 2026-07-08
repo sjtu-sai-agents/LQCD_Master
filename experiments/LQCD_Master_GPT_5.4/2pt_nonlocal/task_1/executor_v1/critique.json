@@ -1,0 +1,12 @@
+{
+  "summary": "Implementation is close to the approved plan and static analysis found no hard failures, but there are important review risks around the nonlocal shift semantics and missing explicit z=0 validation.",
+  "errors": [],
+  "warnings": [
+    "The script applies the sink displacement via repeated `covDev(tmp, Z)` on the propagator field. This may or may not match the approved straight Wilson-line transport convention exactly, because `covDev` is a covariant derivative/displacement API whose normalization and precise shift semantics must be confirmed against PyQUDA for this nonlocal operator.",
+    "The required internal validation that the z_sep=0 pipeline reproduces the local pion correlator is not implemented explicitly. This is a physics/verification risk worth human confirmation even though z=0 is included in the scan.",
+    "The full submission script launches an array over many configurations, while the approved plan is explicitly a single-configuration validation/debug run on cfg 10000. That is a submission-flow mismatch risk and should be confirmed before production use.",
+    "The shell scripts hardcode `~/.cache` as the QUDA resource path rather than passing a job/run-specific persistent path from configuration more explicitly. This may still work, but it is a runtime/resource-management risk for autotune cache reuse and portability.",
+    "Output is written to the current run directory as requested, but the filename is fixed as `pion_nonlocal_2pt_cfg_<cfg>.txt`. If repeated runs reuse the same directory, this can overwrite prior results for the same configuration."
+  ],
+  "notes": "Contraction code in main.py is watermarked with `# FROM generate_einsum (meson_2pt)`, so it is treated as trusted per instruction. Static analysis reported no clear implementation failures in main.py or the submission scripts."
+}

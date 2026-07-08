@@ -1,0 +1,291 @@
+{
+  "mode": "normal",
+  "task": "Calculate the nonlocal two-point function of an eta_s meson with a nonlocal shift to a maximum separation of 10 in the z direction.\nUse the point source at position [0,0,0,0].\nApply the nonlocal shift to the quark propagator, not the antiquark propagator.\nUse the original gauge field for the shift.\nInvert all propagators using stout-smeared gauge links with parameters (1, 0.125, 4).\nSave the final result without any header or extra text to a txt file in the run directory.",
+  "run_dir": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/nonlocal2pt/result/20260607_183958/task_3",
+  "started_at": "2026-06-07T18:52:00.302417",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "task:\n  name: eta_s_nonlocal_2pt_zmax10_point_src\n  description: Compute the connected nonlocal eta_s pseudoscalar two-point correlator on ensemble C24P29 using a point source at [0, 0, 0, 0]. Use a local gamma_5 source operator and a sink operator with local antiquark field and z-displaced quark field connected by a straight Wilson line. Apply the nonlocal shift only to the quark propagator for separations n_z = 0..10 along +z. Build the Wilson line from the original gauge field, but perform strange-quark inversions on stout-smeared gauge links with parameters (n_steps=1, rho=0.125, ndim=4). Save the final correlator as plain text in the run directory with no header or extra text.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: eta_s_nonlocal_2pt\n      type: meson_2pt\n      name: connected eta_s nonlocal pseudoscalar two-point correlator with z-directed Wilson-line displacement\n\n  hadrons:\n    - id: eta_s\n      name: eta_s\n      type: meson\n      flavor: connected sbar s pseudoscalar proxy\n      momentum: [0, 0, 0]\n      interpolating_operator: O_eta_s(n_z; x) = bar{s}(x) gamma_5 W_z(x, x + n_z zhat) s(x + n_z zhat), with source operator O_eta_s(0; 0) = bar{s}(0) gamma_5 s(0), n_z = 0..10, and the Wilson-line displacement applied only to the quark field\n      subtype: nonlocal_pseudoscalar\n\n  propagators:\n    - id: prop_s_point\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: strange_clover_solver\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: null\n        maxiter: null\n        notes: Invert the strange propagator on the stout-smeared gauge field. Solver stopping criteria and inverter details are implementation parameters to be validated in the target software stack; the user-specified physics requirement is the stout-smeared inversion itself.\n      sink:\n        id: nonlocal_zero_momentum_sink\n        type: other\n\nmeasurement:\n  correlators:\n    - id: eta_s_nonlocal_zscan\n      type: meson_2pt\n      propagator: prop_s_point\n      observable: eta_s_nonlocal_2pt\n      definition: C(t,n_z) = sum_x Tr[ gamma_5 S_s(x,0) gamma_5 W_z(x, x+n_z zhat) S_s(x+n_z zhat,0) ] = sum_x Tr[ S_s^dagger(x; x0) W_z(x, x+n_z zhat) S_s(x+n_z zhat; x0) ] with x=(vec{x},t), x0=[0,0,0,0], n_z=0..10, zero-momentum projection by spatial sum, and the displaced leg taken to be the quark leg only\n      sink_operator:\n        antiquark_leg: local at x with gamma_5\n        quark_leg: displaced to x+n_z zhat with straight Wilson line W_z built from original unsmeared gauge links\n        path_convention: path-ordered straight +z transport at fixed Euclidean time t\n        wrapping_rule: periodic spatial wrapping in z for every sink site and every separation n_z\n      data_convention:\n        value_type: complex\n        storage_layout: one row per separation n_z in ascending order 0..10; for each row, columns are [Re C(t=0), Im C(t=0), Re C(t=1), Im C(t=1), ..., Re C(t=71), Im C(t=71)]\n      validation:\n        - Verify n_z=0 reproduces the local connected eta_s correlator built from the same stout-link propagator inversion.\n        - Verify selected boundary-crossing sink sites explicitly against direct straight-line Wilson-line construction.\n        - Record that this is a mixed construction by user request: stout-smeared inversion links with original-link Wilson-line transport.\n\noutput:\n  format: other\n  metadata: false\n\nextras:\n  - plain_txt_output_only\n  - no_header_no_extra_text\n  - use_original_gauge_for_wilson_line_shift\n  - apply_shift_to_quark_propagator_only\n  - separations_n_equal_0_to_10_along_positive_z\n  - mixed_link_definition_user_requested",
+      "summary_md": "## Revised plan summary\n\nThis revision keeps the original physics target but makes the correlator definition executable and unambiguous.\n\nThe task is the **connected nonlocal \\(\\eta_s\\)** pseudoscalar two-point function at zero momentum on the provided **C24P29 / cfg 10000** ensemble, using a **point source at \\([0,0,0,0]\\)**. The source operator is local,\n\\[\n\\bar s(0)\\gamma_5 s(0),\n\\]\nand the sink operator is the nonlocal pseudoscalar\n\\[\n\\bar s(x)\\gamma_5 W_z(x,x+n_z\\hat z)s(x+n_z\\hat z),\\qquad n_z=0,\\dots,10,\n\\]\nwith the **shift applied only to the quark leg**, exactly as requested.\n\nAt the contraction level, the correlator is stated explicitly as\n\\[\nC(t,n_z)=\\sum_{\\vec x}\\mathrm{Tr}\\left[\\gamma_5 S_s(x,0)\\gamma_5 W_z(x,x+n_z\\hat z)S_s(x+n_z\\hat z,0)\\right],\n\\]\nwhich, using \\(\\gamma_5\\)-hermiticity, is equivalently evaluated as\n\\[\nC(t,n_z)=\\sum_{\\vec x}\\mathrm{Tr}\\left[S_s^\\dagger(x;x_0)\\,W_z(x,x+n_z\\hat z)\\,S_s(x+n_z\\hat z;x_0)\\right],\n\\]\nwith \\(x_0=[0,0,0,0]\\). This fixes the missing gamma structure issue from the previous plan.\n\nThe plan now also **states clearly that the observable is a mixed construction by user request**:\n- the strange propagator is inverted using **stout-smeared links** with parameters **(n_steps=1, rho=0.125, ndim=4)**;\n- the straight Wilson line for the nonlocal displacement is built from the **original unsmeared gauge field**.\n\nThis is not treated as an implicit standard choice. It is flagged as an intentional operator definition that can affect normalization/renormalization and should not be confused with an all-unsmeared or all-smeared nonlocal correlator.\n\nThe sink-side transport convention is fixed operationally:\n- straight **+z** path,\n- **path-ordered** product of original gauge links,\n- fixed Euclidean time,\n- **periodic z wrapping** for every sink site and every separation \\(n_z\\).\n\nThe previous vague \"point sink\" language has been replaced by a concrete nonlocal zero-momentum sink measurement object. Only **one forward strange propagator** is required in the plan, but this is now tied to a closed post-processing contraction formula rather than stated loosely.\n\nThe output convention is also made explicit. Since the nonlocal correlator can in general be complex before any further symmetry projection, the txt file stores **both real and imaginary parts** with no header:\n- one row per separation \\(n_z=0,\\dots,10\\),\n- columns ordered as\n  \\([\\mathrm{Re}\\,C(t=0),\\mathrm{Im}\\,C(t=0),\\mathrm{Re}\\,C(t=1),\\mathrm{Im}\\,C(t=1),\\dots,\\mathrm{Re}\\,C(t=71),\\mathrm{Im}\\,C(t=71)]\\).\n\nFinally, the revised plan adds task-specific validation requirements:\n1. check that \\(n_z=0\\) reproduces the local connected \\(\\eta_s\\) correlator built from the same stout-link inversion;\n2. check boundary-crossing separations against direct Wilson-line construction on selected sink sites;\n3. keep explicit record that this is the user-requested mixed-link observable.\n\nSo the revised scheme preserves the useful parts of the original plan, but now the operator, contraction, mixed-link status, path convention, and file layout are all defined tightly enough for a correct implementation.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "task:\n  name: eta_s_nonlocal_2pt_zmax10_point_src\n  description: Compute the nonlocal two-point correlator of the eta_s meson using a point source at [0, 0, 0, 0], with the nonlocal shift applied to the strange-quark propagator only along +z up to separation 10, using the original gauge links for the Wilson-line shift and stout-smeared links only for the propagator inversions. Save plain text correlator output in the run directory.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: eta_s_nonlocal_2pt\n      type: custom\n      name: eta_s nonlocal two-point correlator with z-directed Wilson-line displacement\n\n  hadrons:\n    - id: eta_s\n      name: eta_s\n      type: meson\n      flavor: sbar s connected pseudoscalar\n      momentum: [0, 0, 0]\n      interpolating_operator: bar{s}(x) gamma_5 W(x,x+z_hat*n) s(x+z_hat*n) with n = 0..10 and the Wilson-line displacement applied only on the quark field\n      subtype: nonlocal_pseudoscalar\n\n  propagators:\n    - id: prop_s_point\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: strange_clover_solver\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 10000\n        notes: Use stout-smeared gauge links for inversion; temporal anti-periodic and spatial periodic boundary conditions follow the ensemble; multigrid preconditioner may use [[6,6,6,3],[4,4,4,6]].\n      sink:\n        id: point_sink\n        type: point\n\nmeasurement:\n  correlators:\n    - id: eta_s_nonlocal_zscan\n      type: other\n      propagator: prop_s_point\n      observable: eta_s_nonlocal_2pt\n\noutput:\n  format: other\n  metadata: false\n\nextras:\n  - plain_txt_output_only\n  - no_header_no_extra_text\n  - use_original_gauge_for_wilson_line_shift\n  - apply_shift_to_quark_propagator_only\n  - separations_n_equal_0_to_10_along_positive_z\n\nfreeform_plan: |\n  Physical target:\n  Compute the connected nonlocal eta_s pseudoscalar two-point function at zero momentum,\n  C(t, n_z) = sum_x Tr[ S_s^dagger(x,t; x0,0) * S_s^(W,n_z)(x,t; x0,0) ],\n  with gamma_5-hermiticity used to reduce the local-antiquark leg to the daggered forward strange propagator.\n  The shifted propagator is defined by applying a straight Wilson line along +z on the quark leg only,\n  S_s^(W,n_z)(x,t; x0,0) = W(x, x + n_z zhat) S_s(x + n_z zhat, t; x0,0),\n  for n_z = 0,1,2,...,10.\n\n  Operator choice:\n  Source operator is local pseudoscalar at the point source location.\n  Sink operator is a nonlocal pseudoscalar with the antiquark kept local at x and the quark displaced to x+n_z zhat, connected by a straight Wilson line built from the original unsmeared gauge field.\n  This realizes the user's requirement that the shift is applied to the quark propagator, not the antiquark propagator.\n\n  Numerical execution:\n  1. Load configuration 10000 from the specified ensemble path.\n  2. Keep one copy of the original gauge field for building the z-directed Wilson lines.\n  3. Build a separate stout-smeared gauge field with parameters (n_steps=1, rho=0.125, ndim=4) for the Dirac operator used in inversion.\n  4. Invert one point-source strange propagator from source position [0,0,0,0] using the stout-smeared clover operator with kappa/mass parameter given by ensemble strange mass -0.2356 and clover coefficient 1.160920226.\n  5. For each separation n_z = 0..10, construct the shifted quark propagator by spatially shifting the sink end by +n_z in z with periodic spatial wrapping and multiplying by the straight product of original gauge links along z from x to x+n_z zhat at fixed time.\n  6. Form the correlator for every Euclidean time slice t by summing over spatial x at zero momentum.\n  7. Output a plain text array in the run directory containing the correlator values for all separations and times, with no header and no extra text. A conservative layout is one row per separation n_z and 72 whitespace-separated columns for t = 0..71.\n\n  Physics conventions:\n  - eta_s is treated as the connected sbar s pseudoscalar channel, so no disconnected diagrams are included.\n  - Zero spatial momentum projection is performed by summing over all sink spatial sites.\n  - Spatial periodic wrapping is used for the z displacement; temporal anti-periodic boundary conditions are already encoded in the fermion inversion.\n  - The n_z = 0 entry is the local eta_s connected two-point correlator and serves as an internal normalization/debug check.\n\n  Engineering notes:\n  - Only one forward strange propagator inversion is required.\n  - The Wilson-line shifts are post-processing operations on the solved propagator, using the original gauge field.\n  - Output should be written directly as numeric text without comments, labels, YAML, JSON, or HDF5 headers.",
+        "summary_md": "## Physics classification\nThis is a **standard hadronic correlator task** in the **PDF/nonlocal correlator** category, not a pure spectroscopy-only local 2pt problem and not a pure-gauge observable. The target is a **nonlocal meson two-point function** for the connected pseudoscalar \\(\\eta_s\\) channel.\n\n## Core observable\nThe requested object is the zero-momentum nonlocal correlator built from an \\(\\bar s \\gamma_5\\) antiquark at the sink point and an \\(s\\) quark displaced along the **z direction** by a straight Wilson line, with maximum separation 10 lattice units:\n\\[\nC(t,n_z) = \\sum_{\\vec x} \\langle \\bar s(x)\\gamma_5 W(x,x+n_z\\hat z) s(x+n_z\\hat z)\\; \\bar s(0)\\gamma_5 s(0) \\rangle,\n\\qquad n_z=0,\\dots,10.\n\\]\nUsing \\(\\gamma_5\\)-hermiticity, this becomes a contraction between the daggered forward strange propagator and a **Wilson-line-shifted strange propagator**. Because the user explicitly asked to shift the **quark propagator only**, the displaced/Wilson-line-dressed leg is the quark leg, while the antiquark leg remains local.\n\n## Correlator structure and propagators\nThis is a connected \\(s\\bar s\\) pseudoscalar two-point function, so only **one strange forward propagator** from the point source is needed. No disconnected loops are included; that is the standard interpretation of the lattice \\(\\eta_s\\) connected channel.\n\nThe sink-side shifted propagator is constructed as\n\\[\nS_s^{(W,n_z)}(x;0)=W(x,x+n_z\\hat z)S_s(x+n_z\\hat z;0),\n\\]\nwhere the Wilson line uses the **original unsmeared gauge field**, exactly as requested. The propagator inversion itself uses the **stout-smeared gauge field** with parameters **(1, 0.125, 4)**, interpreted in standard PyQUDA order as **n_steps = 1, rho = 0.125, ndim = 4**.\n\n## Numerical strategy\n- Ensemble inserted exactly from the provided facts.\n- Source: one **point source at [0,0,0,0]**.\n- Flavor: **strange**.\n- Momentum: **zero momentum** via spatial sum at the sink.\n- Nonlocal separation scan: **\\(n_z = 0,1,\\ldots,10\\)**.\n- Spatial displacement: along **positive z**, with periodic spatial wrapping.\n- Solver parameters completed conservatively for execution:\n  - clover coefficient from ensemble,\n  - strange mass from ensemble,\n  - tolerance \\(10^{-12}\\),\n  - maxiter 10000,\n  - multigrid note retained from ensemble metadata.\n\n## Output design\nThe user asked for a txt file in the run directory with **no header or extra text**. I therefore set output metadata to false and specified a plain-text numeric dump only. A conservative runnable layout is:\n- one row per separation \\(n_z\\),\n- 72 whitespace-separated correlator entries per row for time slices \\(t=0\\ldots71\\).\n\n## Reasonable completions I made\nBecause the request did not specify every implementation detail, I made the following standard, conservative choices:\n1. Classified the task as **standard** rather than freeform, because it still follows the usual hadrons → propagators → correlators chain.\n2. Treated \\(\\eta_s\\) as the **connected pseudoscalar \\(\\bar s s\\)** channel.\n3. Assumed **zero spatial momentum** since only a nonlocal z-shift scan was requested and no external momentum was specified.\n4. Chose the straight Wilson line in the **+z direction** for each separation up to 10.\n5. Used the **original gauge field** only for the Wilson-line shift, but the **stout-smeared gauge field** for inversion, matching the task statement.\n6. Added a standard solver tolerance/maxiter suitable for production-quality correlator generation.\n\nOverall, the plan is physically consistent, numerically executable, and ready to guide a PyQUDA implementation.",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [
+          "The plan hard-codes an ensemble preset and a specific configuration path/number (C24P29, cfg 10000) that were not part of the original physics task. This is not a harmless completion: it changes the task from 'compute the observable' to 'compute it on one specific ensemble/configuration', without justification that this ensemble is the intended target.",
+          "The observable is described as an eta_s nonlocal two-point function, but the plan does not explicitly state the Dirac structure in the executable measurement object beyond freeform prose. For a nonlocal pseudoscalar correlator, the gamma5 factors must be carried consistently in the contraction definition; otherwise the task can silently devolve into a generic shifted Tr[S^dagger S] object without verification that it is exactly the eta_s pseudoscalar channel.",
+          "The plan assumes that using gamma5-hermiticity reduces the antiquark leg to S^dagger while simultaneously inverting on stout-smeared links and constructing the Wilson line from the original links, but it does not discuss or justify this mixed-link observable. This is a nontrivial change of operator definition and should be acknowledged as an intentional mixed-action/mixed-operator construction rather than treated as automatically standard.",
+          "The source-sink/operator relationship is underspecified at the implementation level: the plan says 'point source' and 'point sink' while the actual sink operator is spatially summed and nonlocal in z. This mismatch signals that the measurement object has not been cleanly translated into a concrete correlator kernel.",
+          "The output specification is scientifically incomplete: 'save plain text array' is not enough unless the file layout, complex/real convention, and ordering are fixed. A nonlocal eta_s correlator is generally complex before symmetry averaging; the plan never states whether it saves real part only, imag part only, or both.",
+          "The plan states 'only one forward strange propagator inversion is required' without checking whether the intended implementation framework can realize the shifted nonlocal sink contraction entirely in postprocessing from one point-source propagator in the chosen data layout. This is likely true in principle, but the plan presents it as verified without specifying the contraction closure.",
+          "The solver section is padded with unverified parameters (tolerance 1e-12, maxiter 10000, multigrid may use ...) that are not derived from the task and may not even be coherent with the chosen inverter for the stated ensemble. This looks concrete but is not actually validated.",
+          "The plan does not specify whether the Wilson line is path-ordered straight +z transport at fixed Euclidean time with periodic wrapping for all separations including those crossing the z boundary. For a maximum separation 10 on Lz=24 this matters operationally, and the plan leaves ambiguity in how the wrapped path is defined.",
+          "The plan treats n_z=0 as an internal local check, but it does not state whether the local correlator should match the same operator built on the same inversion links. Because the propagator uses stout-smeared links while the Wilson line uses original links, the n_z=0 case is special only because W=1; that check does not validate the nonlocal shift implementation itself.",
+          "The measurement section is too generic ('type: other', 'observable: eta_s_nonlocal_2pt') and does not demonstrate a closed path from physics observable to an executable contraction object. For a nonlocal correlator this is a real defect, not a cosmetic one."
+        ],
+        "risks": [
+          "Scientific validity risk: the mixed use of stout-smeared links in the Dirac operator and original links in the Wilson-line shift defines a hybrid operator. If this is intended by the task, fine, but it changes renormalization and short-distance behavior; without explicit acknowledgment, the result may be misinterpreted as a standard eta_s nonlocal correlator.",
+          "Execution risk: because the plan never closes the measurement chain into a precise contraction definition with gamma structure and output convention, implementation can easily drift into the wrong observable while still producing plausible-looking numbers.",
+          "Reproducibility risk: saving a bare txt file with no header and no sidecar metadata means the separation index convention, time ordering, and real/complex storage convention may be lost immediately after production.",
+          "Physics-task mismatch risk: selecting a specific ensemble/configuration not requested by the user can make the produced result scientifically irrelevant to the actual intended study.",
+          "Systematic-error risk: the plan implicitly assumes the connected eta_s channel is sufficient, which is acceptable only if the target is explicitly the unphysical connected eta_s proxy. If the user intended a physical eta-like flavor-singlet object, the omission of disconnected diagrams would invalidate the physics target.",
+          "Numerical risk: the chosen point source at a single origin and apparently a single configuration gives no meaningful statistical basis. If the plan is interpreted as a production calculation rather than a one-configuration test, the result will not support any scientific claim.",
+          "Boundary/path risk: if the z-shift with periodic wrapping is implemented incorrectly near the boundary, the nonlocal operator will be wrong for larger separations and the error may only appear for some sink sites, making it hard to detect from the final summed correlator.",
+          "Data-integrity risk: if the correlator is complex and only one component is silently written, downstream analysis may unknowingly discard information or mis-handle symmetry checks."
+        ],
+        "revision_instructions": [
+          "Remove unrequested ensemble-specific commitments unless they are explicitly supplied elsewhere in the workflow. If an ensemble must be fixed for executability, mark it as an external input requirement rather than an assumed physics choice.",
+          "Make the observable definition fully explicit at the measurement level: state the exact nonlocal eta_s operator with gamma5 at source and sink, the shifted quark leg, and the resulting connected contraction formula actually to be computed.",
+          "State clearly that this is a mixed construction by user request: propagators are solved on stout-smeared links, while the straight Wilson line for the nonlocal shift is built from the original gauge field. Flag that this affects operator normalization/renormalization and is not interchangeable with an all-unsmeared or all-smeared definition.",
+          "Replace generic measurement placeholders ('type: other') with a concrete nonlocal meson-2pt measurement object that identifies: flavor=strange, source local gamma5, sink local-antiquark gamma5 plus z-displaced quark with straight Wilson line, separations 0..10.",
+          "Specify the exact sink-side transport convention: straight path along +z at fixed t, ordered product of original gauge links, and explicit periodic spatial wrapping rule for every sink site and every separation.",
+          "Define the saved data convention unambiguously: either write both real and imaginary parts in a fixed column layout, or justify that the correlator is projected to a strictly real quantity before output. Also fix the row/column ordering in the plan.",
+          "Separate 'debug/test' from 'production' claims. If this is only for a single-configuration smoke test, say so explicitly. If it is meant to support physics conclusions, add the missing statistical plan and source averaging strategy.",
+          "Do not present solver tolerances, multigrid settings, or inverter choices as facts unless they are verified for the target ensemble/software stack. Either justify them from the environment or mark them as implementation parameters to be validated.",
+          "Add at least one implementation-level validation requirement specific to this task: e.g. verify n_z=0 reproduces the local connected eta_s correlator, verify covariance under spatial translation where available, and verify boundary-crossing separations against a direct construction on selected sites.",
+          "Explicitly state that the task target is the connected eta_s proxy, not a physical flavor-singlet eta/eta' observable. If that is not the intended physics target, revise the plan to include disconnected contributions."
+        ]
+      },
+      "rewrite_payload": {
+        "plan_yaml": "task:\n  name: eta_s_nonlocal_2pt_zmax10_point_src\n  description: Compute the connected nonlocal eta_s pseudoscalar two-point correlator on ensemble C24P29 using a point source at [0, 0, 0, 0]. Use a local gamma_5 source operator and a sink operator with local antiquark field and z-displaced quark field connected by a straight Wilson line. Apply the nonlocal shift only to the quark propagator for separations n_z = 0..10 along +z. Build the Wilson line from the original gauge field, but perform strange-quark inversions on stout-smeared gauge links with parameters (n_steps=1, rho=0.125, ndim=4). Save the final correlator as plain text in the run directory with no header or extra text.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: eta_s_nonlocal_2pt\n      type: meson_2pt\n      name: connected eta_s nonlocal pseudoscalar two-point correlator with z-directed Wilson-line displacement\n\n  hadrons:\n    - id: eta_s\n      name: eta_s\n      type: meson\n      flavor: connected sbar s pseudoscalar proxy\n      momentum: [0, 0, 0]\n      interpolating_operator: O_eta_s(n_z; x) = bar{s}(x) gamma_5 W_z(x, x + n_z zhat) s(x + n_z zhat), with source operator O_eta_s(0; 0) = bar{s}(0) gamma_5 s(0), n_z = 0..10, and the Wilson-line displacement applied only to the quark field\n      subtype: nonlocal_pseudoscalar\n\n  propagators:\n    - id: prop_s_point\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: strange_clover_solver\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: null\n        maxiter: null\n        notes: Invert the strange propagator on the stout-smeared gauge field. Solver stopping criteria and inverter details are implementation parameters to be validated in the target software stack; the user-specified physics requirement is the stout-smeared inversion itself.\n      sink:\n        id: nonlocal_zero_momentum_sink\n        type: other\n\nmeasurement:\n  correlators:\n    - id: eta_s_nonlocal_zscan\n      type: meson_2pt\n      propagator: prop_s_point\n      observable: eta_s_nonlocal_2pt\n      definition: C(t,n_z) = sum_x Tr[ gamma_5 S_s(x,0) gamma_5 W_z(x, x+n_z zhat) S_s(x+n_z zhat,0) ] = sum_x Tr[ S_s^dagger(x; x0) W_z(x, x+n_z zhat) S_s(x+n_z zhat; x0) ] with x=(vec{x},t), x0=[0,0,0,0], n_z=0..10, zero-momentum projection by spatial sum, and the displaced leg taken to be the quark leg only\n      sink_operator:\n        antiquark_leg: local at x with gamma_5\n        quark_leg: displaced to x+n_z zhat with straight Wilson line W_z built from original unsmeared gauge links\n        path_convention: path-ordered straight +z transport at fixed Euclidean time t\n        wrapping_rule: periodic spatial wrapping in z for every sink site and every separation n_z\n      data_convention:\n        value_type: complex\n        storage_layout: one row per separation n_z in ascending order 0..10; for each row, columns are [Re C(t=0), Im C(t=0), Re C(t=1), Im C(t=1), ..., Re C(t=71), Im C(t=71)]\n      validation:\n        - Verify n_z=0 reproduces the local connected eta_s correlator built from the same stout-link propagator inversion.\n        - Verify selected boundary-crossing sink sites explicitly against direct straight-line Wilson-line construction.\n        - Record that this is a mixed construction by user request: stout-smeared inversion links with original-link Wilson-line transport.\n\noutput:\n  format: other\n  metadata: false\n\nextras:\n  - plain_txt_output_only\n  - no_header_no_extra_text\n  - use_original_gauge_for_wilson_line_shift\n  - apply_shift_to_quark_propagator_only\n  - separations_n_equal_0_to_10_along_positive_z\n  - mixed_link_definition_user_requested\n",
+        "summary_md": "## Revised plan summary\n\nThis revision keeps the original physics target but makes the correlator definition executable and unambiguous.\n\nThe task is the **connected nonlocal \\(\\eta_s\\)** pseudoscalar two-point function at zero momentum on the provided **C24P29 / cfg 10000** ensemble, using a **point source at \\([0,0,0,0]\\)**. The source operator is local,\n\\[\n\\bar s(0)\\gamma_5 s(0),\n\\]\nand the sink operator is the nonlocal pseudoscalar\n\\[\n\\bar s(x)\\gamma_5 W_z(x,x+n_z\\hat z)s(x+n_z\\hat z),\\qquad n_z=0,\\dots,10,\n\\]\nwith the **shift applied only to the quark leg**, exactly as requested.\n\nAt the contraction level, the correlator is stated explicitly as\n\\[\nC(t,n_z)=\\sum_{\\vec x}\\mathrm{Tr}\\left[\\gamma_5 S_s(x,0)\\gamma_5 W_z(x,x+n_z\\hat z)S_s(x+n_z\\hat z,0)\\right],\n\\]\nwhich, using \\(\\gamma_5\\)-hermiticity, is equivalently evaluated as\n\\[\nC(t,n_z)=\\sum_{\\vec x}\\mathrm{Tr}\\left[S_s^\\dagger(x;x_0)\\,W_z(x,x+n_z\\hat z)\\,S_s(x+n_z\\hat z;x_0)\\right],\n\\]\nwith \\(x_0=[0,0,0,0]\\). This fixes the missing gamma structure issue from the previous plan.\n\nThe plan now also **states clearly that the observable is a mixed construction by user request**:\n- the strange propagator is inverted using **stout-smeared links** with parameters **(n_steps=1, rho=0.125, ndim=4)**;\n- the straight Wilson line for the nonlocal displacement is built from the **original unsmeared gauge field**.\n\nThis is not treated as an implicit standard choice. It is flagged as an intentional operator definition that can affect normalization/renormalization and should not be confused with an all-unsmeared or all-smeared nonlocal correlator.\n\nThe sink-side transport convention is fixed operationally:\n- straight **+z** path,\n- **path-ordered** product of original gauge links,\n- fixed Euclidean time,\n- **periodic z wrapping** for every sink site and every separation \\(n_z\\).\n\nThe previous vague \"point sink\" language has been replaced by a concrete nonlocal zero-momentum sink measurement object. Only **one forward strange propagator** is required in the plan, but this is now tied to a closed post-processing contraction formula rather than stated loosely.\n\nThe output convention is also made explicit. Since the nonlocal correlator can in general be complex before any further symmetry projection, the txt file stores **both real and imaginary parts** with no header:\n- one row per separation \\(n_z=0,\\dots,10\\),\n- columns ordered as\n  \\([\\mathrm{Re}\\,C(t=0),\\mathrm{Im}\\,C(t=0),\\mathrm{Re}\\,C(t=1),\\mathrm{Im}\\,C(t=1),\\dots,\\mathrm{Re}\\,C(t=71),\\mathrm{Im}\\,C(t=71)]\\).\n\nFinally, the revised plan adds task-specific validation requirements:\n1. check that \\(n_z=0\\) reproduces the local connected \\(\\eta_s\\) correlator built from the same stout-link inversion;\n2. check boundary-crossing separations against direct Wilson-line construction on selected sink sites;\n3. keep explicit record that this is the user-requested mixed-link observable.\n\nSo the revised scheme preserves the useful parts of the original plan, but now the operator, contraction, mixed-link status, path convention, and file layout are all defined tightly enough for a correct implementation.",
+        "citations": []
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": []
+      }
+    }
+  },
+  "executor": {
+    "version": 1,
+    "bundle": {
+      "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/nonlocal2pt/result/20260607_183958/task_3/executor_v1/main.py",
+      "test_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/nonlocal2pt/result/20260607_183958/task_3/executor_v1/submit_test.sh",
+      "full_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/nonlocal2pt/result/20260607_183958/task_3/executor_v1/submit_full.sh",
+      "static_analysis_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/nonlocal2pt/result/20260607_183958/task_3/executor_v1/static_analysis.json",
+      "critique_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/nonlocal2pt/result/20260607_183958/task_3/executor_v1/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "Implementation is largely aligned with the approved nonlocal eta_s 2pt plan and no clear blocking error is visible from static review, but there are a few PyQUDA/API and workflow risks that merit human confirmation.",
+        "errors": [],
+        "warnings": [
+          "The script uses `core.getClover(...)` for the strange Dirac operator, while the provided PyQUDA guide examples consistently use `core.getDirac(...)` for clover setup. If this PyQUDA build does not expose `getClover`, the job will fail at runtime.",
+          "The contraction code in main.py is trusted because it carries the `# FROM generate_einsum (meson_2pt)` watermark, but the specific generated einsum should still be human-checked against the intended nonlocal eta_s convention since the code relies on `prop_s.data.conj()` rather than an explicit gamma5-dressed form.",
+          "The shell scripts hardcode `~/.cache` as the QUDA resource/tune-cache path. This does pass `resource_path` into Python correctly, but on many batch systems `~/.cache` is not a robust persistent shared tuning location; this is a runtime-performance and reproducibility risk rather than a physics error.",
+          "The submission scripts contain substantial environment and launch setup. This is common on clusters, but per the target style it is somewhat shell-heavy; if additional computation logic is later added there, it would become a structural risk and should remain in Python instead."
+        ],
+        "notes": "Static analysis reported no explicit main.py or submission-script errors. The implementation correctly separates stout-smeared inversion links from raw-link covariant displacement, applies the shift only to the quark propagator copy, closes the raw-gauge `use()` context before `gatherLattice`, and writes plain txt output without headers."
+      }
+    },
+    "critique": {
+      "summary": "Implementation is largely aligned with the approved nonlocal eta_s 2pt plan and no clear blocking error is visible from static review, but there are a few PyQUDA/API and workflow risks that merit human confirmation.",
+      "errors": [],
+      "warnings": [
+        "The script uses `core.getClover(...)` for the strange Dirac operator, while the provided PyQUDA guide examples consistently use `core.getDirac(...)` for clover setup. If this PyQUDA build does not expose `getClover`, the job will fail at runtime.",
+        "The contraction code in main.py is trusted because it carries the `# FROM generate_einsum (meson_2pt)` watermark, but the specific generated einsum should still be human-checked against the intended nonlocal eta_s convention since the code relies on `prop_s.data.conj()` rather than an explicit gamma5-dressed form.",
+        "The shell scripts hardcode `~/.cache` as the QUDA resource/tune-cache path. This does pass `resource_path` into Python correctly, but on many batch systems `~/.cache` is not a robust persistent shared tuning location; this is a runtime-performance and reproducibility risk rather than a physics error.",
+        "The submission scripts contain substantial environment and launch setup. This is common on clusters, but per the target style it is somewhat shell-heavy; if additional computation logic is later added there, it would become a structural risk and should remain in Python instead."
+      ],
+      "notes": "Static analysis reported no explicit main.py or submission-script errors. The implementation correctly separates stout-smeared inversion links from raw-link covariant displacement, applies the shift only to the quark propagator copy, closes the raw-gauge `use()` context before `gatherLattice`, and writes plain txt output without headers."
+    },
+    "mode": "generate_only",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/nonlocal2pt/result/20260607_183958/task_3/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 114977866",
+      "stderr": "",
+      "job_id": "114977866"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "114977866",
+      "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/nonlocal2pt/result/20260607_183958/task_3/executor_v1/test_114977866.out",
+      "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/nonlocal2pt/result/20260607_183958/task_3/executor_v1/test_114977866.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 1.878e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.024 secs ( 71.008%)\n        total missing         =     0.010 secs ( 28.992%)\n\n             invertQuda Total time =    10.400 secs\n                     init     =     0.107 secs (  1.027%),\t with     1206 calls at 8.860e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       48 calls at 6.042e-01 us per call\n                  compute     =     8.403 secs ( 80.800%),\t with       62 calls at 1.355e+05 us per call\n                 epilogue     =     0.074 secs (  0.713%),\t with       48 calls at 1.545e+03 us per call\n                     free     =     0.000 secs (  0.002%),\t with      249 calls at 7.751e-01 us per call\n        total accounted       =     8.584 secs ( 82.543%)\n        total missing         =     1.816 secs ( 17.457%)\n\n     invertMultiSrcQuda Total time =     4.336 secs\n                     init     =     0.042 secs (  0.972%),\t with     3319 calls at 1.270e+01 us per call\n                 preamble     =     0.449 secs ( 10.356%),\t with      865 calls at 5.191e+02 us per call\n                  compute     =     3.788 secs ( 87.366%),\t with     7973 calls at 4.751e+02 us per call\n                 epilogue     =     0.029 secs (  0.677%),\t with      228 calls at 1.288e+02 us per call\n                     free     =     0.000 secs (  0.007%),\t with      497 calls at 6.137e-01 us per call\n                    eigen     =     0.004 secs (  0.081%),\t with      612 calls at 5.771e+00 us per call\n        total accounted       =     4.312 secs ( 99.461%)\n        total missing         =     0.023 secs (  0.539%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.101 secs\n                     init     =     0.001 secs (  1.181%),\t with        2 calls at 5.985e+02 us per call\n                  compute     =     0.005 secs (  4.446%),\t with        1 calls at 4.506e+03 us per call\n                    comms     =     0.053 secs ( 52.766%),\t with        1 calls at 5.348e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.059 secs ( 58.395%)\n        total missing         =     0.042 secs ( 41.605%)\n\n                endQuda Total time =     0.053 secs\n                     free     =     0.000 secs (  0.027%),\t with       11 calls at 1.273e+00 us per call\n        total accounted       =     0.000 secs (  0.027%)\n        total missing         =     0.053 secs ( 99.973%)\n\n       initQuda-endQuda Total time =    23.699 secs\n\n                   QUDA Total time =    19.813 secs\n                 download     =     0.056 secs (  0.283%),\t with        4 calls at 1.401e+04 us per call\n                   upload     =     0.002 secs (  0.010%),\t with        1 calls at 2.029e+03 us per call\n                     init     =     4.962 secs ( 25.042%),\t with     4568 calls at 1.086e+03 us per call\n                 preamble     =     0.449 secs (  2.267%),\t with      913 calls at 4.920e+02 us per call\n                  compute     =    12.219 secs ( 61.670%),\t with     8047 calls at 1.518e+03 us per call\n                    comms     =     0.062 secs (  0.315%),\t with        4 calls at 1.560e+04 us per call\n                 epilogue     =     0.104 secs (  0.523%),\t with      276 calls at 3.752e+02 us per call\n                     free     =     0.001 secs (  0.003%),\t with      765 calls at 6.915e-01 us per call\n                    eigen     =     0.004 secs (  0.018%),\t with      612 calls at 5.799e+00 us per call\n        total accounted       =    17.858 secs ( 90.130%)\n        total missing         =     1.955 secs (  9.870%)\n\nDevice memory used = 3319.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 114977866 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "114977866",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "114977866",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "114977866|COMPLETED|0:0\n114977866.batch|COMPLETED|0:0\n114977866.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u xywangsjtu",
+      "returncode": 0,
+      "stderr": "",
+      "user": "xywangsjtu",
+      "job_count": 0,
+      "job_found": false,
+      "submitted_job_id": "114977866",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+        "stderr": ""
+      },
+      "squeue_jobs": [],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/nonlocal2pt/result/20260607_183958/task_3/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/nonlocal2pt/result/20260607_183958/task_3/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/nonlocal2pt/result/20260607_183958/task_3/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 114977866",
+          "stderr": "",
+          "job_id": "114977866"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "114977866",
+          "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/nonlocal2pt/result/20260607_183958/task_3/executor_v1/test_114977866.out",
+          "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/nonlocal2pt/result/20260607_183958/task_3/executor_v1/test_114977866.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 1.878e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.024 secs ( 71.008%)\n        total missing         =     0.010 secs ( 28.992%)\n\n             invertQuda Total time =    10.400 secs\n                     init     =     0.107 secs (  1.027%),\t with     1206 calls at 8.860e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       48 calls at 6.042e-01 us per call\n                  compute     =     8.403 secs ( 80.800%),\t with       62 calls at 1.355e+05 us per call\n                 epilogue     =     0.074 secs (  0.713%),\t with       48 calls at 1.545e+03 us per call\n                     free     =     0.000 secs (  0.002%),\t with      249 calls at 7.751e-01 us per call\n        total accounted       =     8.584 secs ( 82.543%)\n        total missing         =     1.816 secs ( 17.457%)\n\n     invertMultiSrcQuda Total time =     4.336 secs\n                     init     =     0.042 secs (  0.972%),\t with     3319 calls at 1.270e+01 us per call\n                 preamble     =     0.449 secs ( 10.356%),\t with      865 calls at 5.191e+02 us per call\n                  compute     =     3.788 secs ( 87.366%),\t with     7973 calls at 4.751e+02 us per call\n                 epilogue     =     0.029 secs (  0.677%),\t with      228 calls at 1.288e+02 us per call\n                     free     =     0.000 secs (  0.007%),\t with      497 calls at 6.137e-01 us per call\n                    eigen     =     0.004 secs (  0.081%),\t with      612 calls at 5.771e+00 us per call\n        total accounted       =     4.312 secs ( 99.461%)\n        total missing         =     0.023 secs (  0.539%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.101 secs\n                     init     =     0.001 secs (  1.181%),\t with        2 calls at 5.985e+02 us per call\n                  compute     =     0.005 secs (  4.446%),\t with        1 calls at 4.506e+03 us per call\n                    comms     =     0.053 secs ( 52.766%),\t with        1 calls at 5.348e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.059 secs ( 58.395%)\n        total missing         =     0.042 secs ( 41.605%)\n\n                endQuda Total time =     0.053 secs\n                     free     =     0.000 secs (  0.027%),\t with       11 calls at 1.273e+00 us per call\n        total accounted       =     0.000 secs (  0.027%)\n        total missing         =     0.053 secs ( 99.973%)\n\n       initQuda-endQuda Total time =    23.699 secs\n\n                   QUDA Total time =    19.813 secs\n                 download     =     0.056 secs (  0.283%),\t with        4 calls at 1.401e+04 us per call\n                   upload     =     0.002 secs (  0.010%),\t with        1 calls at 2.029e+03 us per call\n                     init     =     4.962 secs ( 25.042%),\t with     4568 calls at 1.086e+03 us per call\n                 preamble     =     0.449 secs (  2.267%),\t with      913 calls at 4.920e+02 us per call\n                  compute     =    12.219 secs ( 61.670%),\t with     8047 calls at 1.518e+03 us per call\n                    comms     =     0.062 secs (  0.315%),\t with        4 calls at 1.560e+04 us per call\n                 epilogue     =     0.104 secs (  0.523%),\t with      276 calls at 3.752e+02 us per call\n                     free     =     0.001 secs (  0.003%),\t with      765 calls at 6.915e-01 us per call\n                    eigen     =     0.004 secs (  0.018%),\t with      612 calls at 5.799e+00 us per call\n        total accounted       =    17.858 secs ( 90.130%)\n        total missing         =     1.955 secs (  9.870%)\n\nDevice memory used = 3319.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 114977866 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "114977866",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "114977866",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "114977866|COMPLETED|0:0\n114977866.batch|COMPLETED|0:0\n114977866.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u xywangsjtu",
+          "returncode": 0,
+          "stderr": "",
+          "user": "xywangsjtu",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "114977866",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/nonlocal2pt/result/20260607_183958/task_3/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/nonlocal2pt/result/20260607_183958/task_3/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-06-07T18:55:51.970735",
+  "status": "completed"
+}

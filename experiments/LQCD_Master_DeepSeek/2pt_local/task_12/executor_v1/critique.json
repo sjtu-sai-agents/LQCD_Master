@@ -1,0 +1,9 @@
+{
+  "summary": "Main.py is largely correct for the Sigma+ (uus) 2pt task. The einsum strings carry the generate_einsum watermark and are trusted. Parameters, solver setup, gauge smearing, propagator inversion, contraction, and MPI gather all follow PyQUDA conventions. The full submission script has a dangling $SLURM_ARRAY_TASK_ID without an explicit --array directive, which is a risk for production use. One minor concern: only the real part of C(t) is saved — while C(t) should be real for this channel, losing the imaginary part means noise/systematic checks are unavailable.",
+  "errors": [],
+  "warnings": [
+    "Full submission script uses $SLURM_ARRAY_TASK_ID in the mpirun command but lacks a #SBATCH --array directive. If submitted as-is (without sbatch --array=...), the variable is empty and main.py will fail on int(sys.argv[2]). Either add --array or hard-code a config list.",
+    "Output saves only Re[C(t)]. While C(t) should be real for zero-momentum P⁺-projected baryon 2pt, dropping the imaginary part prevents sanity checks on statistical noise or systematic bias. Consider writing Re and Im in separate columns."
+  ],
+  "notes": "The main.py contraction block has the '# FROM generate_einsum (baryon_2pt)' watermark — signs and index assignments are machine-verified and should not be hand-edited. All PyQUDA API usage (init, getClover, useGauge, invertPropagator, gatherLattice, arrayAsNumpy with backend=) is consistent with the skill reference. The clover operator / multigrid parameters match the approved plan."
+}

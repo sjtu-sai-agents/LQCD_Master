@@ -1,0 +1,11 @@
+{
+  "summary": "Implementation is largely aligned with the approved nonlocal eta_s 2pt plan and no clear blocking error is visible from static review, but there are a few PyQUDA/API and workflow risks that merit human confirmation.",
+  "errors": [],
+  "warnings": [
+    "The script uses `core.getClover(...)` for the strange Dirac operator, while the provided PyQUDA guide examples consistently use `core.getDirac(...)` for clover setup. If this PyQUDA build does not expose `getClover`, the job will fail at runtime.",
+    "The contraction code in main.py is trusted because it carries the `# FROM generate_einsum (meson_2pt)` watermark, but the specific generated einsum should still be human-checked against the intended nonlocal eta_s convention since the code relies on `prop_s.data.conj()` rather than an explicit gamma5-dressed form.",
+    "The shell scripts hardcode `~/.cache` as the QUDA resource/tune-cache path. This does pass `resource_path` into Python correctly, but on many batch systems `~/.cache` is not a robust persistent shared tuning location; this is a runtime-performance and reproducibility risk rather than a physics error.",
+    "The submission scripts contain substantial environment and launch setup. This is common on clusters, but per the target style it is somewhat shell-heavy; if additional computation logic is later added there, it would become a structural risk and should remain in Python instead."
+  ],
+  "notes": "Static analysis reported no explicit main.py or submission-script errors. The implementation correctly separates stout-smeared inversion links from raw-link covariant displacement, applies the shift only to the quark propagator copy, closes the raw-gauge `use()` context before `gatherLattice`, and writes plain txt output without headers."
+}

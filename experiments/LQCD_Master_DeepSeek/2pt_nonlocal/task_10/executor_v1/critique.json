@@ -1,0 +1,12 @@
+{
+  "summary": "The script is largely correct and follows the approved plan faithfully. The nonlocal Wilson-line shift, two-gauge-field strategy, vector-polarisation averaging, and output format all match the requirements. No blocking errors were identified, but several risks related to undocumented APIs, gatherLattice parity handling, and shell-script resource paths deserve human confirmation before production running.",
+  "errors": [],
+  "warnings": [
+    "core.getDirac is used but is not documented in the pyquda-tool skill (which only lists getWilson and getClover). Verify that getDirac exists and has the same call signature (latt_info, mass, tol, maxiter, xi_0, csw_t, csw_r, multigrid) in the installed PyQUDA version.",
+    "The pyquda-tool skill states 'add parity back via reshape for gatherLattice' after the einsum '-> t' contraction, but neither the reference code nor this script performs that reshape before calling gatherLattice with a 1D array. Confirm that gatherLattice correctly handles 1D time-dimension-only input on this cluster's PyQUDA build; otherwise the gathered result may be silently wrong.",
+    "The comment '# Einsum layout (from generate_einsum tool, meson_2pt)' in the contraction block is misleading — the einsum was hand-written (as intended for this nonlocal case). This may confuse future readers who expect tool-generated strings.",
+    "Test submission script passes '~/.cache' as resource_path. While this is a standard QUDA tunecache location, verify it is writable on all compute nodes and that the shell expands the tilde correctly inside the mpirun command.",
+    "The script hardcodes a single point source at [0,0,0,0]; per the plan extras this is correct, but confirm that one source per configuration is sufficient for the desired statistical precision of the Ds* nonlocal correlator."
+  ],
+  "notes": "The physics of the contraction (gamma structure, minus sign, Wilson-line direction) was verified and matches the approved DeGrand–Rossi derivation. The two-gauge-field management (copy before smearing, separate use() contexts for inversion and covDev) follows PyQUDA best practices. Output format (n_z t Re Im, no header) meets the task specification exactly."
+}

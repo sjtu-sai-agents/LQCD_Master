@@ -1,0 +1,812 @@
+
+[38;2;30;100;220m██╗      ██████╗  ██████╗ ██████╗     ███╗   ███╗ █████╗ ███████╗████████╗███████╗██████╗ [0m
+[38;2;30;116;220m██║     ██╔═══██╗██╔════╝██╔═══██╗    ████╗ ████║██╔══██╗██╔════╝╚══██╔══╝██╔════╝██╔══██╗[0m
+[38;2;30;132;220m██║     ██║   ██║██║     ██║   ██║    ██╔████╔██║███████║███████╗   ██║   █████╗  ██████╔╝[0m
+[38;2;30;148;220m██║     ██║▄▄ ██║██║     ██║   ██║    ██║╚██╔╝██║██╔══██║╚════██║   ██║   ██╔══╝  ██╔══██╗[0m
+[38;2;30;164;220m███████╗╚██████╔╝╚██████╗╚██████╔╝    ██║ ╚═╝ ██║██║  ██║███████║   ██║   ███████╗██║  ██║[0m
+[38;2;30;180;220m╚══════╝ ╚══▀▀═╝  ╚═════╝ ╚═════╝     ╚═╝     ╚═╝╚═╝  ╚═╝╚══════╝   ╚═╝   ╚══════╝╚═╝  ╚═╝[0m
+
+[38;2;80;180;255m                  【 An Autonomous AI Scientist for Lattice QCD 】[0m
+
+==================== [ Planner ] ====================
+[Planner] [solve] stage start! 🚀
+[Planner] [planner_solve] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-gauge
+[Planner] [solve] stage done! ✅ | tool_calls=0
+[Planner] [critique] stage start! 🚀
+[Planner] [planner_critique] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-gauge
+[Planner] [critique] stage done! ✅ | tool_calls=0
+[Planner] [rewrite] stage start! 🚀
+[Planner] [planner_rewrite] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-gauge
+[Planner] [rewrite] stage done! ✅ | tool_calls=0
+
+================================================================================
+[Planner Checkpoint v1] Computational plan
+--------------------------------------------------------------------------------
+task:
+  name: ds_nonlocal_2pt
+  description: >
+    Nonlocal two-point correlation function of D_s⁺ (c ̄s, J^P=0⁻) meson
+    with spatial separation z=0..10 along +z. Point source at [0,0,0,0].
+    Wilson line on original gauge links; inversions on stout-smeared links
+    (1 step, ρ=0.125, 4-dim). Single configuration.
+  task_mode: freeform
+
+ensemble:
+  preset: C24P29
+  cfg_num:
+  - '10000'
+  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime
+  dimensions:
+  - 24
+  - 24
+  - 24
+  - 72
+  boundary_conditions:
+    spatial: periodic
+    temporal: anti-periodic
+  lattice_spacing: 0.1052
+  anisotropy: 1.0
+  quark_mass:
+    light: -0.277
+    strange: -0.2356
+    charm: 0.4159
+    bottom: 1.5
+  xi_0: 1.0
+  clover: 1.160920226
+  multigrid:
+  - - 6
+    - 6
+    - 6
+    - 3
+  - - 4
+    - 4
+    - 4
+    - 6
+  mpi_num: 4
+  process_grid:
+  - 1
+  - 1
+  - 1
+  - 4
+
+physics:
+  observables:
+    - id: ds_nonlocal_2pt
+      type: custom
+      name: D_s nonlocal two-point correlation function
+
+  hadrons:
+    - id: ds
+      name: D_s+
+      type: meson
+      flavor: charm quark (c) and strange antiquark ( ̄s)
+      momentum: [0, 0, 0]
+      interpolating_operator: " ̄s(x) γ₅ W(x, x+ẑ) c(x+ẑ)"
+      subtype: pseudoscalar_nonlocal
+
+  propagators:
+    - id: prop_c
+      quark_flavor: charm
+      source:
+        source_type: point
+        source_position: [0, 0, 0, 0]
+        source_momentum: [0, 0, 0]
+      gauge_field:
+        stout_link_smear:
+          enabled: true
+          parameters:
+            rho: 0.125
+            n_steps: 1
+            ndim: 4
+      solver:
+        id: bicgstab_charm
+        quark_mass: 0.4159
+        clover_coefficient: 1.160920226
+        tolerance: 1.0e-8
+        maxiter: 10000
+        notes: BiCGStab solver for heavy charm quark on stout-smeared gauge field. Multigrid coarse-grid correction is ineffective at m_c≈0.4159 (nullspace vectors tuned for light quarks) and may slow or destabilize convergence.
+      sink:
+        id: sink_point
+        type: point
+
+    - id: prop_s
+      quark_flavor: strange
+      source:
+        source_type: point
+        source_position: [0, 0, 0, 0]
+        source_momentum: [0, 0, 0]
+      gauge_field:
+        stout_link_smear:
+          enabled: true
+          parameters:
+            rho: 0.125
+            n_steps: 1
+            ndim: 4
+      solver:
+        id: mg_strange
+        quark_mass: -0.2356
+        clover_coefficient: 1.160920226
+        tolerance: 1.0e-8
+        maxiter: 10000
+        notes: Multigrid solver for strange quark on stout-smeared gauge field. Block sizes [6,6,6,3]/[4,4,4,6] are appropriate for near-massless nullspace vectors; m_s≈−0.2356 is light enough for effective coarse-grid correction.
+      sink:
+        id: sink_point
+        type: point
+
+measurement:
+  correlators:
+    - id: ds_nonlocal_corr
+      type: other
+      propagator: [prop_c, prop_s]
+      observable: ds_nonlocal_2pt
+
+output:
+  format: other
+  metadata: false
+
+extras:
+  - "Nonlocal shift applied to charm (quark) propagator via Wilson line from original gauge links"
+  - "Strange (antiquark) propagator remains unshifted (local)"
+  - "Wilson line direction: +z, maximum separation z_max=10"
+  - "Result saved as plain text to ds_nonlocal_2pt.txt with columns: z t Re[C] Im[C]"
+  - "Single configuration cfg 10000"
+  - "Charm propagator solved with BiCGStab (not multigrid) — multigrid coarse-grid correction is ineffective for heavy quarks and may destabilize convergence"
+  - "Strange propagator solved with multigrid (appropriate for near-massless-like nullspace vectors)"
+
+freeform_plan: |
+  ==========================================================================
+  PHYSICS GOAL
+  ==========================================================================
+  Compute the nonlocal two-point correlation function of the D_s⁺ meson
+  (flavor content: charm quark c, strange antiquark  ̄s; J^P = 0⁻) with
+  spatial separation z along the +z direction for z = 0, 1, 2, ..., 10.
+
+  This is a building block for the D_s quasi-distribution amplitude
+  (quasi-DA) within the LaMET (Large-Momentum Effective Theory) framework.
+  Zero-momentum projection (p = 0) is used throughout.
+
+  ==========================================================================
+  OPERATOR DEFINITION
+  ==========================================================================
+  Nonlocal pseudoscalar interpolating operator at sink (time t):
+
+    O_Ds(⃗x, t; z) =  ̄s(⃗x, t) · γ₅ · W(⃗x, t; ⃗x+ẑ, t) · c(⃗x+ẑ, t)
+
+  where W(⃗x, t; ⃗x+ẑ, t) is the straight Wilson line of length z along
+  the +z spatial direction, constructed from the ORIGINAL (unsmeared) gauge
+  links at time slice t.
+
+  Local pseudoscalar interpolating operator at source (time 0):
+
+    O_Ds†(0) = c ̄(0) · γ₅ · s(0)
+
+  The nonlocal shift is applied exclusively to the charm (quark) propagator.
+  The strange (antiquark) propagator remains local.
+
+  For z = 0, W(x, x) = 1 and the operator reduces to the standard local
+  D_s⁺ operator  ̄s γ₅ c.
+
+  ==========================================================================
+  WICK CONTRACTION
+  ==========================================================================
+  Two-point correlator at zero momentum:
+
+    C(z; t) = Σ_{⃗x} ⟨ O_Ds(⃗x, t; z) · O_Ds†(0, 0) ⟩
+
+  Expanding and contracting quark fields:
+
+    C(z; t) = Σ_{⃗x} ⟨  ̄s(⃗x,t) γ₅ W(⃗x,t; ⃗x+ẑ,t) c(⃗x+ẑ,t)
+                     · c ̄(0,0) γ₅ s(0,0) ⟩
+
+  Wick contraction → one connected diagram:
+
+    C(z; t) = Σ_{⃗x} Tr[ S_s(0,0; ⃗x,t) · γ₅
+                       · W(⃗x,t; ⃗x+ẑ,t) · S_c(⃗x+ẑ,t; 0,0) · γ₅ ]
+
+  Apply γ₅-hermiticity:  S_s(0,0; ⃗x,t) = γ₅ · S_s†(⃗x,t; 0,0) · γ₅
+  and cyclic property of trace (γ₅·γ₅ = 1):
+
+    C(z; t) = Σ_{⃗x} Tr[ S_s†(⃗x,t; 0,0)
+                       · W(⃗x,t; ⃗x+ẑ,t) · S_c(⃗x+ẑ,t; 0,0) ]
+
+  ==========================================================================
+  SHIFTED PROPAGATOR
+  ==========================================================================
+  Define the shifted charm propagator at each sink site (⃗x, t):
+
+    S_c_shifted(⃗x, t; z) = W(⃗x, t; ⃗x+ẑ, t) · S_c(⃗x+ẑ, t; 0, 0)
+
+  This is a 3×3 color matrix (in spinor space: 4×4 spin acted on by the
+  color Wilson line) multiplying the charm propagator at the displaced
+  point, effectively transporting it back to ⃗x via the Wilson line.
+
+  The correlator becomes a local trace at each sink point:
+
+    C(z; t) = Σ_{⃗x} Tr[ S_s†(⃗x,t; 0,0) · S_c_shifted(⃗x,t; z) ]
+
+  where Tr runs over both spin (4×4) and color (3×3) indices.
+
+  ==========================================================================
+  COMPUTATIONAL WORKFLOW
+  ==========================================================================
+
+  Step 1 — Load gauge configuration
+  ---------------------------------
+  - Read configuration cfg 10000 from the C24P29 ensemble
+    (24³×72, β=6.20, a≈0.1052 fm).
+  - Keep a copy of the ORIGINAL gauge links (for Wilson line construction).
+
+  Step 2 — Stout-smear gauge field for inversions
+  -----------------------------------------------
+  - Apply stout smearing to the gauge links:
+      n_steps = 1,  ρ = 0.125,  ndim = 4
+  - This smeared field is used ONLY for Dirac operator inversions.
+
+  Step 3 — Invert charm quark propagator (BiCGStab)
+  --------------------------------------------------
+  - Source: point source at [x=0, y=0, z=0, t=0], spin-color unit source.
+  - Dirac operator: Wilson-clover with c_sw = 1.160920226, m_c = 0.4159,
+    on stout-smeared gauge links.
+  - Solver: BiCGStab (NOT multigrid). The multigrid coarse-grid correction
+    relies on near-nullspace vectors tuned for light quarks; at m_c ≈ 0.4159
+    the nullspace structure is absent, and the coarse-grid correction can
+    slow or destabilize convergence rather than accelerate it.
+    BiCGStab is the standard Krylov solver for heavy-quark Wilson-clover
+    systems (the Dirac operator is γ₅-Hermitian, not Hermitian).
+  - Parameters: tolerance = 1e-8, max iterations = 10000.
+  - Result: prop_c(x,y,z,t; 0) — a 4-spin × 3-color object at every
+    lattice site (all t, all ⃗x).
+
+  Step 4 — Invert strange quark propagator (Multigrid)
+  -----------------------------------------------------
+  - Same source position [0,0,0,0], same stout-smeared gauge field.
+  - Dirac operator: Wilson-clover with c_sw = 1.160920226, m_s = -0.2356.
+  - Solver: multigrid (PyQUDA) with block sizes [6,6,6,3] / [4,4,4,6].
+    The strange quark mass m_s ≈ -0.2356 is light enough that the
+    near-nullspace vectors still provide effective coarse-grid correction.
+  - Parameters: tolerance = 1e-8, max iterations = 10000.
+  - Result: prop_s(x,y,z,t; 0) — 4-spin × 3-color at every lattice site.
+
+  Step 5 — Construct Wilson lines from original gauge links
+  ---------------------------------------------------------
+  For each z in {0, 1, 2, ..., 10}:
+    For each spatial site (x, y, z_coord) on each time slice t:
+      If z_coord + z < Lz (24), build the straight Wilson line:
+
+        W(x,y,z_coord,t; z) = U_z(x,y,z_coord,t)
+                            · U_z(x,y,z_coord+1,t)
+                            · ...
+                            · U_z(x,y,z_coord+z-1,t)
+
+      where U_z are the ORIGINAL gauge links in the +z direction.
+      The result is a 3×3 color matrix.
+
+      For sites near the boundary where z_coord + z ≥ Lz:
+        Since spatial BCs are periodic, wrap around:
+        continue from z_coord+z-Lz.
+
+      For z = 0: W = 1 (3×3 identity).
+
+  Step 6 — Build shifted charm propagator
+  ----------------------------------------
+  For each z and for every lattice site (x,y,z_coord,t):
+
+    // Get the charm propagator at the displaced point
+    prop_c_displaced = prop_c(x, y, (z_coord+z) mod Lz, t)
+      [shape: (4,3)]
+
+    // Multiply by Wilson line (acts on color index only)
+    S_c_shifted(x,y,z_coord,t; z)[spin=i, color=a]
+      = Σ_b  W(x,y,z_coord,t; z)[a,b]
+           · prop_c_displaced[spin=i, color=b]
+
+    This is a spinor-color contraction: the 3×3 Wilson line matrix
+    multiplies the color index of the charm propagator, leaving the
+    4 spin components unchanged.
+
+  Step 7 — Contract correlator
+  -----------------------------
+  For each z and each time slice t:
+
+    Initialize C(z,t) = 0 (complex).
+    For each spatial site (x,y,z_coord):
+      // Strange propagator at sink (dagger for conjugate transpose)
+      prop_s_dag = conjugate_transpose(prop_s(x,y,z_coord,t))
+        [shape: (3,4) after color-spin transpose]
+
+      // Multiply and trace: Tr[ S_s† · S_c_shifted ] over spin and color
+      M[spin=i, spin=j] = Σ_{a} prop_s_dag[color=a, spin=i]
+                                · S_c_shifted[spin=j, color=a]
+
+      C(z,t) += Σ_i M[i,i]    // trace over spin
+
+    The trace runs over both spin (4×4) and color (3×3) indices.
+
+    In einsum-like notation:
+      C[z,t] = Σ_{⃗x} einsum('ci,ic', prop_s†(x,t), S_c_shifted(x,t;z))
+    where c = color, i = spin.
+
+  ==========================================================================
+  OUTPUT FORMAT
+  ==========================================================================
+  Save results to a plain text file in the run directory:
+    ds_nonlocal_2pt.txt
+
+  Format (NO header, NO metadata, NO comments):
+    Each row contains four whitespace-separated numbers:
+      z  t  Re[C(z,t)]  Im[C(z,t)]
+
+  Rows are ordered by z (outer loop) then t (inner loop):
+    z=0, t=0
+    z=0, t=1
+    ...
+    z=0, t=71
+    z=1, t=0
+    ...
+    z=10, t=71
+
+  All values are double-precision floats.
+
+  ==========================================================================
+  PHYSICS NOTES
+  ==========================================================================
+  - For z=0, C(0,t) is the standard local D_s two-point function and
+    should follow cosh-like behavior (meson with periodic temporal BC
+    after squaring anti-periodic fermion BC).
+  - For z>0, C(z,t) decays with z due to the nonlocal separation;
+    the signal will be noisier at larger z.
+  - The ratio C(z,t)/C(0,t) isolates the z-dependence relevant for
+    the quasi-DA.
+  - Using original gauge links for the Wilson line (rather than
+    smeared links) preserves the correct renormalization pattern of
+    the nonlocal operator.
+  - Using stout-smeared links for the Dirac operator improves
+    inverter convergence without affecting the operator definition.
+  - Only one configuration is analyzed; for production physics,
+    many more configurations would be needed for statistical precision.
+--------------------------------------------------------------------------------
+## Physical Essence
+
+This plan computes the **nonlocal two-point correlation function** of the $D_s^+$ meson ($c\bar{s}$, $J^P=0^-$) with spatial separation $z = 0, 1, \dots, 10$ along the $+z$ direction, using a single configuration (cfg 10000) on the C24P29 ensemble ($24^3\times72$, $a\approx 0.1052$ fm). The nonlocal sink operator $\bar{s}(x)\gamma_5 W(x,x+z) c(x+z)$ contains a straight Wilson line built from **original (unsmeared)** gauge links, making this a quasi-distribution amplitude (quasi-DA) calculation in the LaMET framework. The source operator is the local $D_s$ interpolator $\bar{c}(0)\gamma_5 s(0)$. Momentum projection is zero throughout.
+
+## Key Revision: Solver Strategy for Heavy Charm Quark
+
+The most important change from the previous plan is the **inverter choice for the charm propagator**. The multigrid solver—with block sizes $[6,6,6,3]/[4,4,4,6]$ tuned for near-massless nullspace vectors—is **ineffective for the heavy charm quark** ($m_c = 0.4159$). At this mass the Dirac operator lacks the near-nullspace structure that the coarse-grid correction relies on; using multigrid may slow or even destabilize convergence. The revised plan therefore uses:
+
+- **Charm propagator** (`prop_c`): **BiCGStab** Krylov solver (standard for non-Hermitian Wilson-clover systems with heavy quarks), tolerance $10^{-8}$, max 10000 iterations.
+- **Strange propagator** (`prop_s`): **Multigrid** solver retained, since $m_s \approx -0.2356$ is light enough that the existing nullspace vectors still provide effective coarse-grid acceleration.
+
+Both inversions are performed on stout-smeared gauge links (1 step, $\rho = 0.125$, 4-dim) with Wilson-clover Dirac operator ($c_{sw} = 1.160920226$).
+
+## Other Minor Fix
+
+The contraction notation in Step 7 has been cleaned up: the unused dummy index $b$ in $\Sigma_{a,b}$ was removed, leaving the correct sum $\Sigma_a$ over the single color index. The contraction $C(z,t) = \sum_{\vec{x}} \mathrm{Tr}[S_s^\dagger(\vec{x},t;0) \cdot S_c^{\text{shifted}}(\vec{x},t;z)]$ (trace over both spin and color) is unchanged.
+
+## Preserved Elements
+
+- Point source at $[0,0,0,0]$ for both propagators.
+- Nonlocal shift applied only to the charm (quark) propagator via Wilson line; strange (antiquark) propagator remains local.
+- Wilson lines constructed from original gauge links at each time slice, with periodic spatial wrapping.
+- Output: plain text file `ds_nonlocal_2pt.txt` with columns `z t Re[C] Im[C]`, no header.
+- Single configuration only (cfg 10000); the plan notes that production physics would require many more configurations.
+--------------------------------------------------------------------------------
+Citations: []
+================================================================================
+
+==================== [ Executor ] ====================
+[Executor] [executor:v1] stage start! 🚀
+[Executor] [executor_generate] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-tool, pyquda-gauge
+[Executor] [executor_generate] tool call: generate_einsum 🔧
+[Executor] [executor_generate] tool call: generate_einsum 🔧
+[Executor] [executor_generate] tool call: execute 🔧
+[Executor] [executor_generate] tool call: execute 🔧
+[Executor] [executor_generate] tool call: execute 🔧
+[Executor] [executor_generate] tool call: execute 🔧
+[Executor] [executor_generate] tool call: execute 🔧
+[Executor] [executor_generate] tool call: execute 🔧
+[Executor] [executor] stage done! ✅ | tool_calls=8
+[Executor] [executor] LLM output keys: []; main_program length: 0
+[Executor] [executor:v1] validation failed (attempt 1): executor model output missing required field: main_program; retrying with feedback
+[Executor] [executor_rewrite] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-tool, pyquda-gauge
+[Executor] [executor_rewrite] tool call: generate_einsum 🔧
+[Executor] [executor_rewrite] tool call: execute 🔧
+[Executor] [executor_rewriter] stage done! ✅ | tool_calls=2
+[Executor] [executor] rewrite attempt keys: ['main_program', 'test_submit', 'full_submit', 'notes']; main_program length: 4661
+[Executor] [executor_static_analysis] stage start! 🚀
+[Executor] [executor_static_analysis] stage done! ✅ | errors=0
+[Executor] [executor_critique] skills selected! ✅ | skills=lqcd-physics-correlator, pyquda-tool, pyquda-gauge
+[Executor] [executor_critique] stage done! ✅ | tool_calls=0
+[Executor] [executor:v1] artifacts_saved=examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1
+
+================================================================================
+[Executor Checkpoint v1] Scripts generated. Approval will trigger the test submission and queue inspection
+--------------------------------------------------------------------------------
+PYQUDA CODE
+# Nonlocal D_s two-point correlation function
+# D_s+ (c s̄), J^P = 0^-, with spatial separation z = 0..10 along +z
+# Point source at [0,0,0,0]
+# Wilson line on original gauge links; inversions on stout-smeared links
+# Run: mpirun -n 4 python3 main.py <resource_path> <n_cfg>
+
+import sys
+import numpy as np
+import cupy as cp
+from opt_einsum import contract
+from pyquda_comm import array
+from pyquda_utils import core, io, source
+from pyquda_utils.core import Z
+
+# ── Runtime parameters ──────────────────────────────────────
+resource_path = sys.argv[1]
+n_cfg = int(sys.argv[2])
+
+# ── Lattice geometry ────────────────────────────────────────
+latt_size = [24, 24, 24, 72]
+grid_size = [1, 1, 1, 4]
+
+# ── Gauge configuration ─────────────────────────────────────
+cfg_path = (
+    "/public/share/weiwang/clqcd/"
+    "beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/"
+    f"beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime"
+)
+
+# ── Physics parameters ──────────────────────────────────────
+x_src = [0, 0, 0, 0]         # source position [x, y, z, t]
+z_max = 10                    # maximum z separation for Wilson line
+
+xi_0 = 1.0                    # gauge anisotropy
+csw = 1.160920226             # clover coefficient
+m_s = -0.2356                 # strange quark mass (kappa)
+m_c = 0.4159                  # charm quark mass (kappa)
+tol = 1.0e-8
+maxiter = 10000
+
+multigrid = [[6, 6, 6, 3], [4, 4, 4, 6]]
+
+stout_nstep = 1
+stout_rho = 0.125
+stout_ndim = 4
+
+out_path = "ds_nonlocal_2pt.txt"
+
+# ── Initialize PyQUDA ───────────────────────────────────────
+core.init(grid_size, latt_size, backend="cupy", resource_path=resource_path)
+latt_info = core.LatticeInfo(latt_size, t_boundary=-1, anisotropy=1.0)
+
+# ── Load gauge configuration ────────────────────────────────
+gauge = io.readChromaQIOGauge(cfg_path)
+gauge.toDevice()
+
+# Keep original gauge for Wilson line, create smeared copy for inversions
+gauge_stout = gauge.copy()
+gauge_stout.stoutSmear(stout_nstep, stout_rho, stout_ndim)
+
+# ── Dirac operators ─────────────────────────────────────────
+# Charm: BiCGStab (no multigrid — heavy quark, multigrid nullspace vectors
+# tuned for light quarks are ineffective and may destabilize convergence)
+dirac_c = core.getClover(latt_info, m_c, tol, maxiter, xi_0, csw, csw, None)
+
+# Strange: multigrid (light enough for effective coarse-grid correction)
+dirac_s = core.getClover(latt_info, m_s, tol, maxiter, xi_0, csw, csw, multigrid)
+
+# ── Point source ────────────────────────────────────────────
+pt_src = source.source12(latt_info, "point", x_src)
+
+# ── Forward propagators on stout-smeared gauge ──────────────
+with dirac_c.useGauge(gauge_stout):
+    prop_c = core.invertPropagator(dirac_c, pt_src)
+
+with dirac_s.useGauge(gauge_stout):
+    prop_s = core.invertPropagator(dirac_s, pt_src)
+
+# ═══════════════════════════════════════════════════════════════
+# Nonlocal shift: Wilson line on ORIGINAL gauge links
+# Apply covDev to charm (quark) propagator; strange stays local
+# ═══════════════════════════════════════════════════════════════
+
+C_loc = cp.zeros((z_max + 1, latt_info.Lt), dtype=cp.complex128)
+
+with gauge.use() as dirac_shift:
+    for zsep in range(z_max + 1):
+        # Fresh copy of charm propagator for each z
+        prop_shift = prop_c.copy()
+        for _ in range(zsep):
+            for spin in range(4):
+                for color in range(3):
+                    tmp = prop_shift.getFermion(spin, color)
+                    tmp = dirac_shift.covDev(tmp, Z)
+                    prop_shift.setFermion(tmp, spin, color)
+
+        # Contract: C(z,t) = Tr[ S_s†(x,t) · S_c_shifted(x,t;z) ]
+        # einsum from generate_einsum(type="meson_2pt", antiquark="s", quark="c",
+        #                              gamma_snk="gamma5", gamma_src="gamma5")
+        C_loc[zsep] = contract(
+            "wtzyxCBba, wtzyxCBba -> t",
+            prop_s.data.conj(),
+            prop_shift.data,
+        )
+
+# ── MPI gather (AFTER closing gauge context) ────────────────
+C_full = np.zeros((z_max + 1, latt_size[3]), dtype=np.complex128)
+for zsep in range(z_max + 1):
+    t_field_global = core.gatherLattice(
+        array.arrayAsNumpy(C_loc[zsep], backend="cupy"),
+        [0, -1, -1, -1],
+    )
+    if core.getMPIRank() == 0:
+        C_full[zsep, :] = t_field_global
+
+# ── Save output (rank 0 only) ───────────────────────────────
+if core.getMPIRank() == 0:
+    with open(out_path, "w") as f:
+        for zsep in range(z_max + 1):
+            for t in range(latt_size[3]):
+                c_val = C_full[zsep, t]
+                f.write(f"{zsep} {t} {c_val.real:.16e} {c_val.imag:.16e}\n")
+    print(f"Saved nonlocal D_s correlator to {out_path}")
+
+--------------------------------------------------------------------------------
+TEST SUBMIT SCRIPT
+#!/bin/bash
+#SBATCH -J ds_nonlocal_2pt_test
+#SBATCH -p kshdexclu16
+#SBATCH --output=/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1/test_%j.out
+#SBATCH --error=/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1/test_%j.err
+#SBATCH --nodes=1
+#SBATCH -n 4
+#SBATCH --gres=dcu:4
+#SBATCH --exclude="f17r3n00"
+#SBATCH --time=02:00:00
+#SBATCH --ntasks-per-node=4
+#SBATCH --ntasks-per-socket=1
+#SBATCH --exclusive
+
+set -euo pipefail
+
+module purge
+module load apps/git/2.30.2
+module load compiler/cmake/3.23.3
+module load compiler/gnu/9.3.0
+module load compiler/intel/2017.5.239
+module load mpi/hpcx/2.11.0/intel-2017.5.239
+module load compiler/dtk/25.04.4
+export CUPY_INSTALL_USE_HIP=1
+export HCC_AMDGPU_TARGET=gfx906
+export CC=clang
+export CXX=clang++
+export HIPCXX=dcc
+export QUDA_PATH=/public/home/xywangsjtu/Config_PyQUDA/Build-USQCD-SciDAC/scidac/install/quda-mpi-gfx906
+source /public/home/xywangsjtu/Config_PyQUDA/zmh-2604/bin/activate
+mkdir -p /public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1
+cd /public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1
+
+mpirun -n 4 python3 main.py ~/.cache 10000
+
+--------------------------------------------------------------------------------
+FULL SUBMIT SCRIPT
+#!/bin/bash
+#SBATCH -J ds_nonlocal_2pt
+#SBATCH -p kshdexclu16
+#SBATCH --output=/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1/full_%j.out
+#SBATCH --error=/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1/full_%j.err
+#SBATCH --array=10000-10850:50
+#SBATCH --nodes=1
+#SBATCH -n 4
+#SBATCH --gres=dcu:4
+#SBATCH --exclude="f17r3n00"
+#SBATCH --time=04:00:00
+#SBATCH --ntasks-per-node=4
+#SBATCH --ntasks-per-socket=1
+#SBATCH --exclusive
+
+set -euo pipefail
+
+module purge
+module load apps/git/2.30.2
+module load compiler/cmake/3.23.3
+module load compiler/gnu/9.3.0
+module load compiler/intel/2017.5.239
+module load mpi/hpcx/2.11.0/intel-2017.5.239
+module load compiler/dtk/25.04.4
+export CUPY_INSTALL_USE_HIP=1
+export HCC_AMDGPU_TARGET=gfx906
+export CC=clang
+export CXX=clang++
+export HIPCXX=dcc
+export QUDA_PATH=/public/home/xywangsjtu/Config_PyQUDA/Build-USQCD-SciDAC/scidac/install/quda-mpi-gfx906
+source /public/home/xywangsjtu/Config_PyQUDA/zmh-2604/bin/activate
+mkdir -p /public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1
+cd /public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1
+
+mpirun -n 4 python3 main.py ~/.cache $SLURM_ARRAY_TASK_ID
+
+--------------------------------------------------------------------------------
+PLAN SUMMARY
+The implementation is structurally sound and physically correct. The main.py follows PyQUDA conventions, the solver choices match the plan (BiCGStab for charm, multigrid for strange), and the Wilson line shift is correctly applied to the charm propagator on original gauge links. One code-generation warning: the contraction einsum lacks the generate_einsum tool watermark.
+--------------------------------------------------------------------------------
+WARNINGS
+- Contraction code in main.py is not from the generate_einsum tool — the einsum string 'wtzyxCBba, wtzyxCBba -> t' lacks the '# FROM generate_einsum (meson_2pt)' watermark. While the string is correct for the gamma5/gamma5 pseudoscalar case (gammas cancel to identity), this is a code-generation risk per review policy.
+================================================================================
+[Executor] [submit_test:v1] stage start! 🚀
+[Executor] [submit_test] submit_script=/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1/submit_test.sh
+[Executor] [submit_test:v1] stage done! ✅ | ok=True | job_id=116535363
+[Queue] Waiting for test job output...
+
+==================== [ Slurm Queue ] ====================
+Current state: submitted, but Job 116535363 is not yet visible in this `squeue` query
+
+========== [ Workflow Completed ] ==========
+[Run dir] Path: /public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7
+[Status] Completed
+[Trajectory] File saved to: /public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/trajectory_full.json
+{
+  "planner_version": 1,
+  "executor_version": 1,
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 116535363",
+      "stderr": "",
+      "job_id": "116535363"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "116535363",
+      "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1/test_116535363.out",
+      "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1/test_116535363.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 1.824e+03 us per call\n                     free     =     0.000 secs (  0.005%),\t with        3 calls at 1.000e+00 us per call\n        total accounted       =     0.042 secs ( 73.974%)\n        total missing         =     0.015 secs ( 26.026%)\n\n             invertQuda Total time =    10.359 secs\n                     init     =     0.102 secs (  0.986%),\t with     1205 calls at 8.480e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       48 calls at 3.333e-01 us per call\n                  compute     =     8.322 secs ( 80.338%),\t with       61 calls at 1.364e+05 us per call\n                 epilogue     =     0.073 secs (  0.709%),\t with       48 calls at 1.531e+03 us per call\n                     free     =     0.000 secs (  0.002%),\t with      249 calls at 8.112e-01 us per call\n        total accounted       =     8.498 secs ( 82.036%)\n        total missing         =     1.861 secs ( 17.964%)\n\n     invertMultiSrcQuda Total time =     3.906 secs\n                     init     =     0.047 secs (  1.210%),\t with     3308 calls at 1.429e+01 us per call\n                 preamble     =     0.393 secs ( 10.065%),\t with      721 calls at 5.452e+02 us per call\n                  compute     =     3.384 secs ( 86.630%),\t with     6114 calls at 5.534e+02 us per call\n                 epilogue     =     0.038 secs (  0.985%),\t with      204 calls at 1.887e+02 us per call\n                     free     =     0.000 secs (  0.009%),\t with      629 calls at 5.342e-01 us per call\n                    eigen     =     0.003 secs (  0.074%),\t with      468 calls at 6.141e+00 us per call\n        total accounted       =     3.866 secs ( 98.972%)\n        total missing         =     0.040 secs (  1.028%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.105 secs\n                     init     =     0.001 secs (  1.072%),\t with        2 calls at 5.635e+02 us per call\n                  compute     =     0.005 secs (  4.422%),\t with        1 calls at 4.650e+03 us per call\n                    comms     =     0.057 secs ( 54.677%),\t with        1 calls at 5.749e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.063 secs ( 60.172%)\n        total missing         =     0.042 secs ( 39.828%)\n\n                endQuda Total time =     0.022 secs\n                     free     =     0.000 secs (  0.058%),\t with       11 calls at 1.182e+00 us per call\n        total accounted       =     0.000 secs (  0.058%)\n        total missing         =     0.022 secs ( 99.942%)\n\n       initQuda-endQuda Total time =    22.992 secs\n\n                   QUDA Total time =    19.116 secs\n                 download     =     0.062 secs (  0.324%),\t with        6 calls at 1.034e+04 us per call\n                   upload     =     0.002 secs (  0.011%),\t with        1 calls at 2.091e+03 us per call\n                     init     =     4.728 secs ( 24.731%),\t with     4576 calls at 1.033e+03 us per call\n                 preamble     =     0.393 secs (  2.057%),\t with      769 calls at 5.113e+02 us per call\n                  compute     =    11.751 secs ( 61.470%),\t with     6194 calls at 1.897e+03 us per call\n                    comms     =     0.074 secs (  0.387%),\t with        7 calls at 1.056e+04 us per call\n                 epilogue     =     0.112 secs (  0.586%),\t with      252 calls at 4.444e+02 us per call\n                     free     =     0.001 secs (  0.003%),\t with      903 calls at 6.456e-01 us per call\n                    eigen     =     0.003 secs (  0.015%),\t with      468 calls at 6.139e+00 us per call\n        total accounted       =    17.125 secs ( 89.585%)\n        total missing         =     1.991 secs ( 10.415%)\n\nDevice memory used = 3374.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 116535363 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "116535363",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "116535363",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "116535363|COMPLETED|0:0\n116535363.batch|COMPLETED|0:0\n116535363.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u tangmen",
+      "returncode": 0,
+      "stderr": "",
+      "user": "tangmen",
+      "job_count": 0,
+      "job_found": false,
+      "submitted_job_id": "116535363",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+        "stderr": ""
+      },
+      "squeue_jobs": [],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 116535363",
+          "stderr": "",
+          "job_id": "116535363"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "116535363",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1/test_116535363.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1/test_116535363.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 1.824e+03 us per call\n                     free     =     0.000 secs (  0.005%),\t with        3 calls at 1.000e+00 us per call\n        total accounted       =     0.042 secs ( 73.974%)\n        total missing         =     0.015 secs ( 26.026%)\n\n             invertQuda Total time =    10.359 secs\n                     init     =     0.102 secs (  0.986%),\t with     1205 calls at 8.480e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       48 calls at 3.333e-01 us per call\n                  compute     =     8.322 secs ( 80.338%),\t with       61 calls at 1.364e+05 us per call\n                 epilogue     =     0.073 secs (  0.709%),\t with       48 calls at 1.531e+03 us per call\n                     free     =     0.000 secs (  0.002%),\t with      249 calls at 8.112e-01 us per call\n        total accounted       =     8.498 secs ( 82.036%)\n        total missing         =     1.861 secs ( 17.964%)\n\n     invertMultiSrcQuda Total time =     3.906 secs\n                     init     =     0.047 secs (  1.210%),\t with     3308 calls at 1.429e+01 us per call\n                 preamble     =     0.393 secs ( 10.065%),\t with      721 calls at 5.452e+02 us per call\n                  compute     =     3.384 secs ( 86.630%),\t with     6114 calls at 5.534e+02 us per call\n                 epilogue     =     0.038 secs (  0.985%),\t with      204 calls at 1.887e+02 us per call\n                     free     =     0.000 secs (  0.009%),\t with      629 calls at 5.342e-01 us per call\n                    eigen     =     0.003 secs (  0.074%),\t with      468 calls at 6.141e+00 us per call\n        total accounted       =     3.866 secs ( 98.972%)\n        total missing         =     0.040 secs (  1.028%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.105 secs\n                     init     =     0.001 secs (  1.072%),\t with        2 calls at 5.635e+02 us per call\n                  compute     =     0.005 secs (  4.422%),\t with        1 calls at 4.650e+03 us per call\n                    comms     =     0.057 secs ( 54.677%),\t with        1 calls at 5.749e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.063 secs ( 60.172%)\n        total missing         =     0.042 secs ( 39.828%)\n\n                endQuda Total time =     0.022 secs\n                     free     =     0.000 secs (  0.058%),\t with       11 calls at 1.182e+00 us per call\n        total accounted       =     0.000 secs (  0.058%)\n        total missing         =     0.022 secs ( 99.942%)\n\n       initQuda-endQuda Total time =    22.992 secs\n\n                   QUDA Total time =    19.116 secs\n                 download     =     0.062 secs (  0.324%),\t with        6 calls at 1.034e+04 us per call\n                   upload     =     0.002 secs (  0.011%),\t with        1 calls at 2.091e+03 us per call\n                     init     =     4.728 secs ( 24.731%),\t with     4576 calls at 1.033e+03 us per call\n                 preamble     =     0.393 secs (  2.057%),\t with      769 calls at 5.113e+02 us per call\n                  compute     =    11.751 secs ( 61.470%),\t with     6194 calls at 1.897e+03 us per call\n                    comms     =     0.074 secs (  0.387%),\t with        7 calls at 1.056e+04 us per call\n                 epilogue     =     0.112 secs (  0.586%),\t with      252 calls at 4.444e+02 us per call\n                     free     =     0.001 secs (  0.003%),\t with      903 calls at 6.456e-01 us per call\n                    eigen     =     0.003 secs (  0.015%),\t with      468 calls at 6.139e+00 us per call\n        total accounted       =    17.125 secs ( 89.585%)\n        total missing         =     1.991 secs ( 10.415%)\n\nDevice memory used = 3374.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 116535363 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "116535363",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "116535363",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "116535363|COMPLETED|0:0\n116535363.batch|COMPLETED|0:0\n116535363.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "116535363",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/nonlocal2pt/result_ds/20260706_093900/task_7/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  }
+}

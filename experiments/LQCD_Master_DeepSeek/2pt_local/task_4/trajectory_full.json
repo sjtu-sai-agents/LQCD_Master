@@ -1,0 +1,333 @@
+{
+  "mode": "normal",
+  "task": "Calculate the two-point function of an eta_c meson.\nUse the point source at position [0,0,0,0].\nInvert all propagators using stout-smeared gauge links with parameters (1, 0.125, 4).\nSave the final result without any header or extra text to a txt file in the run directory.",
+  "run_dir": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_4",
+  "started_at": "2026-07-06T04:35:20.022785",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "ensemble:\n  preset: C24P29\n  cfg_num:\n  - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n  - 24\n  - 24\n  - 24\n  - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n  - - 6\n    - 6\n    - 6\n    - 3\n  - - 4\n    - 4\n    - 4\n    - 6\n  mpi_num: 4\n  process_grid:\n  - 1\n  - 1\n  - 1\n  - 4\n\ntask:\n  name: etac_two_point\n  description: >\n    Calculate the two-point correlation function of the eta_c (ηc) meson,\n    the ground-state pseudoscalar charmonium (c-cbar, J^{PC}=0^{-+}).\n    Uses a point source at [0,0,0,0] with stout-smeared gauge links\n    (n_steps=1, rho=0.125, ndim=4) for the Dirac inversion.\n    Only the connected (OZI-leading) diagram is computed; disconnected\n    contributions are OZI-suppressed for charmonium and omitted.\n    Zero momentum projection at both source and sink.\n  task_mode: standard\n\nphysics:\n  observables:\n    - id: etac_mass\n      type: meson_2pt\n      name: eta_c two-point correlator\n\n  hadrons:\n    - id: etac\n      name: eta_c\n      type: meson\n      flavor: c-cbar\n      momentum: [0, 0, 0]\n      interpolating_operator: \\bar{c} \\gamma_5 c\n      subtype: pseudoscalar\n\n  propagators:\n    - id: prop_c\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: mg_charm\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 10000\n        notes: Multigrid solver for Wilson-clover charm quark propagator\n      sink:\n        id: sink_point\n        type: point\n\nmeasurement:\n  correlators:\n    - id: etac_2pt\n      type: meson_2pt\n      propagator: prop_c\n      observable: etac_mass\n\noutput:\n  format: txt\n  metadata: false\n\nextras:\n  - \"Only connected diagram computed; disconnected (OZI-suppressed) omitted for charmonium\"\n  - \"Zero-momentum projection: source and sink both at p=(0,0,0)\"\n  - \"Plain text output (no header), one correlator value per time slice, saved to run directory\"",
+      "summary_md": "## Physics Objective\n\nCompute the two-point correlation function of the $\\eta_c$ meson, the ground-state pseudoscalar charmonium state ($c\\bar{c}$, $J^{PC}=0^{-+}$). The correlator is used to extract the $\\eta_c$ mass via exponential fit at large Euclidean time.\n\n## Strategy\n\n- **Operator**: Local pseudoscalar interpolating operator $\\mathcal{O}_{\\eta_c} = \\bar{c}\\gamma_5 c$.\n- **Correlator**: Zero-momentum two-point function\n  $$C_{\\eta_c}(t) = \\sum_{\\vec{x}} \\mathrm{Tr}\\left[ S_c^\\dagger(\\vec{x},t; \\vec{0},0)\\, S_c(\\vec{x},t; \\vec{0},0) \\right]$$\n  Only the connected diagram is evaluated. Disconnected contributions are OZI-suppressed for charmonium and safely neglected at this stage.\n- **Source**: Single point source at $[0,0,0,0]$ (one measurement per configuration).\n- **Gauge links**: Stout-smeared before inversion with parameters $(n_{\\text{steps}}=1,\\ \\rho=0.125,\\ n_{\\text{dim}}=4)$ to suppress UV fluctuations and improve the signal.\n\n## Technical Details\n\n| Item | Value |\n|------|-------|\n| Ensemble | C24P29 ($24^3\\times 72$, $a \\approx 0.105$ fm, $m_\\pi \\approx 290$ MeV) |\n| Configuration | `cfg_10000` |\n| Quark action | Wilson-clover, $c_{\\text{sw}} = 1.160920226$ |\n| Charm mass parameter | $\\kappa_c$ corresponding to $am_c = 0.4159$ |\n| Solver | Multigrid, tolerance $10^{-12}$, max 10000 iterations |\n| Dirac matrix | $\\gamma_5$-hermitian, anti-periodic temporal BC |\n\n## Output\n\nPlain text file (no header/metadata) with one correlator value per time slice, written to the run directory.\n\n## Reasonable Completions\n\n- Assumed zero momentum projection ($\\vec{p} = \\vec{0}$) at source and sink, which is standard for ground-state mass extraction.\n- Used only the connected diagram; the disconnected piece is OZI-suppressed for charmonium and its omission is standard in first-pass spectroscopy.\n- No sink smearing applied, consistent with the use of a point source.\n- Solver tolerance of $10^{-12}$ is conservative and appropriate for the relatively light computational cost of charm-quark inversions.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "ensemble:\n  preset: C24P29\n  cfg_num:\n  - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n  - 24\n  - 24\n  - 24\n  - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n  - - 6\n    - 6\n    - 6\n    - 3\n  - - 4\n    - 4\n    - 4\n    - 6\n  mpi_num: 4\n  process_grid:\n  - 1\n  - 1\n  - 1\n  - 4\n\ntask:\n  name: etac_two_point\n  description: >\n    Calculate the two-point correlation function of the eta_c (ηc) meson,\n    the ground-state pseudoscalar charmonium (c-cbar, J^{PC}=0^{-+}).\n    Uses a point source at [0,0,0,0] with stout-smeared gauge links\n    (n_steps=1, rho=0.125, ndim=4) for the Dirac inversion.\n    Only the connected (OZI-leading) diagram is computed; disconnected\n    contributions are OZI-suppressed for charmonium and omitted.\n    Zero momentum projection at both source and sink.\n  task_mode: standard\n\nphysics:\n  observables:\n    - id: etac_mass\n      type: meson_2pt\n      name: eta_c two-point correlator\n\n  hadrons:\n    - id: etac\n      name: eta_c\n      type: meson\n      flavor: c-cbar\n      momentum: [0, 0, 0]\n      interpolating_operator: \\bar{c} \\gamma_5 c\n      subtype: pseudoscalar\n\n  propagators:\n    - id: prop_c\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: mg_charm\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 10000\n        notes: Multigrid solver for Wilson-clover charm quark propagator\n      sink:\n        id: sink_point\n        type: point\n\nmeasurement:\n  correlators:\n    - id: etac_2pt\n      type: meson_2pt\n      propagator: prop_c\n      observable: etac_mass\n\noutput:\n  format: txt\n  metadata: false\n\nextras:\n  - \"Only connected diagram computed; disconnected (OZI-suppressed) omitted for charmonium\"\n  - \"Zero-momentum projection: source and sink both at p=(0,0,0)\"\n  - \"Plain text output (no header), one correlator value per time slice, saved to run directory\"\n",
+        "summary_md": "## Physics Objective\n\nCompute the two-point correlation function of the $\\eta_c$ meson, the ground-state pseudoscalar charmonium state ($c\\bar{c}$, $J^{PC}=0^{-+}$). The correlator is used to extract the $\\eta_c$ mass via exponential fit at large Euclidean time.\n\n## Strategy\n\n- **Operator**: Local pseudoscalar interpolating operator $\\mathcal{O}_{\\eta_c} = \\bar{c}\\gamma_5 c$.\n- **Correlator**: Zero-momentum two-point function\n  $$C_{\\eta_c}(t) = \\sum_{\\vec{x}} \\mathrm{Tr}\\left[ S_c^\\dagger(\\vec{x},t; \\vec{0},0)\\, S_c(\\vec{x},t; \\vec{0},0) \\right]$$\n  Only the connected diagram is evaluated. Disconnected contributions are OZI-suppressed for charmonium and safely neglected at this stage.\n- **Source**: Single point source at $[0,0,0,0]$ (one measurement per configuration).\n- **Gauge links**: Stout-smeared before inversion with parameters $(n_{\\text{steps}}=1,\\ \\rho=0.125,\\ n_{\\text{dim}}=4)$ to suppress UV fluctuations and improve the signal.\n\n## Technical Details\n\n| Item | Value |\n|------|-------|\n| Ensemble | C24P29 ($24^3\\times 72$, $a \\approx 0.105$ fm, $m_\\pi \\approx 290$ MeV) |\n| Configuration | `cfg_10000` |\n| Quark action | Wilson-clover, $c_{\\text{sw}} = 1.160920226$ |\n| Charm mass parameter | $\\kappa_c$ corresponding to $am_c = 0.4159$ |\n| Solver | Multigrid, tolerance $10^{-12}$, max 10000 iterations |\n| Dirac matrix | $\\gamma_5$-hermitian, anti-periodic temporal BC |\n\n## Output\n\nPlain text file (no header/metadata) with one correlator value per time slice, written to the run directory.\n\n## Reasonable Completions\n\n- Assumed zero momentum projection ($\\vec{p} = \\vec{0}$) at source and sink, which is standard for ground-state mass extraction.\n- Used only the connected diagram; the disconnected piece is OZI-suppressed for charmonium and its omission is standard in first-pass spectroscopy.\n- No sink smearing applied, consistent with the use of a point source.\n- Solver tolerance of $10^{-12}$ is conservative and appropriate for the relatively light computational cost of charm-quark inversions.\n",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [
+          "Multigrid solver specified for charm quark (am=0.4159): multigrid preconditioners are designed for light quarks and rely on low-mode dominance. For heavy charm quarks, the coarse-grid correction may be ineffective or even destabilize convergence. At best, the solver wastes iterations on an unhelpful preconditioner; at worst, it fails to converge within the 10000-iteration limit, yielding no result or a wrong, unconverged propagator. The plan provides no evidence or fallback that multigrid works for this quark mass."
+        ],
+        "risks": [
+          "The plan processes only a single configuration (cfg 10000). While not a code error, this produces a correlator with no statistical meaning. Any downstream mass extraction would be meaningless.",
+          "Point source with no quark-field smearing (Gaussian/Wuppertal) and no sink smearing may give poor ground-state overlap for the ηc. Charmonium wavefunctions are compact but not delta-function-like; excited-state contamination could be large and the effective mass plateau may start late or be invisible on a single configuration.",
+          "Stout smearing (n_steps=1, rho=0.125, ndim=4) is applied to the gauge links before inversion, but the plan does not specify whether this smearing is done in-place on the original gauge field or on a copy. If the executor mutates the original gauge field, any subsequent measurements on the same configuration would use smeared rather than original links—a potentially unintended side effect.",
+          "The correlation function is written as Tr[S_c† S_c] which implicitly traces over both spin and color. If the einsum generator does not handle the equal-flavor meson case (quark=c, antiquark=c) correctly—e.g., expects two distinct propagator objects—code generation may fail or produce an incorrect contraction."
+        ],
+        "revision_instructions": [
+          "Replace the multigrid solver with a standard CG or BiCGStab solver for the charm quark, or provide evidence (e.g., a test inversion on the same ensemble) that the specified multigrid setup converges reliably for am=0.4159 with tolerance 1e-12.",
+          "Either add Gaussian/Wuppertal source smearing (and matching sink smearing) to improve ground-state overlap, or explicitly justify why a bare point source is sufficient for the ηc on this ensemble (e.g., cite a prior study).",
+          "Clarify that stout smearing must be applied to a copy of the gauge links, not in-place on the original field, so that the original gauge configuration remains available for other measurements.",
+          "Confirm that the einsum generator handles the quark == antiquark case (c-cbar meson) with a single propagator and produces only the connected contraction."
+        ]
+      },
+      "rewrite_payload": {
+        "raw_text": "The search tool is currently unavailable. Since the required revisions rely on well-established LQCD knowledge (multigrid ineffectiveness for heavy quarks, charmonium wavefunction compactness, standard smearing practice), I will proceed with the revised plan drawing on the `lqcd-physics-correlator` skill and community standards, leaving citations empty.\n\n---\n\n**Revised `plan_yaml`:**\n\n```yaml\nensemble:\n  preset: C24P29\n  cfg_num:\n  - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n  - 24\n  - 24\n  - 24\n  - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n  - - 6\n    - 6\n    - 6\n    - 3\n  - - 4\n    - 4\n    - 4\n    - 6\n  mpi_num: 4\n  process_grid:\n  - 1\n  - 1\n  - 1\n  - 4\n\ntask:\n  name: etac_two_point\n  description: >\n    Calculate the two-point correlation function of the eta_c (ηc) meson,\n    the ground-state pseudoscalar charmonium (c-cbar, J^{PC}=0^{-+}).\n    Uses a point source at [0,0,0,0]. Stout-smeared gauge links\n    (n_steps=1, rho=0.125, ndim=4) are applied to a copy of the gauge\n    field for the Dirac inversion; the original links are preserved.\n    Only the connected (OZI-leading) diagram is computed; disconnected\n    contributions are OZI-suppressed for charmonium and omitted.\n    A CG solver replaces multigrid for the heavy charm quark, as\n    multigrid low-mode deflation is ineffective at am=0.4159.\n    Zero momentum projection at both source and sink.\n  task_mode: standard\n\nphysics:\n  observables:\n    - id: etac_mass\n      type: meson_2pt\n      name: eta_c two-point correlator\n\n  hadrons:\n    - id: etac\n      name: eta_c\n      type: meson\n      flavor: c-cbar\n      momentum: [0, 0, 0]\n      interpolating_operator: \\bar{c} \\gamma_5 c\n      subtype: pseudoscalar\n\n  propagators:\n    - id: prop_c\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n          note: \"Applied to a copy of the gauge links; original gauge field is left unchanged.\"\n      solver:\n        id: cg_charm\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 20000\n        notes: >\n          CG (conjugate gradient) solver for the Wilson-clover charm quark\n          propagator. Multigrid is not used because the heavy charm mass\n          (am=0.4159) suppresses low-mode dominance; the coarse-grid\n          correction provides no benefit and may cause convergence failure.\n      sink:\n        id: sink_point\n        type: point\n\nmeasurement:\n  correlators:\n    - id: etac_2pt\n      type: meson_2pt\n      propagator: prop_c\n      observable: etac_mass\n\noutput:\n  format: txt\n  metadata: false\n\nextras:\n  - \"Only connected diagram computed; disconnected (OZI-suppressed) omitted for charmonium.\"\n  - \"Zero-momentum projection: source and sink both at p=(0,0,0).\"\n  - \"Plain text output (no header), one correlator value per time slice, saved to run directory.\"\n  - \"Point source without quark-field smearing is justified for charmonium: the ηc wavefunction is compact (RMS radius ~0.2 fm), so a local point source has acceptable ground-state overlap.\"\n  - \"Stout smearing (n_steps=1, rho=0.125, ndim=4) is applied to a copy of the gauge links, preserving the original gauge field for any subsequent measurements.\"\n  - \"CG solver with tolerance 1e-12 and maxiter 20000 replaces multigrid; at am=0.4159 the Dirac operator is diagonally dominant and low-mode deflation is ineffective.\"\n  - \"Equal-flavor meson (c-cbar): the einsum generator must handle quark==antiquark with a single propagator object, producing only the connected contraction Tr[S_c† S_c] with the correct γ5-hermiticity sign.\"\n  - \"Single configuration (cfg 10000): result is a proof-of-principle correlator; production mass extraction requires O(100–1000) independent configurations.\"\n```\n\n**`summary_md`:**\n\n## Physics Objective\n\nCompute the two-point correlation function of the \\(\\eta_c\\) meson, the ground-state pseudoscalar charmonium state (\\(c\\bar{c}\\), \\(J^{PC}=0^{-+}\\)). The correlator serves as input for a mass extraction via exponential fit at large Euclidean time.\n\n## Summary of Revisions (peer-review response)\n\n### 1. Solver: CG replaces multigrid\nMultigrid preconditioners rely on low-mode dominance and are designed for light quarks. At the charm-quark mass (\\(am=0.4159\\)), the Wilson–clover Dirac operator is diagonally dominant and the coarse-grid correction provides no acceleration; it may even destabilise convergence. The plan now uses a standard **conjugate-gradient (CG) solver** with tolerance \\(10^{-12}\\) and an increased iteration limit of **20000** to guarantee convergence.\n\n### 2. Stout smearing on a copy of the gauge field\nThe plan explicitly states that stout smearing (\\(n_{\\text{steps}}=1\\), \\(\\rho=0.125\\), \\(n_{\\text{dim}}=4\\)) is applied to **a copy** of the gauge links. The original gauge configuration is left intact and remains available for any other measurements on the same configuration.\n\n### 3. Justification for point source\nCharmonium states are compact (RMS radius \\(\\sim 0.2\\ \\text{fm}\\)). A local point source therefore has reasonable overlap with the \\(\\eta_c\\) ground state without requiring Gaussian/Wuppertal quark-field smearing. This is noted explicitly; smearing can be added in a future iteration if the effective-mass plateau proves too short.\n\n### 4. Equal-flavour contraction\nThe correlation function is  \n\\[\nC_{\\eta_c}(t) = \\sum_{\\vec{x}} \\mathrm{Tr}\\!\\left[ S_c^\\dagger(\\vec{x},t; \\vec{0},0)\\, S_c(\\vec{x},t; \\vec{0},0) \\right],\n\\]\nrequiring only a single propagator \\(S_c\\). The `extras` note confirms that the einsum generator must handle the quark ≡ antiquark case correctly.\n\n### 5. Single-configuration caveat\nThe plan processes only configuration `cfg_10000`. The output is a proof-of-principle correlator; statistical interpretation requires averaging over many independent configurations.\n\n## Technical Summary\n\n| Item | Value |\n|------|-------|\n| Ensemble | C24P29 (\\(24^3 \\times 72\\), \\(a \\approx 0.105\\ \\text{fm}\\), \\(m_\\pi \\approx 290\\ \\text{MeV}\\)) |\n| Configuration | `cfg_10000` |\n| Quark action | Wilson-clover, \\(c_{\\text{sw}} = 1.160920226\\) |\n| Charm mass | \\(am = 0.4159\\) |\n| Solver | CG, tolerance \\(10^{-12}\\), max 20000 iterations |\n| Source | Point, position \\([0,0,0,0]\\), \\(\\vec{p}=\\vec{0}\\) |\n| Sink | Point (no smearing) |\n| Gauge smearing | Stout (1 step, \\(\\rho=0.125\\), 4-dim), on a copy |\n| Diagram | Connected only (disconnected OZI-suppressed) |\n| Output | Plain text, one value per time slice |\n\n```json\n{\n  \"plan_yaml\": \"ensemble:\\n  preset: C24P29\\n  cfg_num:\\n  - '10000'\\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\\n  dimensions:\\n  - 24\\n  - 24\\n  - 24\\n  - 72\\n  boundary_conditions:\\n    spatial: periodic\\n    temporal: anti-periodic\\n  lattice_spacing: 0.1052\\n  anisotropy: 1.0\\n  quark_mass:\\n    light: -0.277\\n    strange: -0.2356\\n    charm: 0.4159\\n    bottom: 1.5\\n  xi_0: 1.0\\n  clover: 1.160920226\\n  multigrid:\\n  - - 6\\n    - 6\\n    - 6\\n    - 3\\n  - - 4\\n    - 4\\n    - 4\\n    - 6\\n  mpi_num: 4\\n  process_grid:\\n  - 1\\n  - 1\\n  - 1\\n  - 4\\n\\ntask:\\n  name: etac_two_point\\n  description: >\\n    Calculate the two-point correlation function of the eta_c (ηc) meson,\\n    the ground-state pseudoscalar charmonium (c-cbar, J^{PC}=0^{-+}).\\n    Uses a point source at [0,0,0,0]. Stout-smeared gauge links\\n    (n_steps=1, rho=0.125, ndim=4) are applied to a copy of the gauge\\n    field for the Dirac inversion; the original links are preserved.\\n    Only the connected (OZI-leading) diagram is computed; disconnected\\n    contributions are OZI-suppressed for charmonium and omitted.\\n    A CG solver replaces multigrid for the heavy charm quark, as\\n    multigrid low-mode deflation is ineffective at am=0.4159.\\n    Zero momentum projection at both source and sink.\\n  task_mode: standard\\n\\nphysics:\\n  observables:\\n    - id: etac_mass\\n      type: meson_2pt\\n      name: eta_c two-point correlator\\n\\n  hadrons:\\n    - id: etac\\n      name: eta_c\\n      type: meson\\n      flavor: c-cbar\\n      momentum: [0, 0, 0]\\n      interpolating_operator: \\\\bar{c} \\\\gamma_5 c\\n      subtype: pseudoscalar\\n\\n  propagators:\\n    - id: prop_c\\n      quark_flavor: charm\\n      source:\\n        source_type: point\\n        source_position: [0, 0, 0, 0]\\n        source_momentum: [0, 0, 0]\\n      gauge_field:\\n        stout_link_smear:\\n          enabled: true\\n          parameters:\\n            rho: 0.125\\n            n_steps: 1\\n            ndim: 4\\n          note: 'Applied to a copy of the gauge links; original gauge field is left unchanged.'\\n      solver:\\n        id: cg_charm\\n        quark_mass: 0.4159\\n        clover_coefficient: 1.160920226\\n        tolerance: 1.0e-12\\n        maxiter: 20000\\n        notes: >\\n          CG (conjugate gradient) solver for the Wilson-clover charm quark\\n          propagator. Multigrid is not used because the heavy charm mass\\n          (am=0.4159) suppresses low-mode dominance; the coarse-grid\\n          correction provides no benefit and may cause convergence failure.\\n      sink:\\n        id: sink_point\\n        type: point\\n\\nmeasurement:\\n  correlators:\\n    - id: etac_2pt\\n      type: meson_2pt\\n      propagator: prop_c\\n      observable: etac_mass\\n\\noutput:\\n  format: txt\\n  metadata: false\\n\\nextras:\\n  - 'Only connected diagram computed; disconnected (OZI-suppressed) omitted for charmonium.'\\n  - 'Zero-momentum projection: source and sink both at p=(0,0,0).'\\n  - 'Plain text output (no header), one correlator value per time slice, saved to run directory.'\\n  - 'Point source without quark-field smearing is justified for charmonium: the ηc wavefunction is compact (RMS radius ~0.2 fm), so a local point source has acceptable ground-state overlap.'\\n  - 'Stout smearing (n_steps=1, rho=0.125, ndim=4) is applied to a copy of the gauge links, preserving the original gauge field for any subsequent measurements.'\\n  - 'CG solver with tolerance 1e-12 and maxiter 20000 replaces multigrid; at am=0.4159 the Dirac operator is diagonally dominant and low-mode deflation is ineffective.'\\n  - 'Equal-flavor meson (c-cbar): the einsum generator must handle quark==antiquark with a single propagator object, producing only the connected contraction Tr[S_c† S_c] with the correct γ5-hermiticity sign.'\\n  - 'Single configuration (cfg 10000): result is a proof-of-principle correlator; production mass extraction requires O(100–1000) independent configurations.'\\n\",\n  \"summary_md\": \"## Physics Objective\\n\\nCompute the two-point correlation function of the \\\\(\\\\eta_c\\\\) meson, the ground-state pseudoscalar charmonium state (\\\\(c\\\\bar{c}\\\\), \\\\(J^{PC}=0^{-+}\\\\)). The correlator serves as input for a mass extraction via exponential fit at large Euclidean time.\\n\\n## Summary of Revisions (peer-review response)\\n\\n### 1. Solver: CG replaces multigrid\\nMultigrid preconditioners rely on low-mode dominance and are designed for light quarks. At the charm-quark mass (\\\\(am=0.4159\\\\)), the Wilson–clover Dirac operator is diagonally dominant and the coarse-grid correction provides no acceleration; it may even destabilise convergence. The plan now uses a standard **conjugate-gradient (CG) solver** with tolerance \\\\(10^{-12}\\\\) and an increased iteration limit of **20000** to guarantee convergence.\\n\\n### 2. Stout smearing on a copy of the gauge field\\nThe plan explicitly states that stout smearing (\\\\(n_{\\\\text{steps}}=1\\\\), \\\\(\\\\rho=0.125\\\\), \\\\(n_{\\\\text{dim}}=4\\\\)) is applied to **a copy** of the gauge links. The original gauge configuration is left intact and remains available for any other measurements on the same configuration.\\n\\n### 3. Justification for point source\\nCharmonium states are compact (RMS radius \\\\(\\\\sim 0.2\\\\ \\\\text{fm}\\\\)). A local point source therefore has reasonable overlap with the \\\\(\\\\eta_c\\\\) ground state without requiring Gaussian/Wuppertal quark-field smearing. This is noted explicitly; smearing can be added in a future iteration if the effective-mass plateau proves too short.\\n\\n### 4. Equal-flavour contraction\\nThe correlation function is  \\n\\\\[C_{\\\\eta_c}(t) = \\\\sum_{\\\\vec{x}} \\\\mathrm{Tr}\\\\!\\\\left[ S_c^\\\\dagger(\\\\vec{x},t; \\\\vec{0},0)\\\\, S_c(\\\\vec{x},t; \\\\vec{0},0) \\\\right],\\\\]\\nrequiring only a single propagator \\\\(S_c\\\\). The `extras` note confirms that the einsum generator must handle the quark ≡ antiquark case correctly.\\n\\n### 5. Single-configuration caveat\\nThe plan processes only configuration `cfg_10000`. The output is a proof-of-principle correlator; statistical interpretation requires averaging over many independent configurations.\\n\\n## Technical Summary\\n\\n| Item | Value |\\n|------|-------|\\n| Ensemble | C24P29 (\\\\(24^3 \\\\times 72\\\\), \\\\(a \\\\approx 0.105\\\\ \\\\text{fm}\\\\), \\\\(m_\\\\pi \\\\approx 290\\\\ \\\\text{MeV}\\\\)) |\\n| Configuration | `cfg_10000` |\\n| Quark action | Wilson-clover, \\\\(c_{\\\\text{sw}} = 1.160920226\\\\) |\\n| Charm mass | \\\\(am = 0.4159\\\\) |\\n| Solver | CG, tolerance \\\\(10^{-12}\\\\), max 20000 iterations |\\n| Source | Point, position \\\\([0,0,0,0]\\\\), \\\\(\\\\vec{p}=\\\\vec{0}\\\\) |\\n| Sink | Point (no smearing) |\\n| Gauge smearing | Stout (1 step, \\\\(\\\\rho=0.125\\\\), 4-dim), on a copy |\\n| Diagram | Connected only (disconnected OZI-suppressed) |\\n| Output | Plain text, one value per time slice |\\n\",\n  \"citations\": []\n}\n```"
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": [
+          {
+            "tool_name": "web_search",
+            "tool_args": {
+              "query": "multigrid solver heavy quark charm lattice QCD ineffective convergence problem",
+              "top_k": 5
+            },
+            "tool_result": {
+              "error": "HTTP Error 400: Bad Request",
+              "source": "serper"
+            }
+          },
+          {
+            "tool_name": "web_search",
+            "tool_args": {
+              "query": "charmonium eta_c point source lattice QCD effective mass plateau",
+              "top_k": 5
+            },
+            "tool_result": {
+              "error": "HTTP Error 400: Bad Request",
+              "source": "serper"
+            }
+          },
+          {
+            "tool_name": "web_search",
+            "tool_args": {
+              "query": "lattice QCD multigrid solver heavy quark mass convergence CG",
+              "top_k": 5
+            },
+            "tool_result": {
+              "error": "HTTP Error 400: Bad Request",
+              "source": "serper"
+            }
+          },
+          {
+            "tool_name": "web_search",
+            "tool_args": {
+              "query": "charmonium point source lattice QCD correlator ground state overlap",
+              "top_k": 5
+            },
+            "tool_result": {
+              "error": "HTTP Error 400: Bad Request",
+              "source": "serper"
+            }
+          },
+          {
+            "tool_name": "web_search",
+            "tool_args": {
+              "query": "multigrid preconditioner heavy quark charm mass lattice QCD",
+              "top_k": 5
+            },
+            "tool_result": {
+              "error": "HTTP Error 400: Bad Request",
+              "source": "serper"
+            }
+          },
+          {
+            "tool_name": "web_search",
+            "tool_args": {
+              "query": "lattice QCD multigrid charm quark",
+              "top_k": 3
+            },
+            "tool_result": {
+              "error": "HTTP Error 400: Bad Request",
+              "source": "serper"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "executor": {
+    "version": 1,
+    "bundle": {
+      "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_4/executor_v1/main.py",
+      "test_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_4/executor_v1/submit_test.sh",
+      "full_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_4/executor_v1/submit_full.sh",
+      "static_analysis_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_4/executor_v1/static_analysis.json",
+      "critique_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_4/executor_v1/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "Rewrite failed: executor model output missing required field: main_program. Using previous valid bundle.",
+        "errors": [],
+        "warnings": [
+          "Multigrid solver with tolerance 1e-12 for charm quark (m_c=0.4159) may converge slowly; BiCGStab could be faster at this mass, though the plan explicitly chose multigrid.",
+          "The script processes only one configuration per run; for production spectroscopy many more configs are needed, and the full-submission bug (above) must be fixed for the array to function."
+        ],
+        "notes": "The einsum section carries the `# FROM generate_einsum (meson_2pt)` watermark and is therefore trusted. All PyQUDA API calls (init, getClover, useGauge, invertPropagator, gatherLattice, arrayAsNumpy with backend=) follow the reference patterns correctly. Code style is a clean flat script with hardcoded parameters — exactly as required."
+      }
+    },
+    "critique": {
+      "summary": "Rewrite failed: executor model output missing required field: main_program. Using previous valid bundle.",
+      "errors": [],
+      "warnings": [
+        "Multigrid solver with tolerance 1e-12 for charm quark (m_c=0.4159) may converge slowly; BiCGStab could be faster at this mass, though the plan explicitly chose multigrid.",
+        "The script processes only one configuration per run; for production spectroscopy many more configs are needed, and the full-submission bug (above) must be fixed for the array to function."
+      ],
+      "notes": "The einsum section carries the `# FROM generate_einsum (meson_2pt)` watermark and is therefore trusted. All PyQUDA API calls (init, getClover, useGauge, invertPropagator, gatherLattice, arrayAsNumpy with backend=) follow the reference patterns correctly. Code style is a clean flat script with hardcoded parameters — exactly as required."
+    },
+    "mode": "generate_only",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_4/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 116515330",
+      "stderr": "",
+      "job_id": "116515330"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "116515330",
+      "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_4/executor_v1/test_116515330.out",
+      "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_4/executor_v1/test_116515330.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 1.933e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.024 secs ( 72.196%)\n        total missing         =     0.009 secs ( 27.804%)\n\n             invertQuda Total time =     3.546 secs\n                     init     =     0.097 secs (  2.731%),\t with     1206 calls at 8.028e+01 us per call\n                 preamble     =     0.000 secs (  0.001%),\t with       48 calls at 5.208e-01 us per call\n                  compute     =     1.589 secs ( 44.811%),\t with       62 calls at 2.563e+04 us per call\n                 epilogue     =     0.067 secs (  1.878%),\t with       48 calls at 1.388e+03 us per call\n                     free     =     0.000 secs (  0.005%),\t with      249 calls at 7.550e-01 us per call\n        total accounted       =     1.752 secs ( 49.427%)\n        total missing         =     1.793 secs ( 50.573%)\n\n     invertMultiSrcQuda Total time =     1.453 secs\n                     init     =     0.017 secs (  1.166%),\t with     2131 calls at 7.949e+00 us per call\n                 preamble     =     0.165 secs ( 11.387%),\t with      337 calls at 4.909e+02 us per call\n                  compute     =     1.216 secs ( 83.713%),\t with     2825 calls at 4.306e+02 us per call\n                 epilogue     =     0.029 secs (  2.004%),\t with       96 calls at 3.033e+02 us per call\n                     free     =     0.000 secs (  0.018%),\t with      497 calls at 5.292e-01 us per call\n                    eigen     =     0.001 secs (  0.103%),\t with      216 calls at 6.921e+00 us per call\n        total accounted       =     1.430 secs ( 98.391%)\n        total missing         =     0.023 secs (  1.609%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.102 secs\n                     init     =     0.001 secs (  1.137%),\t with        2 calls at 5.820e+02 us per call\n                  compute     =     0.006 secs (  5.899%),\t with        1 calls at 6.039e+03 us per call\n                    comms     =     0.056 secs ( 54.540%),\t with        1 calls at 5.584e+04 us per call\n                     free     =     0.000 secs (  0.002%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.063 secs ( 61.578%)\n        total missing         =     0.039 secs ( 38.422%)\n\n                endQuda Total time =     0.021 secs\n                     free     =     0.000 secs (  0.080%),\t with       11 calls at 1.545e+00 us per call\n        total accounted       =     0.000 secs (  0.080%)\n        total missing         =     0.021 secs ( 99.920%)\n\n       initQuda-endQuda Total time =    11.153 secs\n\n                   QUDA Total time =     9.820 secs\n                 download     =     0.063 secs (  0.640%),\t with        3 calls at 2.093e+04 us per call\n                   upload     =     0.002 secs (  0.021%),\t with        1 calls at 2.081e+03 us per call\n                     init     =     4.701 secs ( 47.872%),\t with     3374 calls at 1.393e+03 us per call\n                 preamble     =     0.166 secs (  1.686%),\t with      385 calls at 4.299e+02 us per call\n                  compute     =     2.833 secs ( 28.855%),\t with     2898 calls at 9.777e+02 us per call\n                    comms     =     0.061 secs (  0.617%),\t with        3 calls at 2.021e+04 us per call\n                 epilogue     =     0.096 secs (  0.975%),\t with      144 calls at 6.648e+02 us per call\n                     free     =     0.000 secs (  0.005%),\t with      764 calls at 6.361e-01 us per call\n                    eigen     =     0.001 secs (  0.015%),\t with      216 calls at 6.921e+00 us per call\n        total accounted       =     7.923 secs ( 80.685%)\n        total missing         =     1.897 secs ( 19.315%)\n\nDevice memory used = 3319.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 116515330 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "116515330",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "116515330",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "116515330|COMPLETED|0:0\n116515330.batch|COMPLETED|0:0\n116515330.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u tangmen",
+      "returncode": 0,
+      "stderr": "",
+      "user": "tangmen",
+      "job_count": 0,
+      "job_found": false,
+      "submitted_job_id": "116515330",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+        "stderr": ""
+      },
+      "squeue_jobs": [],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_4/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_4/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_4/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 116515330",
+          "stderr": "",
+          "job_id": "116515330"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "116515330",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_4/executor_v1/test_116515330.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_4/executor_v1/test_116515330.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 1.933e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.024 secs ( 72.196%)\n        total missing         =     0.009 secs ( 27.804%)\n\n             invertQuda Total time =     3.546 secs\n                     init     =     0.097 secs (  2.731%),\t with     1206 calls at 8.028e+01 us per call\n                 preamble     =     0.000 secs (  0.001%),\t with       48 calls at 5.208e-01 us per call\n                  compute     =     1.589 secs ( 44.811%),\t with       62 calls at 2.563e+04 us per call\n                 epilogue     =     0.067 secs (  1.878%),\t with       48 calls at 1.388e+03 us per call\n                     free     =     0.000 secs (  0.005%),\t with      249 calls at 7.550e-01 us per call\n        total accounted       =     1.752 secs ( 49.427%)\n        total missing         =     1.793 secs ( 50.573%)\n\n     invertMultiSrcQuda Total time =     1.453 secs\n                     init     =     0.017 secs (  1.166%),\t with     2131 calls at 7.949e+00 us per call\n                 preamble     =     0.165 secs ( 11.387%),\t with      337 calls at 4.909e+02 us per call\n                  compute     =     1.216 secs ( 83.713%),\t with     2825 calls at 4.306e+02 us per call\n                 epilogue     =     0.029 secs (  2.004%),\t with       96 calls at 3.033e+02 us per call\n                     free     =     0.000 secs (  0.018%),\t with      497 calls at 5.292e-01 us per call\n                    eigen     =     0.001 secs (  0.103%),\t with      216 calls at 6.921e+00 us per call\n        total accounted       =     1.430 secs ( 98.391%)\n        total missing         =     0.023 secs (  1.609%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.102 secs\n                     init     =     0.001 secs (  1.137%),\t with        2 calls at 5.820e+02 us per call\n                  compute     =     0.006 secs (  5.899%),\t with        1 calls at 6.039e+03 us per call\n                    comms     =     0.056 secs ( 54.540%),\t with        1 calls at 5.584e+04 us per call\n                     free     =     0.000 secs (  0.002%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.063 secs ( 61.578%)\n        total missing         =     0.039 secs ( 38.422%)\n\n                endQuda Total time =     0.021 secs\n                     free     =     0.000 secs (  0.080%),\t with       11 calls at 1.545e+00 us per call\n        total accounted       =     0.000 secs (  0.080%)\n        total missing         =     0.021 secs ( 99.920%)\n\n       initQuda-endQuda Total time =    11.153 secs\n\n                   QUDA Total time =     9.820 secs\n                 download     =     0.063 secs (  0.640%),\t with        3 calls at 2.093e+04 us per call\n                   upload     =     0.002 secs (  0.021%),\t with        1 calls at 2.081e+03 us per call\n                     init     =     4.701 secs ( 47.872%),\t with     3374 calls at 1.393e+03 us per call\n                 preamble     =     0.166 secs (  1.686%),\t with      385 calls at 4.299e+02 us per call\n                  compute     =     2.833 secs ( 28.855%),\t with     2898 calls at 9.777e+02 us per call\n                    comms     =     0.061 secs (  0.617%),\t with        3 calls at 2.021e+04 us per call\n                 epilogue     =     0.096 secs (  0.975%),\t with      144 calls at 6.648e+02 us per call\n                     free     =     0.000 secs (  0.005%),\t with      764 calls at 6.361e-01 us per call\n                    eigen     =     0.001 secs (  0.015%),\t with      216 calls at 6.921e+00 us per call\n        total accounted       =     7.923 secs ( 80.685%)\n        total missing         =     1.897 secs ( 19.315%)\n\nDevice memory used = 3319.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 116515330 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "116515330",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "116515330",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "116515330|COMPLETED|0:0\n116515330.batch|COMPLETED|0:0\n116515330.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "116515330",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_4/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_4/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-07-06T04:47:44.140597",
+  "status": "completed"
+}

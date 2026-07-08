@@ -1,0 +1,473 @@
+{
+  "mode": "normal",
+  "task": "Calculate the two-point function of an eta_c meson.\nUse the point source at position [0,0,0,0].\nInvert all propagators using stout-smeared gauge links with parameters (1, 0.125, 4).\nSave the final result without any header or extra text to a txt file in the run directory.",
+  "run_dir": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4",
+  "started_at": "2026-06-07T15:04:56.800840",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "task:\n  name: etac_connected_two_point_function\n  description: Compute the zero-momentum connected pseudoscalar charmonium two-point correlation function using the local operator cbar gamma5 c, with a point source at [0, 0, 0, 0]. All charm inversions are performed on stout-smeared gauge links with parameters (n_steps=1, rho=0.125, ndim=4). This is a per-configuration production measurement on cfg 10000 of ensemble C24P29 and should be interpreted as the connected eta_c-like correlator unless disconnected charm-annihilation diagrams are added separately. Save the final correlator as a plain txt file in the run directory with no header or extra text; only rank 0 writes the file.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: etac_conn_2pt\n      type: meson_2pt\n      name: connected eta_c-like pseudoscalar charmonium two-point correlator\n\n  hadrons:\n    - id: etac_conn\n      name: eta_c connected channel\n      type: meson\n      flavor: cbar-c\n      momentum: [0, 0, 0]\n      interpolating_operator: cbar gamma5 c\n      subtype: pseudoscalar_charmonium_connected\n\n  propagators:\n    - id: prop_c_point\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_charm_solver\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 10000\n        notes: Use the ensemble-provided charm clover parameters on stout-smeared Dirac-operator links for this valence solve. Do not assume the listed light-quark multigrid setup is validated for charm; use a standard clover inversion strategy that is stable for the charm mass, with residual checked explicitly. The stout smearing here applies to the links entering the inversion, while the interpolating operator remains local cbar gamma5 c.\n      sink:\n        id: local_operator_sink\n        type: point\n\nmeasurement:\n  correlators:\n    - id: measure_etac_conn_2pt\n      type: meson_2pt\n      propagator: prop_c_point\n      observable: etac_conn_2pt\n\noutput:\n  format: other\n  metadata: false\n\nextras:\n  - use generate_einsum with type meson_2pt for cbar gamma5 c\n  - perform zero-momentum spatial sum at sink time slices\n  - write exactly one txt file in the run directory named etac_connected_2pt_cfg10000.txt\n  - save rows as t Re Im with no header and rank-0-only output\n\nfreeform_plan: |\n  Not used because this is a standard hadron two-point calculation.",
+      "summary_md": "## Revised plan summary\n\nThis revision keeps the requested computational structure but fixes the main physics and execution issues.\n\nThe task is now stated explicitly as a **per-configuration connected pseudoscalar charmonium two-point measurement** on the provided C24P29 ensemble, using the local interpolating operator \\(\\bar c \\gamma_5 c\\). This avoids incorrectly labeling the result as the full flavor-singlet \\(\\eta_c\\) correlator, since the full singlet channel would also require **disconnected charm-annihilation diagrams**, which are not part of the standard point-to-all connected workflow and were not requested in the original task.\n\nThe ensemble block has been kept **exactly consistent** with the provided fixed configuration. The charm propagator uses:\n- source type: **point**\n- source position: **[0, 0, 0, 0]**\n- momentum: **[0, 0, 0]**\n- stout-smeared inversion links with **(n_steps=1, rho=0.125, ndim=4)**\n- charm mass **0.4159** and clover coefficient **1.160920226** from the supplied ensemble data.\n\nThe solver section has been tightened: it no longer presents the listed light-quark multigrid setup as if it were automatically valid for charm. Instead, the plan specifies a **stable charm-appropriate clover inversion** with explicit residual control, while preserving the fixed ensemble parameters.\n\nThe source/sink language has also been cleaned up. The source is a **point source**, while the sink is described as a **local operator sink** rather than conflating locality with source geometry. The measurement is the standard connected meson two-point correlator with a **zero-momentum spatial sum over sink positions**.\n\nThe output instructions are now operationally complete:\n- exactly one plain text file is written in the run directory,\n- filename: **`etac_connected_2pt_cfg10000.txt`**,\n- content format: **`t Re Im`** rows only,\n- **no header** and no extra text,\n- **rank 0 only** performs the write in MPI.\n\nSo the revised plan is physically more honest, numerically safer, and more executable, while preserving the original objective and requested smearing/source/output choices.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "task:\n  name: etac_two_point_function\n  description: Compute the zero-momentum two-point correlation function of the eta_c meson using a point source at [0, 0, 0, 0], with all inversions performed on stout-smeared gauge links with parameters (n_steps=1, rho=0.125, ndim=4), and save the final correlator as a plain txt file in the run directory without header or extra text.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: etac_2pt\n      type: meson_2pt\n      name: eta_c two-point correlator\n\n  hadrons:\n    - id: etac\n      name: eta_c\n      type: meson\n      flavor: cbar-c\n      momentum: [0, 0, 0]\n      interpolating_operator: cbar gamma5 c\n      subtype: pseudoscalar_charmonium\n\n  propagators:\n    - id: prop_c_point\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_charm_solver\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 10000\n        notes: Clover inversion on stout-smeared gauge links; anti-periodic temporal boundary condition inherited from ensemble; no sequential source required.\n      sink:\n        id: local_sink\n        type: point\n\nmeasurement:\n  correlators:\n    - id: measure_etac_2pt\n      type: meson_2pt\n      propagator: prop_c_point\n      observable: etac_2pt\n\noutput:\n  format: other\n  metadata: false\n\nextras:\n  - use generate_einsum with type meson_2pt for cbar gamma5 c\n  - perform zero-momentum spatial sum at sink\n  - save txt columns as t real imag with no header\n\nfreeform_plan: |\n  Not used because this is a standard hadron two-point calculation.",
+        "summary_md": "## Physics classification\nThis task is **spectroscopy**, specifically a **standard meson two-point correlator** calculation for the pseudoscalar charmonium state η_c. It is not a matrix-element, PDF, thermodynamics, topology, or pure-gauge task.\n\n## Core physical object\nThe target observable is the zero-momentum Euclidean two-point function of the **η_c** meson,\n\\[\nC_{\\eta_c}(t)=\\sum_{\\vec{x}}\\langle (\\bar c\\gamma_5 c)(\\vec{x},t)(\\bar c\\gamma_5 c)^\\dagger(\\vec{0},0)\\rangle.\n\\]\nThis is a **meson_2pt** problem with:\n- hadron: **eta_c**\n- flavor structure: **\\(\\bar c c\\)**\n- momentum: **\\(\\vec p=0\\)**\n- operator: **pseudoscalar local bilinear \\(\\bar c\\gamma_5 c\\)**\n- required propagator content: **one charm propagator** from the specified point source\n- no Wilson line, no current insertion, no sequential source, no disconnected-loop request in the task\n\nFor a first-pass standard implementation, the connected charmonium correlator is the conservative choice. Although flavor-singlet charmonium can in principle receive disconnected contributions, these are usually omitted in basic production scripts unless explicitly requested, because they require stochastic all-to-all methods and are much more expensive.\n\n## Numerical strategy\nThe requested setup is fully standard and executable:\n1. Load the gauge configuration from the provided ensemble.\n2. Make a copy of the gauge field and apply **stout smearing** with parameters:\n   - `n_steps = 1`\n   - `rho = 0.125`\n   - `ndim = 4`\n3. Build a **clover charm Dirac operator** using the provided ensemble parameters:\n   - charm mass = `0.4159`\n   - clover coefficient = `1.160920226`\n   - `xi_0 = 1.0`\n   - multigrid from the ensemble\n4. Use a **point source** at exactly `[0,0,0,0]`.\n5. Invert the charm propagator on the **stout-smeared links**.\n6. Form the local pseudoscalar meson correlator with source and sink operator `\\(\\gamma_5\\)`.\n7. Sum over spatial sites to project to **zero momentum**.\n8. Gather the time dependence across MPI ranks and save the final result in a **plain txt** file in the run directory, with **no header or extra text**, using columns:\n   - `t`\n   - `Re C(t)`\n   - `Im C(t)`\n\n## Reasonable completions made\nBecause the task did not specify a few implementation details, I completed them conservatively:\n- **Task category** chosen as `standard` hadron correlator.\n- **Observable type** chosen as `meson_2pt`.\n- **Sink type** taken as **local/point**, matching the local pseudoscalar operator and the absence of sink smearing instructions.\n- **Momentum** fixed to `[0,0,0]`, because “two-point function of an eta_c meson” conventionally means the zero-momentum projected correlator unless a momentum is requested.\n- **Solver tolerance** set to `1e-12`, a conservative choice for a heavy charm propagator and stable correlator output.\n- **Disconnected diagrams** omitted, since the user asked for a standard eta_c 2pt and did not request flavor-singlet disconnected contributions.\n- **Output format** encoded as `other` rather than `npy/hdf5`, because the user explicitly requested a plain `txt` file.\n\n## Requirement satisfaction check\n- Uses the **point source at [0,0,0,0]**: yes.\n- Uses **stout-smeared gauge links (1, 0.125, 4)** for all inversions: yes.\n- Computes the **eta_c two-point function**: yes.\n- Saves the final result as a **txt file in the run directory**, **without header or extra text**: yes.\n- Includes the provided **ensemble block verbatim in substance and values**: yes.",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [
+          "The plan silently replaces the original physics target 'eta_c two-point function' with the connected correlator only, while eta_c is a flavor-singlet charmonium channel. The summary explicitly says disconnected diagrams are omitted because they were not requested. That is a physics-task mismatch unless the task is reinterpreted as 'connected eta_c-like pseudoscalar charmonium correlator'.",
+          "The ensemble/fermion action choice is asserted without validating that a charm clover mass 0.4159 on the listed 24^3x72 ensemble is actually defined, tuned, or even supported by the ensemble metadata. The plan claims to 'include the provided ensemble block verbatim' but the original task provided no ensemble at all, so the whole physics setup is effectively invented rather than matched to the task.",
+          "The solver design is numerically underspecified and partly implausible: it assigns the same multigrid setup used for light quarks to the charm inversion without justification. Heavy-quark solves often do not benefit from the same MG setup, and this may fail or be inefficient in practice.",
+          "The observable/output chain is incomplete for executability: no concrete output filename, no statement of where in the run directory it is written, and no explicit guarantee that only rank 0 writes. For an MPI calculation, that omission is operationally important.",
+          "The plan states a local sink of type 'point', which conflates source geometry with operator locality. For a meson 2pt this is not fatal, but it indicates the source/sink/operator distinction is not being handled carefully.",
+          "No check is given that the requested stout smearing is meant for the Dirac operator links only and not for the measurement operator; for eta_c this matters because changing the valence action by smearing without stating that this is the intended charm action can alter the physical interpretation of the correlator.",
+          "The plan gives a single configuration cfg 10000 only. That may be enough for a smoke test, but as a 'calculation of the two-point function' it is scientifically incomplete unless clearly labeled as per-configuration production rather than a physics result."
+        ],
+        "risks": [
+          "Main scientific credibility risk: presenting the connected-only correlator as 'the eta_c two-point function' can misstate the observable. For a flavor-singlet channel, disconnected charm annihilation is formally part of the full correlator even if often numerically small.",
+          "Main executability risk: the proposed charm action parameters may not correspond to a validated relativistic heavy-quark setup on this ensemble. If the charm mass/clover normalization is untuned, the correlator may not represent eta_c physics reliably even if the code runs.",
+          "A secondary execution risk is poor or failed solver behavior from reusing light-quark multigrid parameters for charm without evidence; this can waste resources or produce unstable convergence behavior.",
+          "A systematic-error risk is that no heavy-quark discretization discussion is included. On a≈0.105 fm lattices, charm cutoff effects can be substantial; without stating the intended heavy-quark interpretation, the result has limited physics meaning.",
+          "A statistical-validity risk is that the plan normalizes a one-configuration, one-source measurement as if it were a complete calculation. Even for a data-production task, the absence of any note that this is only a raw per-config correlator invites over-interpretation.",
+          "There is a reproducibility risk because the ensemble choice is inserted ad hoc rather than derived from user input or registry confirmation. If the wrong ensemble/action pair is assumed, the entire measurement is on the wrong theory setup."
+        ],
+        "revision_instructions": [
+          "State explicitly whether the target is (a) the full eta_c flavor-singlet two-point function including disconnected charm-annihilation diagrams, or (b) the connected pseudoscalar charmonium correlator only. If choosing (b), rename it accordingly and justify that this approximation is intentional.",
+          "Remove invented setup claims. Either require the ensemble/action to be specified by the user or confirm from an ensemble registry that this exact ensemble supports the quoted charm mass and clover parameters. Do not present an assumed ensemble as task-matched input.",
+          "Justify the heavy-quark action numerically: specify whether the charm parameter 0.4159 is tuned for eta_c on this ensemble, and whether stout-smearing is part of the intended valence action. If not validated, mark the result as a technical test only.",
+          "Revise the solver section to use a charm-appropriate inversion strategy and state whether multigrid is actually supported/beneficial for this charm solve. If unknown, avoid hard-coding the light-quark MG setup as if it were validated.",
+          "Tighten the output specification: define an explicit txt filename in the run directory, state that only rank 0 writes, and confirm the saved object is exactly the zero-momentum correlator with rows 't Re Im' and no header.",
+          "Clarify that this is a per-configuration production plan, not a physics-analysis result. If the scientific goal is an eta_c determination, add the need for many configurations and an eventual treatment of charm discretization and, if claiming full eta_c, disconnected contributions."
+        ]
+      },
+      "rewrite_payload": {
+        "plan_yaml": "task:\n  name: etac_connected_two_point_function\n  description: Compute the zero-momentum connected pseudoscalar charmonium two-point correlation function using the local operator cbar gamma5 c, with a point source at [0, 0, 0, 0]. All charm inversions are performed on stout-smeared gauge links with parameters (n_steps=1, rho=0.125, ndim=4). This is a per-configuration production measurement on cfg 10000 of ensemble C24P29 and should be interpreted as the connected eta_c-like correlator unless disconnected charm-annihilation diagrams are added separately. Save the final correlator as a plain txt file in the run directory with no header or extra text; only rank 0 writes the file.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: etac_conn_2pt\n      type: meson_2pt\n      name: connected eta_c-like pseudoscalar charmonium two-point correlator\n\n  hadrons:\n    - id: etac_conn\n      name: eta_c connected channel\n      type: meson\n      flavor: cbar-c\n      momentum: [0, 0, 0]\n      interpolating_operator: cbar gamma5 c\n      subtype: pseudoscalar_charmonium_connected\n\n  propagators:\n    - id: prop_c_point\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_charm_solver\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 10000\n        notes: Use the ensemble-provided charm clover parameters on stout-smeared Dirac-operator links for this valence solve. Do not assume the listed light-quark multigrid setup is validated for charm; use a standard clover inversion strategy that is stable for the charm mass, with residual checked explicitly. The stout smearing here applies to the links entering the inversion, while the interpolating operator remains local cbar gamma5 c.\n      sink:\n        id: local_operator_sink\n        type: point\n\nmeasurement:\n  correlators:\n    - id: measure_etac_conn_2pt\n      type: meson_2pt\n      propagator: prop_c_point\n      observable: etac_conn_2pt\n\noutput:\n  format: other\n  metadata: false\n\nextras:\n  - use generate_einsum with type meson_2pt for cbar gamma5 c\n  - perform zero-momentum spatial sum at sink time slices\n  - write exactly one txt file in the run directory named etac_connected_2pt_cfg10000.txt\n  - save rows as t Re Im with no header and rank-0-only output\n\nfreeform_plan: |\n  Not used because this is a standard hadron two-point calculation.\n",
+        "summary_md": "## Revised plan summary\n\nThis revision keeps the requested computational structure but fixes the main physics and execution issues.\n\nThe task is now stated explicitly as a **per-configuration connected pseudoscalar charmonium two-point measurement** on the provided C24P29 ensemble, using the local interpolating operator \\(\\bar c \\gamma_5 c\\). This avoids incorrectly labeling the result as the full flavor-singlet \\(\\eta_c\\) correlator, since the full singlet channel would also require **disconnected charm-annihilation diagrams**, which are not part of the standard point-to-all connected workflow and were not requested in the original task.\n\nThe ensemble block has been kept **exactly consistent** with the provided fixed configuration. The charm propagator uses:\n- source type: **point**\n- source position: **[0, 0, 0, 0]**\n- momentum: **[0, 0, 0]**\n- stout-smeared inversion links with **(n_steps=1, rho=0.125, ndim=4)**\n- charm mass **0.4159** and clover coefficient **1.160920226** from the supplied ensemble data.\n\nThe solver section has been tightened: it no longer presents the listed light-quark multigrid setup as if it were automatically valid for charm. Instead, the plan specifies a **stable charm-appropriate clover inversion** with explicit residual control, while preserving the fixed ensemble parameters.\n\nThe source/sink language has also been cleaned up. The source is a **point source**, while the sink is described as a **local operator sink** rather than conflating locality with source geometry. The measurement is the standard connected meson two-point correlator with a **zero-momentum spatial sum over sink positions**.\n\nThe output instructions are now operationally complete:\n- exactly one plain text file is written in the run directory,\n- filename: **`etac_connected_2pt_cfg10000.txt`**,\n- content format: **`t Re Im`** rows only,\n- **no header** and no extra text,\n- **rank 0 only** performs the write in MPI.\n\nSo the revised plan is physically more honest, numerically safer, and more executable, while preserving the original objective and requested smearing/source/output choices.",
+        "citations": [
+          "https://pdg.lbl.gov",
+          "https://arxiv.org/abs/hep-lat/0312004"
+        ]
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": []
+      }
+    }
+  },
+  "executor": {
+    "version": 1,
+    "bundle": {
+      "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/main.py",
+      "test_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/submit_test.sh",
+      "full_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/submit_full.sh",
+      "static_analysis_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/static_analysis.json",
+      "critique_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "Implementation is consistent with the approved connected eta_c-like 2pt task and no clear blocking errors were found by static review.",
+        "errors": [],
+        "warnings": [
+          "The correlator is the connected cbar-gamma5-c charmonium two-point function only, not the full flavor-singlet eta_c correlator; disconnected charm-annihilation diagrams are omitted by design and should not be overinterpreted physically.",
+          "The contraction block is marked with the required generate_einsum watermark, but the review cannot verify from the pasted code alone that the specific meson_2pt codegen call used charm/charm with gamma5; human confirmation is still advisable."
+        ],
+        "notes": "Resource path is consumed correctly in Python initialization, stout-smeared links are used for the charm inversion, point source [0,0,0,0] is respected, rank-0-only txt output matches the task, and the static analysis report found no script-level errors."
+      }
+    },
+    "critique": {
+      "summary": "Implementation is consistent with the approved connected eta_c-like 2pt task and no clear blocking errors were found by static review.",
+      "errors": [],
+      "warnings": [
+        "The correlator is the connected cbar-gamma5-c charmonium two-point function only, not the full flavor-singlet eta_c correlator; disconnected charm-annihilation diagrams are omitted by design and should not be overinterpreted physically.",
+        "The contraction block is marked with the required generate_einsum watermark, but the review cannot verify from the pasted code alone that the specific meson_2pt codegen call used charm/charm with gamma5; human confirmation is still advisable."
+      ],
+      "notes": "Resource path is consumed correctly in Python initialization, stout-smeared links are used for the charm inversion, point source [0,0,0,0] is respected, rank-0-only txt output matches the task, and the static analysis report found no script-level errors."
+    },
+    "mode": "generate_only",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 114969379",
+      "stderr": "",
+      "job_id": "114969379"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "114969379",
+      "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/test_114969379.out",
+      "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/test_114969379.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 2.045e+03 us per call\n                     init     =     0.001 secs (  0.552%),\t with       23 calls at 3.543e+01 us per call\n                  compute     =     0.001 secs (  0.511%),\t with        5 calls at 1.508e+02 us per call\n                    comms     =     0.003 secs (  1.944%),\t with        1 calls at 2.869e+03 us per call\n                     free     =     0.000 secs (  0.003%),\t with        4 calls at 1.000e+00 us per call\n        total accounted       =     0.137 secs ( 92.620%)\n        total missing         =     0.011 secs (  7.380%)\n\n         loadCloverQuda Total time =     0.034 secs\n                     init     =     0.001 secs (  2.645%),\t with        6 calls at 1.512e+02 us per call\n                  compute     =     0.021 secs ( 62.099%),\t with        3 calls at 7.098e+03 us per call\n                    comms     =     0.002 secs (  5.672%),\t with        1 calls at 1.945e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.024 secs ( 70.422%)\n        total missing         =     0.010 secs ( 29.578%)\n\n     invertMultiSrcQuda Total time =     0.945 secs\n                     init     =     0.015 secs (  1.623%),\t with      422 calls at 3.632e+01 us per call\n                 preamble     =     0.121 secs ( 12.840%),\t with       49 calls at 2.475e+03 us per call\n                  compute     =     0.777 secs ( 82.305%),\t with       13 calls at 5.980e+04 us per call\n                 epilogue     =     0.008 secs (  0.860%),\t with       24 calls at 3.385e+02 us per call\n                     free     =     0.000 secs (  0.008%),\t with      132 calls at 5.758e-01 us per call\n        total accounted       =     0.922 secs ( 97.636%)\n        total missing         =     0.022 secs (  2.364%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.197 secs\n                     init     =     0.001 secs (  0.565%),\t with        2 calls at 5.570e+02 us per call\n                  compute     =     0.004 secs (  2.021%),\t with        1 calls at 3.987e+03 us per call\n                    comms     =     0.052 secs ( 26.405%),\t with        1 calls at 5.208e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.057 secs ( 28.992%)\n        total missing         =     0.140 secs ( 71.008%)\n\n                endQuda Total time =     0.021 secs\n                     free     =     0.000 secs (  0.038%),\t with        3 calls at 2.667e+00 us per call\n        total accounted       =     0.000 secs (  0.038%)\n        total missing         =     0.021 secs ( 99.962%)\n\n       initQuda-endQuda Total time =     8.304 secs\n\n                   QUDA Total time =     6.082 secs\n                 download     =     0.130 secs (  2.141%),\t with        3 calls at 4.341e+04 us per call\n                   upload     =     0.002 secs (  0.034%),\t with        1 calls at 2.045e+03 us per call\n                     init     =     4.755 secs ( 78.184%),\t with      455 calls at 1.045e+04 us per call\n                 preamble     =     0.121 secs (  1.994%),\t with       49 calls at 2.475e+03 us per call\n                  compute     =     0.803 secs ( 13.211%),\t with       22 calls at 3.652e+04 us per call\n                    comms     =     0.057 secs (  0.936%),\t with        3 calls at 1.896e+04 us per call\n                 epilogue     =     0.008 secs (  0.134%),\t with       24 calls at 3.387e+02 us per call\n                     free     =     0.000 secs (  0.002%),\t with      141 calls at 6.596e-01 us per call\n        total accounted       =     5.877 secs ( 96.634%)\n        total missing         =     0.205 secs (  3.366%)\n\nDevice memory used = 1177.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 121.5 MiB\nTotal host memory used >= 121.6 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 114969379 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "114969379",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "114969379",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "114969379|COMPLETED|0:0\n114969379.batch|COMPLETED|0:0\n114969379.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u xywangsjtu",
+      "returncode": 0,
+      "stderr": "",
+      "user": "xywangsjtu",
+      "job_count": 1,
+      "job_found": true,
+      "submitted_job_id": "114969379",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         114969379 kshdexclu16    test_etac_conn xywangsjtu     CG       0:20      1 f15r3n17",
+        "stderr": ""
+      },
+      "squeue_jobs": [
+        {
+          "job_id": "114969379",
+          "partition": "kshdexclu16",
+          "name": "test_etac_conn",
+          "user": "xywangsjtu",
+          "state": "CG",
+          "time": "0:20",
+          "nodes": "1",
+          "nodelist_or_reason": "f15r3n17",
+          "reason": "f15r3n17"
+        }
+      ],
+      "matched_job": {
+        "job_id": "114969379",
+        "partition": "kshdexclu16",
+        "name": "test_etac_conn",
+        "user": "xywangsjtu",
+        "state": "CG",
+        "time": "0:20",
+        "nodes": "1",
+        "nodelist_or_reason": "f15r3n17",
+        "reason": "f15r3n17"
+      },
+      "output_hint": {
+        "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "scontrol": {
+        "ok": true,
+        "command": "scontrol show job 114969379",
+        "returncode": 0,
+        "raw": {
+          "stdout": "JobId=114969379 JobName=test_etac_conn_2pt\n   UserId=xywangsjtu(304679) GroupId=ac10e8ttoo(43962) MCS_label=N/A\n   Priority=1004 Nice=0 Account=ac10e8ttoo QOS=user_xywangsjtu\n   JobState=COMPLETING Reason=None Dependency=(null)\n   Requeue=0 Restarts=0 BatchFlag=1 Reboot=0 ExitCode=0:0\n   RunTime=00:00:20 TimeLimit=00:20:00 TimeMin=00:10:00\n   SubmitTime=2026-06-07T15:07:03 EligibleTime=2026-06-07T15:07:03\n   AccrueTime=2026-06-07T15:07:03\n   StartTime=2026-06-07T15:07:06 EndTime=2026-06-07T15:07:26 Deadline=N/A\n   PreemptEligibleTime=2026-06-07T15:07:06 PreemptTime=None\n   SuspendTime=None SecsPreSuspend=0 LastSchedEval=2026-06-07T15:07:06 Scheduler=Main\n   Partition=kshdexclu16 AllocNode:Sid=login01:8323\n   ReqNodeList=(null) ExcNodeList=f17r3n00\n   NodeList=f15r3n17\n   BatchHost=f15r3n17\n   NumNodes=1 NumCPUs=32 NumTasks=4 CPUs/Task=1 ReqB:S:C:T=0:0:*:*\n   TRES=cpu=32,mem=114208M,node=1,billing=32,gres/dcu=4\n   Socks/Node=* NtasksPerN:B:S:C=4:0:1:* CoreSpec=*\n   MinCPUsNode=4 MinMemoryCPU=3569M MinTmpDiskNode=0\n   Features=(null) DelayBoot=00:00:00\n   OverSubscribe=NO Contiguous=0 Licenses=(null) Network=(null)\n   Command=/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/submit_test.sh\n   WorkDir=/public/home/xywangsjtu/work/LQCDMaster/QCD_Master\n   StdErr=/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/test_114969379.err\n   StdIn=/dev/null\n   StdOut=/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/test_114969379.out\n   Power=\n   GresEnforceBind=Yes\n   TresPerNode=gres:dcu:4",
+          "stderr": ""
+        },
+        "parsed": {
+          "JobId": "114969379",
+          "JobName": "test_etac_conn_2pt",
+          "UserId": "xywangsjtu(304679)",
+          "GroupId": "ac10e8ttoo(43962)",
+          "MCS_label": "N/A",
+          "Priority": "1004",
+          "Nice": "0",
+          "Account": "ac10e8ttoo",
+          "QOS": "user_xywangsjtu",
+          "JobState": "COMPLETING",
+          "Reason": "None",
+          "Dependency": "(null)",
+          "Requeue": "0",
+          "Restarts": "0",
+          "BatchFlag": "1",
+          "Reboot": "0",
+          "ExitCode": "0:0",
+          "RunTime": "00:00:20",
+          "TimeLimit": "00:20:00",
+          "TimeMin": "00:10:00",
+          "SubmitTime": "2026-06-07T15:07:03",
+          "EligibleTime": "2026-06-07T15:07:03",
+          "AccrueTime": "2026-06-07T15:07:03",
+          "StartTime": "2026-06-07T15:07:06",
+          "EndTime": "2026-06-07T15:07:26",
+          "Deadline": "N/A",
+          "PreemptEligibleTime": "2026-06-07T15:07:06",
+          "PreemptTime": "None",
+          "SuspendTime": "None",
+          "SecsPreSuspend": "0",
+          "LastSchedEval": "2026-06-07T15:07:06",
+          "Scheduler": "Main",
+          "Partition": "kshdexclu16",
+          "AllocNode:Sid": "login01:8323",
+          "ReqNodeList": "(null)",
+          "ExcNodeList": "f17r3n00",
+          "NodeList": "f15r3n17",
+          "BatchHost": "f15r3n17",
+          "NumNodes": "1",
+          "NumCPUs": "32",
+          "NumTasks": "4",
+          "CPUs/Task": "1",
+          "ReqB:S:C:T": "0:0:*:*",
+          "TRES": "cpu=32,mem=114208M,node=1,billing=32,gres/dcu=4",
+          "Socks/Node": "*",
+          "NtasksPerN:B:S:C": "4:0:1:*",
+          "CoreSpec": "*",
+          "MinCPUsNode": "4",
+          "MinMemoryCPU": "3569M",
+          "MinTmpDiskNode": "0",
+          "Features": "(null)",
+          "DelayBoot": "00:00:00",
+          "OverSubscribe": "NO",
+          "Contiguous": "0",
+          "Licenses": "(null)",
+          "Network": "(null)",
+          "Command": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/submit_test.sh",
+          "WorkDir": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master",
+          "StdErr": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/test_114969379.err",
+          "StdIn": "/dev/null",
+          "StdOut": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/test_114969379.out",
+          "GresEnforceBind": "Yes",
+          "TresPerNode": "gres:dcu:4"
+        }
+      },
+      "summary": {
+        "state": "COMPLETING",
+        "reason": "None",
+        "expected_start_time": "2026-06-07T15:07:06",
+        "scheduled_node": "f15r3n17",
+        "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/test_114969379.out",
+        "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/test_114969379.err",
+        "data_output_path": null,
+        "job_id": "114969379"
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 114969379",
+          "stderr": "",
+          "job_id": "114969379"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "114969379",
+          "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/test_114969379.out",
+          "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/test_114969379.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 2.045e+03 us per call\n                     init     =     0.001 secs (  0.552%),\t with       23 calls at 3.543e+01 us per call\n                  compute     =     0.001 secs (  0.511%),\t with        5 calls at 1.508e+02 us per call\n                    comms     =     0.003 secs (  1.944%),\t with        1 calls at 2.869e+03 us per call\n                     free     =     0.000 secs (  0.003%),\t with        4 calls at 1.000e+00 us per call\n        total accounted       =     0.137 secs ( 92.620%)\n        total missing         =     0.011 secs (  7.380%)\n\n         loadCloverQuda Total time =     0.034 secs\n                     init     =     0.001 secs (  2.645%),\t with        6 calls at 1.512e+02 us per call\n                  compute     =     0.021 secs ( 62.099%),\t with        3 calls at 7.098e+03 us per call\n                    comms     =     0.002 secs (  5.672%),\t with        1 calls at 1.945e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.024 secs ( 70.422%)\n        total missing         =     0.010 secs ( 29.578%)\n\n     invertMultiSrcQuda Total time =     0.945 secs\n                     init     =     0.015 secs (  1.623%),\t with      422 calls at 3.632e+01 us per call\n                 preamble     =     0.121 secs ( 12.840%),\t with       49 calls at 2.475e+03 us per call\n                  compute     =     0.777 secs ( 82.305%),\t with       13 calls at 5.980e+04 us per call\n                 epilogue     =     0.008 secs (  0.860%),\t with       24 calls at 3.385e+02 us per call\n                     free     =     0.000 secs (  0.008%),\t with      132 calls at 5.758e-01 us per call\n        total accounted       =     0.922 secs ( 97.636%)\n        total missing         =     0.022 secs (  2.364%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.197 secs\n                     init     =     0.001 secs (  0.565%),\t with        2 calls at 5.570e+02 us per call\n                  compute     =     0.004 secs (  2.021%),\t with        1 calls at 3.987e+03 us per call\n                    comms     =     0.052 secs ( 26.405%),\t with        1 calls at 5.208e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 2.000e+00 us per call\n        total accounted       =     0.057 secs ( 28.992%)\n        total missing         =     0.140 secs ( 71.008%)\n\n                endQuda Total time =     0.021 secs\n                     free     =     0.000 secs (  0.038%),\t with        3 calls at 2.667e+00 us per call\n        total accounted       =     0.000 secs (  0.038%)\n        total missing         =     0.021 secs ( 99.962%)\n\n       initQuda-endQuda Total time =     8.304 secs\n\n                   QUDA Total time =     6.082 secs\n                 download     =     0.130 secs (  2.141%),\t with        3 calls at 4.341e+04 us per call\n                   upload     =     0.002 secs (  0.034%),\t with        1 calls at 2.045e+03 us per call\n                     init     =     4.755 secs ( 78.184%),\t with      455 calls at 1.045e+04 us per call\n                 preamble     =     0.121 secs (  1.994%),\t with       49 calls at 2.475e+03 us per call\n                  compute     =     0.803 secs ( 13.211%),\t with       22 calls at 3.652e+04 us per call\n                    comms     =     0.057 secs (  0.936%),\t with        3 calls at 1.896e+04 us per call\n                 epilogue     =     0.008 secs (  0.134%),\t with       24 calls at 3.387e+02 us per call\n                     free     =     0.000 secs (  0.002%),\t with      141 calls at 6.596e-01 us per call\n        total accounted       =     5.877 secs ( 96.634%)\n        total missing         =     0.205 secs (  3.366%)\n\nDevice memory used = 1177.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 121.5 MiB\nTotal host memory used >= 121.6 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 114969379 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "114969379",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "114969379",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "114969379|COMPLETED|0:0\n114969379.batch|COMPLETED|0:0\n114969379.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u xywangsjtu",
+          "returncode": 0,
+          "stderr": "",
+          "user": "xywangsjtu",
+          "job_count": 1,
+          "job_found": true,
+          "submitted_job_id": "114969379",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         114969379 kshdexclu16    test_etac_conn xywangsjtu     CG       0:20      1 f15r3n17",
+            "stderr": ""
+          },
+          "squeue_jobs": [
+            {
+              "job_id": "114969379",
+              "partition": "kshdexclu16",
+              "name": "test_etac_conn",
+              "user": "xywangsjtu",
+              "state": "CG",
+              "time": "0:20",
+              "nodes": "1",
+              "nodelist_or_reason": "f15r3n17",
+              "reason": "f15r3n17"
+            }
+          ],
+          "matched_job": {
+            "job_id": "114969379",
+            "partition": "kshdexclu16",
+            "name": "test_etac_conn",
+            "user": "xywangsjtu",
+            "state": "CG",
+            "time": "0:20",
+            "nodes": "1",
+            "nodelist_or_reason": "f15r3n17",
+            "reason": "f15r3n17"
+          },
+          "output_hint": {
+            "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "scontrol": {
+            "ok": true,
+            "command": "scontrol show job 114969379",
+            "returncode": 0,
+            "raw": {
+              "stdout": "JobId=114969379 JobName=test_etac_conn_2pt\n   UserId=xywangsjtu(304679) GroupId=ac10e8ttoo(43962) MCS_label=N/A\n   Priority=1004 Nice=0 Account=ac10e8ttoo QOS=user_xywangsjtu\n   JobState=COMPLETING Reason=None Dependency=(null)\n   Requeue=0 Restarts=0 BatchFlag=1 Reboot=0 ExitCode=0:0\n   RunTime=00:00:20 TimeLimit=00:20:00 TimeMin=00:10:00\n   SubmitTime=2026-06-07T15:07:03 EligibleTime=2026-06-07T15:07:03\n   AccrueTime=2026-06-07T15:07:03\n   StartTime=2026-06-07T15:07:06 EndTime=2026-06-07T15:07:26 Deadline=N/A\n   PreemptEligibleTime=2026-06-07T15:07:06 PreemptTime=None\n   SuspendTime=None SecsPreSuspend=0 LastSchedEval=2026-06-07T15:07:06 Scheduler=Main\n   Partition=kshdexclu16 AllocNode:Sid=login01:8323\n   ReqNodeList=(null) ExcNodeList=f17r3n00\n   NodeList=f15r3n17\n   BatchHost=f15r3n17\n   NumNodes=1 NumCPUs=32 NumTasks=4 CPUs/Task=1 ReqB:S:C:T=0:0:*:*\n   TRES=cpu=32,mem=114208M,node=1,billing=32,gres/dcu=4\n   Socks/Node=* NtasksPerN:B:S:C=4:0:1:* CoreSpec=*\n   MinCPUsNode=4 MinMemoryCPU=3569M MinTmpDiskNode=0\n   Features=(null) DelayBoot=00:00:00\n   OverSubscribe=NO Contiguous=0 Licenses=(null) Network=(null)\n   Command=/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/submit_test.sh\n   WorkDir=/public/home/xywangsjtu/work/LQCDMaster/QCD_Master\n   StdErr=/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/test_114969379.err\n   StdIn=/dev/null\n   StdOut=/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/test_114969379.out\n   Power=\n   GresEnforceBind=Yes\n   TresPerNode=gres:dcu:4",
+              "stderr": ""
+            },
+            "parsed": {
+              "JobId": "114969379",
+              "JobName": "test_etac_conn_2pt",
+              "UserId": "xywangsjtu(304679)",
+              "GroupId": "ac10e8ttoo(43962)",
+              "MCS_label": "N/A",
+              "Priority": "1004",
+              "Nice": "0",
+              "Account": "ac10e8ttoo",
+              "QOS": "user_xywangsjtu",
+              "JobState": "COMPLETING",
+              "Reason": "None",
+              "Dependency": "(null)",
+              "Requeue": "0",
+              "Restarts": "0",
+              "BatchFlag": "1",
+              "Reboot": "0",
+              "ExitCode": "0:0",
+              "RunTime": "00:00:20",
+              "TimeLimit": "00:20:00",
+              "TimeMin": "00:10:00",
+              "SubmitTime": "2026-06-07T15:07:03",
+              "EligibleTime": "2026-06-07T15:07:03",
+              "AccrueTime": "2026-06-07T15:07:03",
+              "StartTime": "2026-06-07T15:07:06",
+              "EndTime": "2026-06-07T15:07:26",
+              "Deadline": "N/A",
+              "PreemptEligibleTime": "2026-06-07T15:07:06",
+              "PreemptTime": "None",
+              "SuspendTime": "None",
+              "SecsPreSuspend": "0",
+              "LastSchedEval": "2026-06-07T15:07:06",
+              "Scheduler": "Main",
+              "Partition": "kshdexclu16",
+              "AllocNode:Sid": "login01:8323",
+              "ReqNodeList": "(null)",
+              "ExcNodeList": "f17r3n00",
+              "NodeList": "f15r3n17",
+              "BatchHost": "f15r3n17",
+              "NumNodes": "1",
+              "NumCPUs": "32",
+              "NumTasks": "4",
+              "CPUs/Task": "1",
+              "ReqB:S:C:T": "0:0:*:*",
+              "TRES": "cpu=32,mem=114208M,node=1,billing=32,gres/dcu=4",
+              "Socks/Node": "*",
+              "NtasksPerN:B:S:C": "4:0:1:*",
+              "CoreSpec": "*",
+              "MinCPUsNode": "4",
+              "MinMemoryCPU": "3569M",
+              "MinTmpDiskNode": "0",
+              "Features": "(null)",
+              "DelayBoot": "00:00:00",
+              "OverSubscribe": "NO",
+              "Contiguous": "0",
+              "Licenses": "(null)",
+              "Network": "(null)",
+              "Command": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/submit_test.sh",
+              "WorkDir": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master",
+              "StdErr": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/test_114969379.err",
+              "StdIn": "/dev/null",
+              "StdOut": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/test_114969379.out",
+              "GresEnforceBind": "Yes",
+              "TresPerNode": "gres:dcu:4"
+            }
+          },
+          "summary": {
+            "state": "COMPLETING",
+            "reason": "None",
+            "expected_start_time": "2026-06-07T15:07:06",
+            "scheduled_node": "f15r3n17",
+            "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/test_114969379.out",
+            "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_4/executor_v1/test_114969379.err",
+            "data_output_path": null,
+            "job_id": "114969379"
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-06-07T15:07:36.687485",
+  "status": "completed"
+}

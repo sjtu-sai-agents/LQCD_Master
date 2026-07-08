@@ -1,0 +1,11 @@
+{
+  "summary": "The main.py implementation is structurally correct and follows the meson 3pt sequential-source CORRECT PATTERN. The einsum strings carry the generate_einsum watermark and are trusted. Propagator assignments (strange spectator, bottom forward, charm sequential), gauge smearing, and the two-dagger convention are all properly implemented. No blocking errors were found. A few warnings deserve human attention before production use.",
+  "errors": [],
+  "warnings": [
+    "The script outputs the 3pt correlator for ALL time slices including τ ≥ t_sink (the sequential source time). At τ = t_sink the current insertion coincides with the sink operator (contact term), and for τ > t_sink the time ordering is unphysical in the standard 3pt definition. Downstream analysis should restrict to τ ∈ [0, t_sink−1].",
+    "The bare bottom quark mass m_b = 1.5 at a ≈ 0.105 fm is far above the physical bottom scale. Heavy discretisation errors are expected. This is a known limitation acknowledged in the plan, but the result should not be treated as a precision physics extraction.",
+    "Gamma_snk_bar and Gamma_src_bar are computed as γ₅·γ₅·γ₅ = γ₅, which is algebraically correct but redundant. If the gamma matrices were ever changed to non-γ₅ interpolators, these variables would silently produce wrong results because the bar-convention (Γ̄ = γ₅·Γ·γ₅) is applied twice (once in variable naming logic and once in the einsum). For the current γ₅/γ₅ case this is harmless.",
+    "The test submission script and the full array submission script both write to the same output file (C3_antiBs0_to_Dsplus.txt) in the same directory. If both jobs run concurrently, the test output will be overwritten by the array job."
+  ],
+  "notes": "Code uses core.getDirac rather than core.getClover — the baryon 3pt reference also uses getDirac, so this is likely an alias and safe. The sequential-source construction (B = γ₅·S_s·γ₅ → sequential12 → inversion → γ₅·G_seq†·γ₅ → contract with γ_x·S_b) matches exactly the meson 3pt CORRECT PATTERN from the system prompt. The overall sign of +1 is correctly embedded in the trace with no extra minus signs. MPI gather on the 1D time-slice array with [0, -1, -1, -1] follows the reference pattern and should be safe."
+}

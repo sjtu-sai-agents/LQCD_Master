@@ -1,0 +1,11 @@
+{
+  "summary": "Implementation is largely aligned with the approved Omega_c0 2pt plan and no clear execution-blocking error is evident from static review, but there are important physics/runtime risks that should be confirmed before production use.",
+  "errors": [],
+  "warnings": [
+    "The contraction code is trusted by watermark, but the review cannot independently verify that the generate_einsum call used the requested nondefault diquark gamma Cg1 and projector Tmat=(I+gamma_t)/2 for the identical-flavor s,s,c Omega_c0 channel; this should be human-checked against the original generation inputs.",
+    "The full submission script is labeled as production and sweeps many configurations, while the approved plan explicitly describes this setup as a single-configuration debug/smoke-test on cfg 10000 rather than a production spectroscopy calculation; this is a workflow/intent mismatch requiring human confirmation.",
+    "The script uses core.getClover(..., multigrid) for the strange solve but disables multigrid for charm, which is reasonable, yet the approved plan specifically cautioned not to assume charm multigrid unless validated by the runtime stack; confirm that the chosen strange/charm solver split is supported and intended on this installation.",
+    "The output path is in the run directory as requested, but repeated reruns on the same configuration will overwrite omega_c0_2pt_cfg<N>.txt without versioning or protection."
+  ],
+  "notes": "Static analysis reported no main.py or submission-script errors. main.py correctly consumes resource_path, uses stout-smeared links for both inversions, applies point source [0,0,0,0], saves plain txt with no header, and the contraction block carries the required generate_einsum watermark."
+}

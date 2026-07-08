@@ -1,0 +1,12 @@
+{
+  "summary": "Two clear errors found: (1) the first dagger γ₅·B†·γ₅ is missing before the sequential12 call, violating the two-dagger convention; (2) the save section passes C3_t with full Lt=72 entries into np.column_stack against a t_list of only 9 entries, causing a shape mismatch. The charm discretisation risk and short tseq are noted as warnings per the approved plan caveats.",
+  "errors": [
+    "Missing first dagger before sequential12: per the two-dagger convention and all reference code, γ₅·B†·γ₅ must be applied to the sink block B before calling source.sequential12(B, t_seq). The code comment claiming sequential12 applies this dagger internally is incorrect — the reference code explicitly does it as a separate contract() step. The raw sink block B is passed directly to sequential12, which will produce a wrong sequential source and an unphysical correlator.",
+    "Shape mismatch in save section: C3_t from gatherLattice has shape (Lt=72,), but t_list = np.arange(t_seq+1) has only 9 elements. np.column_stack((tseq_col, t_list, C3_window.real, C3_window.imag)) will fail with a ValueError because the arrays have incompatible lengths. The code must slice C3_t down to the first t_seq+1 entries (τ = 0…tseq) before stacking."
+  ],
+  "warnings": [
+    "Charm discretisation: am_c ≈ 0.42 at a ≈ 0.105 fm with Wilson-clover fermions — O((am_c)²) errors are significant for the charm quark propagator. This is a known caveat in the approved plan but the user should verify whether the result is physically meaningful at this lattice spacing.",
+    "Short source-sink separation: tseq = 8 (~0.84 fm) may not fully suppress excited-state contamination for the heavy D meson. The plan acknowledges this; users should treat the result with caution and consider larger tseq values if excited-state plateaus are inadequate."
+  ],
+  "notes": "The sink block and contraction code carry the '# FROM generate_einsum (meson_3pt)' watermark and are therefore treated as TRUSTED per the review instructions — no gamma-structure or contraction-pattern flags are raised for those sections. The submit scripts (test and full) are structurally correct and pass the right arguments. The unused variables I4 and Gamma_src are harmless."
+}

@@ -1,0 +1,284 @@
+{
+  "mode": "normal",
+  "task": "Calculate the two-point function of a Sigma- baryon (dds).\nUse the point source at position [0,0,0,0].\nInvert all propagators using stout-smeared gauge links with parameters (1, 0.125, 4).\nUse the Cg1(=C@gamma_x) for the dd diquark (flavor-symmetric diquark).\nUse the projector Tmat = (I + gamma_t) / 2, to extract the positive parity channel.\nSave the final result without any header or extra text to a txt file in the run directory.",
+  "run_dir": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_13",
+  "started_at": "2026-06-07T15:40:39.157054",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "task:\n  name: sigma_minus_baryon_2pt_point_source\n  description: Compute the zero-momentum Sigma- baryon two-point correlator in the positive-parity channel using a point source at [0,0,0,0], a symmetric dd diquark with Cg1=C@gamma_x, and valence inversions performed with stout-smeared links; save plain-text projected correlator values in the run directory.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: sigma_minus_2pt_pp\n      type: baryon_2pt\n      name: Sigma- two-point function, zero momentum, positive parity\n\n  hadrons:\n    - id: sigma_minus\n      name: Sigma-\n      type: baryon\n      flavor: dds\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc}(d^{Ta} C gamma_x d^b)s^c with Tmat=(I+gamma_t)/2 applied after the full spin-color contraction\n      subtype: spin_half_sigma_channel_positive_parity\n\n  propagators:\n    - id: prop_l_point_stout\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Use stout-smeared gauge links inside the clover Dirac operator for the light-valence inversion; this single light propagator is reused for both identical d lines. Multigrid acceleration may be used only if supported for this smeared-link operator; otherwise fall back to a standard solver with the same mass and clover parameters.\n      sink:\n        id: point_sink\n        type: point\n\n    - id: prop_s_point_stout\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_strange_solver\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Use the same stout-smeared gauge links inside the clover Dirac operator for the strange-valence inversion. Multigrid acceleration may be used only if supported for this smeared-link operator; otherwise use a standard solver.\n      sink:\n        id: point_sink\n        type: point\n\nmeasurement:\n  correlators:\n    - id: sigma_minus_2pt_measurement\n      type: baryon_2pt\n      propagator: prop_l_point_stout\n      observable: sigma_minus_2pt_pp\n      hadron: sigma_minus\n      propagators_required:\n        light: prop_l_point_stout\n        strange: prop_s_point_stout\n      contraction:\n        quark_content: dds\n        baryon_operator: Sigma-\n        diquark_gamma: Cg1\n        identical_quark_flavor: d\n        strange_spectator: true\n        projector: Tmat=(I+gamma_t)/2\n        momentum_projection: zero_momentum_sink_sum\n        contraction_terms: direct_plus_exchange_for_two_identical_d_quarks\n      result_definition:\n        quantity: real_part_of_projected_zero_momentum_two_point_function\n        time_dependence: one value for each sink time slice\n      validation:\n        - Confirm the Cg1 dd diquark is implemented with the required symmetric spin structure for identical d quarks in the Sigma channel.\n        - Confirm the two identical-d contraction terms are included and respect permutation symmetry.\n        - Confirm the parity projector is applied after full baryon spin contraction.\n        - Confirm the resulting projected correlator is nonvanishing and numerically real within floating-point tolerance.\n\noutput:\n  format: other\n  metadata: false\n\nextras:\n  - This is a single-configuration single-source smoke test, not a production spectroscopy dataset.\n  - Generate the Sigma- baryon contraction explicitly for quark content dds using one reused light propagator and one strange propagator.\n  - Use the dd diquark gamma structure Cg1 corresponding to C@gamma_x.\n  - Apply the positive-parity projector Tmat=(I+gamma_t)/2 only after the full spin-color contraction.\n  - Save only the real part of the zero-momentum projected correlator to a txt file in the run directory, one line per timeslice and no header.\n\nfreeform_plan: |",
+      "summary_md": "This revision keeps the original spectroscopy objective but closes the main physics and execution gaps.\n\nThe task is now explicitly a **Sigma- (dds) baryon two-point calculation** at **zero momentum** with a **point source at [0,0,0,0]**, using the requested **Cg1 = C@gamma_x** flavor-symmetric dd diquark and the **positive-parity projector** \\(T=(I+\\gamma_t)/2\\). The hadron/operator section now states the operator in a channel-resolved way and clarifies that the projector is applied **after the full baryon spin-color contraction**, which is the correct place for parity projection.\n\nThe biggest fix is in the measurement definition: the correlator is no longer left as a generic baryon template consuming only one propagator. It now explicitly requires **both** ingredients needed for a dds baryon correlator:\n- one **light propagator** reused for the two identical d-quark lines,\n- one **strange propagator** for the spectator s line.\n\nThe measurement block also now specifies the actual contraction content: **quark content dds**, **diquark gamma Cg1**, **direct plus exchange terms for the two identical d quarks**, **zero-momentum sink sum**, and the **positive-parity projector**. This makes the plan physically matched to the requested Sigma- observable rather than a generic baryon placeholder.\n\nThe stout-smearing requirement has been made unambiguous: the plan now states that the **stout-smeared links are the links used inside the clover Dirac operator during inversion**, not merely an annotation for source construction. The user-given tuple \\((1,0.125,4)\\) is retained in the natural order **(n_steps=1, rho=0.125, ndim=4)**. Because solver compatibility with smeared-link inversions was a legitimate concern in the critique, the revised plan keeps the ensemble facts unchanged but softens unsupported claims: multigrid may be used **only if it supports the smeared-link operator**, otherwise the run should fall back to a standard solver with the same mass and clover parameters.\n\nThe output contract is also tightened. Since the file must contain raw text with no header, the saved observable is now defined explicitly as the **real part of the positive-parity, zero-momentum projected two-point correlator**, with **one numeric value per sink time slice**. A validation checklist is added to ensure:\n- the Cg1 dd diquark is implemented with the required symmetry for identical d quarks,\n- both identical-d contraction terms are present,\n- the projector is applied in the correct place,\n- the resulting correlator is numerically real within tolerance and nonvanishing.\n\nFinally, the scientific scope is labeled honestly: with **one configuration and one source**, this should be treated as a **smoke test / code-validation run**, not a production-quality Sigma spectroscopy result.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "task:\n  name: sigma_minus_baryon_2pt_point_source\n  description: Compute the zero-momentum two-point correlator of the Sigma- baryon (dds) in the positive-parity channel using a point source at [0,0,0,0], stout-smeared links for all inversions, a flavor-symmetric dd diquark with C@gamma_x, and save plain-text correlator output in the run directory.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: sigma_minus_2pt_pp\n      type: baryon_2pt\n      name: Sigma- two-point function positive parity\n\n  hadrons:\n    - id: sigma_minus\n      name: Sigma-\n      type: baryon\n      flavor: dds\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc}(d^{Ta} C gamma_x d^b)s^c with sink spin projector Tmat=(I+gamma_t)/2\n      subtype: octet_baryon_positive_parity\n\n  propagators:\n    - id: prop_l_point_stout\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Use ensemble multigrid setup and anti-periodic temporal fermion boundary condition; reuse the same light propagator for both d quark lines.\n      sink:\n        id: point_sink\n        type: point\n\n    - id: prop_s_point_stout\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_strange_solver\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Use ensemble multigrid setup and anti-periodic temporal fermion boundary condition.\n      sink:\n        id: point_sink\n        type: point\n\nmeasurement:\n  correlators:\n    - id: sigma_minus_2pt_measurement\n      type: baryon_2pt\n      propagator: prop_l_point_stout\n      observable: sigma_minus_2pt_pp\n\noutput:\n  format: other\n  metadata: false\n\nextras:\n  - Generate the Sigma- baryon contraction with quark content dds using one light propagator reused twice and one strange propagator.\n  - Use the dd diquark gamma structure Cg1 corresponding to C@gamma_x.\n  - Apply the positive-parity projector Tmat=(I+gamma_t)/2 in the spin trace.\n  - Perform zero-momentum projection by summing over sink spatial sites on each timeslice.\n  - Write only raw numeric correlator values to a txt file in the run directory, one line per timeslice, with no header.\n\nfreeform_plan: |\n",
+        "summary_md": "Core physics goal: compute a standard hadron spectroscopy correlator, specifically the zero-momentum Sigma- baryon two-point function in the positive-parity channel. This is a standard baryon 2pt task, not a gauge-only or freeform observable.\n\nPhysics classification:\n- Category: spectroscopy\n- Observable: baryon_2pt\n- Hadron: Sigma- with flavor content dds\n- Correlator type: two-point function\n- Momentum: zero momentum\n- Projector: positive parity via Tmat = (I + gamma_t)/2\n- Operator choice: flavor-symmetric dd diquark using Cg1 = C@gamma_x, coupled to the strange quark\n\nOperator/propagator strategy:\n- Use a Sigma- interpolating operator of the form epsilon^{abc}(d^{Ta} C gamma_x d^b)s^c.\n- Because the two d quarks are degenerate, one light-quark propagator is computed and reused for both d lines.\n- One separate strange propagator is required.\n- Since this is a baryon correlator, point source is appropriate and matches the user request.\n- The source is fixed at [0,0,0,0].\n- Zero momentum is obtained by summing over all sink spatial sites at each sink time.\n\nNumerical scheme:\n- Read the specified C24P29 ensemble configuration 10000.\n- Apply stout smearing to the gauge links used in the inversions with parameters interpreted in the standard PyQUDA-style order as (n_steps=1, rho=0.125, ndim=4).\n- Invert the clover Dirac operator for:\n  - light mass = -0.277\n  - strange mass = -0.2356\n  - clover coefficient = 1.160920226\n- Use conservative production-grade solver settings: tolerance 1e-10 and maxiter 10000.\n- Form the Sigma- two-point contraction with quark content dds, dd diquark structure Cg1, and projector Tmat=(I+gamma_t)/2.\n- Save the final correlator as plain text in the run directory with no header or extra text, one value per timeslice.\n\nReasonable completions I made:\n- I classified the task as a standard baryon 2pt spectroscopy calculation.\n- I fixed the hadron momentum to [0,0,0], since no nonzero momentum was requested and mass spectroscopy normally uses zero momentum.\n- I interpreted the stout-smearing tuple (1, 0.125, 4) as (n_steps, rho, ndim), which is the natural convention for the user’s ordering here.\n- I chose point sink treatment, since no sink smearing was requested.\n- I set metadata=false and output format=other to reflect the user’s requirement of a plain txt file with no header.\n- I included the ensemble block exactly from the supplied ensemble facts, as required.\n\nRequirement satisfaction:\n- Standard-task structure used: yes\n- Ensemble block inserted with provided values: yes\n- Point source at [0,0,0,0]: yes\n- Stout-smeared links for all inversions: yes\n- dd diquark uses Cg1=C@gamma_x: yes\n- Positive-parity projector Tmat=(I+gamma_t)/2: yes\n- Plain txt output in run directory with no extra text: yes",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [
+          "The measurement block is internally inconsistent: it defines a Sigma- baryon 2pt observable that requires both a light propagator and a strange propagator, but the correlator entry references only `prop_l_point_stout`. As written, the postprocessing chain is not closed and cannot produce a dds baryon correlator.",
+          "The plan never specifies the actual Sigma- baryon contraction/topology in an executable measurement object. `type: baryon_2pt` alone is too generic; for Sigma- with two identical d quarks and a strange spectator, the contraction must explicitly encode quark content dds, the Cg1 diquark, and the spin projector. Otherwise the plan is only a template match to 'generic baryon 2pt', not a verified match to the requested physics task.",
+          "The operator choice is accepted without any physics qualification: `epsilon(d^T C gamma_x d)s` with a flavor-symmetric dd diquark is only nonzero because the Dirac structure is symmetric and compensates the identical-flavor requirement. The plan does not check or state that this operator has the correct exchange symmetry and desired Sigma-channel quantum numbers, leaving a real risk of using an inconsistent baryon operator convention.",
+          "The plan hardcodes `subtype: octet_baryon_positive_parity` but gives no spin/channel validation for the chosen `Cg1` operator. For baryons, different diquark gamma structures can overlap different spin-parity content; the plan assumes this is the standard Sigma- interpolator without demonstrating compatibility with the requested positive-parity Sigma channel.",
+          "The statement 'Invert all propagators using stout-smeared gauge links' is implemented only as a source-side gauge_field annotation. It is not clear whether the same stout-smeared links are actually used inside the Dirac operator for inversion, which is what the user requested. This ambiguity matters numerically and physically because solving on smeared links changes the valence action.",
+          "The output specification says 'one line per timeslice, raw numeric correlator values', but the plan never specifies whether the baryon correlator after projector trace is real-only, complex, or whether real-part extraction is intended. For a plain txt format with no header, this omission makes the output contract ambiguous.",
+          "The plan introduces an ensemble preset (`C24P29`) and specific quark masses from an external ensemble block without validating that these masses correspond to the intended Sigma- spectroscopy setup on stout-smeared inversions. This is especially problematic because changing the inversion links can invalidate direct reuse of unsmeared-tuned solver/action parameters unless explicitly supported.",
+          "The solver section mentions multigrid reuse generically, but there is no confirmation that the listed multigrid setup applies to the stout-smeared clover operator rather than the original unsmeared operator. For a smeared-link inversion this is not a harmless omission; the solver/preconditioner compatibility can determine whether the plan is executable at all."
+        ],
+        "risks": [
+          "The calculation may fail at execution time or silently compute the wrong observable because the measurement object does not consume the strange propagator required for the dds correlator.",
+          "Even if code runs, it may default to a generic nucleon-like baryon contraction rather than the requested Sigma- operator with identical d quarks and Cg1 diquark, producing scientifically irrelevant data.",
+          "If the `Cg1` operator is implemented with the wrong symmetry/sign convention for identical d quarks, the correlator can vanish, have the wrong normalization/sign, or overlap an unintended spin channel.",
+          "Using stout-smeared links in the valence inversion without explicit confirmation that the clover coefficient, mass parameters, and solver setup are valid for that operator can produce an uncontrolled mixed-action or mistuned-action result, undermining spectroscopy credibility.",
+          "A plain txt file with unspecified real/complex convention creates a downstream analysis risk: the saved data may be misread, truncated, or inconsistent with the actual traced/projected correlator object.",
+          "With only one configuration (`10000`) and one point source, the result is not scientifically credible as a spectroscopy measurement; at best it is a code test. This is relevant because the plan description presents it as a physics calculation rather than a debug run.",
+          "No check is stated that the positive-parity projector is applied after the full spin contraction in the correct convention. A misplaced projector can contaminate parity separation and invalidate the intended channel extraction."
+        ],
+        "revision_instructions": [
+          "Make the measurement specification explicit and closed: require both the reused light propagator and the strange propagator in the Sigma- 2pt contraction object, not just a single `prop_l_point_stout` reference.",
+          "Replace the generic `baryon_2pt` placeholder with an operator-resolved measurement definition that names the hadron as Sigma-, quark content as dds, diquark structure as `Cg1`, and the positive-parity projector as `Tmat=(I+gamma_t)/2`.",
+          "Add a physics validation note for the chosen interpolator: confirm that `d^T C gamma_x d` is the intended symmetric dd diquark for the Sigma- channel under the code’s Euclidean gamma conventions, and state the expected spin/parity overlap.",
+          "Clarify unambiguously that the stout-smeared links are the links used inside the Dirac operator during inversion, not merely for source construction; if this changes the valence action, state that explicitly.",
+          "Verify solver compatibility with the stout-smeared operator: either confirm the listed multigrid/clover setup is valid for smeared-link inversions on this ensemble or remove unsupported solver-specific claims.",
+          "Specify the exact saved observable after projection and trace: e.g. whether the output is the real part of the zero-momentum projected correlator per sink time or a pair of real/imag columns. This is necessary because the file must have no header.",
+          "If the intent is a production physics result, expand beyond a single configuration/source and add the minimal statistical plan; if the intent is only a smoke test, label it clearly as such so the scientific scope is not overstated.",
+          "Add a validation step against expected symmetry/consistency checks for the Sigma- correlator, such as nonvanishing signal, correct parity-projected structure, and agreement of the two identical-d contraction terms under permutation symmetry."
+        ]
+      },
+      "rewrite_payload": {
+        "plan_yaml": "task:\n  name: sigma_minus_baryon_2pt_point_source\n  description: Compute the zero-momentum Sigma- baryon two-point correlator in the positive-parity channel using a point source at [0,0,0,0], a symmetric dd diquark with Cg1=C@gamma_x, and valence inversions performed with stout-smeared links; save plain-text projected correlator values in the run directory.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: sigma_minus_2pt_pp\n      type: baryon_2pt\n      name: Sigma- two-point function, zero momentum, positive parity\n\n  hadrons:\n    - id: sigma_minus\n      name: Sigma-\n      type: baryon\n      flavor: dds\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc}(d^{Ta} C gamma_x d^b)s^c with Tmat=(I+gamma_t)/2 applied after the full spin-color contraction\n      subtype: spin_half_sigma_channel_positive_parity\n\n  propagators:\n    - id: prop_l_point_stout\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Use stout-smeared gauge links inside the clover Dirac operator for the light-valence inversion; this single light propagator is reused for both identical d lines. Multigrid acceleration may be used only if supported for this smeared-link operator; otherwise fall back to a standard solver with the same mass and clover parameters.\n      sink:\n        id: point_sink\n        type: point\n\n    - id: prop_s_point_stout\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_strange_solver\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Use the same stout-smeared gauge links inside the clover Dirac operator for the strange-valence inversion. Multigrid acceleration may be used only if supported for this smeared-link operator; otherwise use a standard solver.\n      sink:\n        id: point_sink\n        type: point\n\nmeasurement:\n  correlators:\n    - id: sigma_minus_2pt_measurement\n      type: baryon_2pt\n      propagator: prop_l_point_stout\n      observable: sigma_minus_2pt_pp\n      hadron: sigma_minus\n      propagators_required:\n        light: prop_l_point_stout\n        strange: prop_s_point_stout\n      contraction:\n        quark_content: dds\n        baryon_operator: Sigma-\n        diquark_gamma: Cg1\n        identical_quark_flavor: d\n        strange_spectator: true\n        projector: Tmat=(I+gamma_t)/2\n        momentum_projection: zero_momentum_sink_sum\n        contraction_terms: direct_plus_exchange_for_two_identical_d_quarks\n      result_definition:\n        quantity: real_part_of_projected_zero_momentum_two_point_function\n        time_dependence: one value for each sink time slice\n      validation:\n        - Confirm the Cg1 dd diquark is implemented with the required symmetric spin structure for identical d quarks in the Sigma channel.\n        - Confirm the two identical-d contraction terms are included and respect permutation symmetry.\n        - Confirm the parity projector is applied after full baryon spin contraction.\n        - Confirm the resulting projected correlator is nonvanishing and numerically real within floating-point tolerance.\n\noutput:\n  format: other\n  metadata: false\n\nextras:\n  - This is a single-configuration single-source smoke test, not a production spectroscopy dataset.\n  - Generate the Sigma- baryon contraction explicitly for quark content dds using one reused light propagator and one strange propagator.\n  - Use the dd diquark gamma structure Cg1 corresponding to C@gamma_x.\n  - Apply the positive-parity projector Tmat=(I+gamma_t)/2 only after the full spin-color contraction.\n  - Save only the real part of the zero-momentum projected correlator to a txt file in the run directory, one line per timeslice and no header.\n\nfreeform_plan: |\n",
+        "summary_md": "This revision keeps the original spectroscopy objective but closes the main physics and execution gaps.\n\nThe task is now explicitly a **Sigma- (dds) baryon two-point calculation** at **zero momentum** with a **point source at [0,0,0,0]**, using the requested **Cg1 = C@gamma_x** flavor-symmetric dd diquark and the **positive-parity projector** \\(T=(I+\\gamma_t)/2\\). The hadron/operator section now states the operator in a channel-resolved way and clarifies that the projector is applied **after the full baryon spin-color contraction**, which is the correct place for parity projection.\n\nThe biggest fix is in the measurement definition: the correlator is no longer left as a generic baryon template consuming only one propagator. It now explicitly requires **both** ingredients needed for a dds baryon correlator:\n- one **light propagator** reused for the two identical d-quark lines,\n- one **strange propagator** for the spectator s line.\n\nThe measurement block also now specifies the actual contraction content: **quark content dds**, **diquark gamma Cg1**, **direct plus exchange terms for the two identical d quarks**, **zero-momentum sink sum**, and the **positive-parity projector**. This makes the plan physically matched to the requested Sigma- observable rather than a generic baryon placeholder.\n\nThe stout-smearing requirement has been made unambiguous: the plan now states that the **stout-smeared links are the links used inside the clover Dirac operator during inversion**, not merely an annotation for source construction. The user-given tuple \\((1,0.125,4)\\) is retained in the natural order **(n_steps=1, rho=0.125, ndim=4)**. Because solver compatibility with smeared-link inversions was a legitimate concern in the critique, the revised plan keeps the ensemble facts unchanged but softens unsupported claims: multigrid may be used **only if it supports the smeared-link operator**, otherwise the run should fall back to a standard solver with the same mass and clover parameters.\n\nThe output contract is also tightened. Since the file must contain raw text with no header, the saved observable is now defined explicitly as the **real part of the positive-parity, zero-momentum projected two-point correlator**, with **one numeric value per sink time slice**. A validation checklist is added to ensure:\n- the Cg1 dd diquark is implemented with the required symmetry for identical d quarks,\n- both identical-d contraction terms are present,\n- the projector is applied in the correct place,\n- the resulting correlator is numerically real within tolerance and nonvanishing.\n\nFinally, the scientific scope is labeled honestly: with **one configuration and one source**, this should be treated as a **smoke test / code-validation run**, not a production-quality Sigma spectroscopy result.",
+        "citations": []
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": []
+      }
+    }
+  },
+  "executor": {
+    "version": 1,
+    "bundle": {
+      "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_13/executor_v1/main.py",
+      "test_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_13/executor_v1/submit_test.sh",
+      "full_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_13/executor_v1/submit_full.sh",
+      "static_analysis_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_13/executor_v1/static_analysis.json",
+      "critique_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_13/executor_v1/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "Implementation is close to the requested Sigma- 2pt workflow and no clear static-analysis-confirmed execution failure is visible, but there is one important physics/API risk in the baryon contraction setup that should be manually verified.",
+        "errors": [],
+        "warnings": [
+          "The baryon contraction uses `generate_einsum` with watermark, but the review inputs do not show the exact tool arguments that produced the pasted code. For a Sigma- (dds) correlator with a nondefault flavor-symmetric diquark `Cg1 = C@gamma_x`, manual confirmation is needed that the generated topology ordering matches the runtime propagator assignment `prop_s_data, prop_l_data, prop_l_data` and that the projector/diquark conventions are exactly those intended for the dds channel.",
+          "The script hardcodes a `try/except` fallback from `core.getClover(...)` to `core.getDirac(...)`. If this fallback is taken on the target PyQUDA install, it may silently change the fermion action/API away from the intended clover setup instead of failing loudly; this is a runtime configuration risk worth checking on the actual environment.",
+          "The shell scripts contain extensive environment/module setup and fixed cluster-specific runtime configuration. This may be acceptable operationally, but it is a portability and submission-environment risk and should be confirmed against the expected submission flow."
+        ],
+        "notes": "Static analysis reported no explicit errors in main.py or the submission scripts. Contraction code in main.py carries the required `# FROM generate_einsum (baryon_2pt)` watermark, so no code-generation-risk warning is needed for that section."
+      }
+    },
+    "critique": {
+      "summary": "Implementation is close to the requested Sigma- 2pt workflow and no clear static-analysis-confirmed execution failure is visible, but there is one important physics/API risk in the baryon contraction setup that should be manually verified.",
+      "errors": [],
+      "warnings": [
+        "The baryon contraction uses `generate_einsum` with watermark, but the review inputs do not show the exact tool arguments that produced the pasted code. For a Sigma- (dds) correlator with a nondefault flavor-symmetric diquark `Cg1 = C@gamma_x`, manual confirmation is needed that the generated topology ordering matches the runtime propagator assignment `prop_s_data, prop_l_data, prop_l_data` and that the projector/diquark conventions are exactly those intended for the dds channel.",
+        "The script hardcodes a `try/except` fallback from `core.getClover(...)` to `core.getDirac(...)`. If this fallback is taken on the target PyQUDA install, it may silently change the fermion action/API away from the intended clover setup instead of failing loudly; this is a runtime configuration risk worth checking on the actual environment.",
+        "The shell scripts contain extensive environment/module setup and fixed cluster-specific runtime configuration. This may be acceptable operationally, but it is a portability and submission-environment risk and should be confirmed against the expected submission flow."
+      ],
+      "notes": "Static analysis reported no explicit errors in main.py or the submission scripts. Contraction code in main.py carries the required `# FROM generate_einsum (baryon_2pt)` watermark, so no code-generation-risk warning is needed for that section."
+    },
+    "mode": "generate_only",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_13/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 114971496",
+      "stderr": "",
+      "job_id": "114971496"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "114971496",
+      "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_13/executor_v1/test_114971496.out",
+      "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_13/executor_v1/test_114971496.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 1.867e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        3 calls at 1.000e+00 us per call\n        total accounted       =     0.042 secs ( 78.350%)\n        total missing         =     0.012 secs ( 21.650%)\n\n             invertQuda Total time =    29.841 secs\n                     init     =     0.193 secs (  0.648%),\t with     2392 calls at 8.085e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       96 calls at 4.167e-01 us per call\n                  compute     =    26.143 secs ( 87.607%),\t with      122 calls at 2.143e+05 us per call\n                 epilogue     =     0.148 secs (  0.494%),\t with       96 calls at 1.537e+03 us per call\n                     free     =     0.000 secs (  0.001%),\t with      498 calls at 7.490e-01 us per call\n        total accounted       =    26.484 secs ( 88.751%)\n        total missing         =     3.357 secs ( 11.249%)\n\n     invertMultiSrcQuda Total time =    10.585 secs\n                     init     =     0.096 secs (  0.909%),\t with     7419 calls at 1.296e+01 us per call\n                 preamble     =     1.055 secs (  9.966%),\t with     2077 calls at 5.079e+02 us per call\n                  compute     =     9.320 secs ( 88.049%),\t with    19695 calls at 4.732e+02 us per call\n                 epilogue     =     0.059 secs (  0.557%),\t with      543 calls at 1.085e+02 us per call\n                     free     =     0.001 secs (  0.005%),\t with      994 calls at 5.362e-01 us per call\n                    eigen     =     0.008 secs (  0.080%),\t with     1604 calls at 5.270e+00 us per call\n        total accounted       =    10.539 secs ( 99.565%)\n        total missing         =     0.046 secs (  0.435%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.103 secs\n                     init     =     0.001 secs (  1.167%),\t with        2 calls at 6.005e+02 us per call\n                  compute     =     0.004 secs (  3.986%),\t with        1 calls at 4.100e+03 us per call\n                    comms     =     0.053 secs ( 51.302%),\t with        1 calls at 5.277e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.058 secs ( 56.456%)\n        total missing         =     0.045 secs ( 43.544%)\n\n                endQuda Total time =     0.043 secs\n                     free     =     0.000 secs (  0.044%),\t with       11 calls at 1.727e+00 us per call\n        total accounted       =     0.000 secs (  0.044%)\n        total missing         =     0.043 secs ( 99.956%)\n\n       initQuda-endQuda Total time =    46.678 secs\n\n                   QUDA Total time =    45.307 secs\n                 download     =     0.056 secs (  0.123%),\t with        5 calls at 1.111e+04 us per call\n                   upload     =     0.002 secs (  0.004%),\t with        1 calls at 2.037e+03 us per call\n                     init     =     4.891 secs ( 10.796%),\t with     9872 calls at 4.955e+02 us per call\n                 preamble     =     1.055 secs (  2.329%),\t with     2173 calls at 4.856e+02 us per call\n                  compute     =    35.509 secs ( 78.374%),\t with    19837 calls at 1.790e+03 us per call\n                    comms     =     0.065 secs (  0.144%),\t with        6 calls at 1.085e+04 us per call\n                 epilogue     =     0.206 secs (  0.456%),\t with      639 calls at 3.231e+02 us per call\n                     free     =     0.001 secs (  0.002%),\t with     1517 calls at 6.295e-01 us per call\n                    eigen     =     0.008 secs (  0.019%),\t with     1604 calls at 5.270e+00 us per call\n        total accounted       =    41.794 secs ( 92.246%)\n        total missing         =     3.513 secs (  7.754%)\n\nDevice memory used = 3628.0 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 147.2 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 114971496 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "114971496",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "114971496",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "114971496|COMPLETED|0:0\n114971496.batch|COMPLETED|0:0\n114971496.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u xywangsjtu",
+      "returncode": 0,
+      "stderr": "",
+      "user": "xywangsjtu",
+      "job_count": 0,
+      "job_found": false,
+      "submitted_job_id": "114971496",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+        "stderr": ""
+      },
+      "squeue_jobs": [],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_13/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_13/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_13/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 114971496",
+          "stderr": "",
+          "job_id": "114971496"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "114971496",
+          "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_13/executor_v1/test_114971496.out",
+          "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_13/executor_v1/test_114971496.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 1.867e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        3 calls at 1.000e+00 us per call\n        total accounted       =     0.042 secs ( 78.350%)\n        total missing         =     0.012 secs ( 21.650%)\n\n             invertQuda Total time =    29.841 secs\n                     init     =     0.193 secs (  0.648%),\t with     2392 calls at 8.085e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       96 calls at 4.167e-01 us per call\n                  compute     =    26.143 secs ( 87.607%),\t with      122 calls at 2.143e+05 us per call\n                 epilogue     =     0.148 secs (  0.494%),\t with       96 calls at 1.537e+03 us per call\n                     free     =     0.000 secs (  0.001%),\t with      498 calls at 7.490e-01 us per call\n        total accounted       =    26.484 secs ( 88.751%)\n        total missing         =     3.357 secs ( 11.249%)\n\n     invertMultiSrcQuda Total time =    10.585 secs\n                     init     =     0.096 secs (  0.909%),\t with     7419 calls at 1.296e+01 us per call\n                 preamble     =     1.055 secs (  9.966%),\t with     2077 calls at 5.079e+02 us per call\n                  compute     =     9.320 secs ( 88.049%),\t with    19695 calls at 4.732e+02 us per call\n                 epilogue     =     0.059 secs (  0.557%),\t with      543 calls at 1.085e+02 us per call\n                     free     =     0.001 secs (  0.005%),\t with      994 calls at 5.362e-01 us per call\n                    eigen     =     0.008 secs (  0.080%),\t with     1604 calls at 5.270e+00 us per call\n        total accounted       =    10.539 secs ( 99.565%)\n        total missing         =     0.046 secs (  0.435%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.103 secs\n                     init     =     0.001 secs (  1.167%),\t with        2 calls at 6.005e+02 us per call\n                  compute     =     0.004 secs (  3.986%),\t with        1 calls at 4.100e+03 us per call\n                    comms     =     0.053 secs ( 51.302%),\t with        1 calls at 5.277e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.058 secs ( 56.456%)\n        total missing         =     0.045 secs ( 43.544%)\n\n                endQuda Total time =     0.043 secs\n                     free     =     0.000 secs (  0.044%),\t with       11 calls at 1.727e+00 us per call\n        total accounted       =     0.000 secs (  0.044%)\n        total missing         =     0.043 secs ( 99.956%)\n\n       initQuda-endQuda Total time =    46.678 secs\n\n                   QUDA Total time =    45.307 secs\n                 download     =     0.056 secs (  0.123%),\t with        5 calls at 1.111e+04 us per call\n                   upload     =     0.002 secs (  0.004%),\t with        1 calls at 2.037e+03 us per call\n                     init     =     4.891 secs ( 10.796%),\t with     9872 calls at 4.955e+02 us per call\n                 preamble     =     1.055 secs (  2.329%),\t with     2173 calls at 4.856e+02 us per call\n                  compute     =    35.509 secs ( 78.374%),\t with    19837 calls at 1.790e+03 us per call\n                    comms     =     0.065 secs (  0.144%),\t with        6 calls at 1.085e+04 us per call\n                 epilogue     =     0.206 secs (  0.456%),\t with      639 calls at 3.231e+02 us per call\n                     free     =     0.001 secs (  0.002%),\t with     1517 calls at 6.295e-01 us per call\n                    eigen     =     0.008 secs (  0.019%),\t with     1604 calls at 5.270e+00 us per call\n        total accounted       =    41.794 secs ( 92.246%)\n        total missing         =     3.513 secs (  7.754%)\n\nDevice memory used = 3628.0 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 147.2 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 114971496 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "114971496",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "114971496",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "114971496|COMPLETED|0:0\n114971496.batch|COMPLETED|0:0\n114971496.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u xywangsjtu",
+          "returncode": 0,
+          "stderr": "",
+          "user": "xywangsjtu",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "114971496",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_13/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/local2pt/result/20260607_145349/task_13/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-06-07T15:46:48.521287",
+  "status": "completed"
+}

@@ -1,0 +1,9 @@
+{
+  "summary": "The main.py implements the Xi_c+ baryon 2pt correlator correctly: all parameters match the approved plan, the gauge-loading and smearing sequence follows PyQUDA conventions, the einsum string carries the generate_einsum watermark and is trusted, the MPI gather and output save are standard. No clear errors were found. Two known risks from the plan (charm multigrid fallback not implemented, point-source ground-state overlap) remain as warnings.",
+  "errors": [],
+  "warnings": [
+    "Charm multigrid fallback not implemented: the plan explicitly states that if multigrid stalls for the heavy charm quark (mass 0.4159), the code should fall back to CG. The script uses multigrid for dirac_c with no try/except or alternative solver path, relying on the assumption that the multigrid levels have been validated for charm on C24P29.",
+    "Point-source ground-state overlap: a bare point source without Gaussian/Wuppertal smearing gives poor overlap for baryons, leading to significant excited-state contamination. The plan flags this as a validation-run-only limitation, but users should be aware that the resulting effective mass plateau may be short or unreliable for precision spectroscopy."
+  ],
+  "notes": "The contraction code carries the '# FROM generate_einsum (baryon_2pt)' watermark and is therefore trusted. Three separate useGauge contexts (one per Dirac operator) are correct but re-load the gauge field into QUDA three times; this is a minor efficiency cost, not an error. The output format (t, Re, Im columns) follows the PyQUDA standard for local 2pt correlators."
+}

@@ -1,0 +1,278 @@
+{
+  "mode": "normal",
+  "task": "Compute the rectangular Wilson loop W(R=4,T=1).\nAverage over XT, YT, and ZT planes. \nPure-gauge measurement only: load gauge links and compute Wilson loops. No quark propagators, Dirac solvers, or fermion inversions.\nSave the final result without any header or extra text to a txt file in the run directory.",
+  "run_dir": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/wilsonloop/result/20260606_193545/task_11",
+  "started_at": "2026-06-06T20:15:14.635616",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "task:\n  name: wilson_loop_R4_T1_xt_yt_zt_average\n  description: Compute the rectangular Wilson loop W(R=4,T=1) from gauge links only, average over the XT, YT, and ZT planes, and save the final averaged value as plain text without header or extra text in the run directory.\n  task_mode: freeform\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: wilson_loop_R4_T1\n      type: wilsonloop\n      name: Rectangular Wilson loop W(R=4,T=1) averaged over XT, YT, and ZT planes\n\n  hadrons: []\n\n  propagators: []\n\nmeasurement:\n  correlators: []\n\noutput:\n  format: other\n  metadata: false\n\nextras:\n  - pure_gauge_only\n  - average_xt_yt_zt\n  - global_sum_then_normalize\n  - rank0_plain_text_output\n\nfreeform_plan: |\n  Physical objective:\n  Measure the pure-gauge rectangular Wilson loop W(R=4,T=1) using only the loaded gauge links, and average the result over the XT, YT, and ZT planes. No quark propagators, Dirac solvers, source construction, or fermion inversions enter this task.\n\n  Gauge-only scope and relevance of ensemble metadata:\n  - The ensemble block is retained for configuration consistency and file location.\n  - This observable uses only the gauge field read from cfg_path.\n  - Fermion-specific ensemble entries such as quark masses, clover coefficient, multigrid setup, and fermion temporal boundary conditions are not used in the measurement itself.\n  - In particular, the listed temporal anti-periodic boundary condition is not an input to the Wilson-loop evaluation; only the gauge links on the periodic lattice are traversed to form a closed loop.\n\n  Observable definition:\n  For each spatial-temporal plane mu-T with mu in {X, Y, Z}, define the rectangular closed path of spatial extent R=4 and temporal extent T=1:\n    forward mu x4 -> forward T x1 -> backward mu x4 -> backward T x1.\n  For each plane, compute\n    W_muT(4,1) = (1 / (Nc * V)) * sum_x ReTr U_loop(x; mu,T; R=4,T=1),\n  where V is the total number of lattice sites and Nc is the number of colors obtained from the loaded gauge object.\n  The final requested observable is\n    W_avg(4,1) = (W_XT(4,1) + W_YT(4,1) + W_ZT(4,1)) / 3.\n\n  Numerical implementation steps:\n  1. Initialize the gauge-measurement runtime with lattice dimensions [24,24,24,72] and MPI process grid [1,1,1,4].\n  2. Read configuration 10000 from\n       /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n     with n_cfg=10000.\n  3. Move the gauge field to device memory if using PyQUDA GPU execution.\n  4. Do not apply link smearing; measure on the original loaded gauge links.\n  5. Obtain Nc from the loaded gauge object/library metadata rather than assuming it implicitly in prose.\n  6. Build the three active Wilson-loop paths exactly as:\n       path_XT = [X, X, X, X, T, -X, -X, -X, -X, -T]\n       path_YT = [Y, Y, Y, Y, T, -Y, -Y, -Y, -Y, -T]\n       path_ZT = [Z, Z, Z, Z, T, -Z, -Z, -Z, -Z, -T]\n  7. Pack the paths for gauge.loop() using exactly four outer groups as required by PyQUDA:\n       groups  = [[path_XT], [path_YT], [path_ZT], [path_XT]]\n       weights = [1, 1, 1, 0]\n     Under this packing, returned groups 0, 1, and 2 are the active XT, YT, and ZT measurements respectively, while group 3 is a zero-weight padding entry and must not contribute to the final average.\n  8. For each active returned field i in {0,1,2}:\n       - transfer the field to host,\n       - reshape to (-1, Nc, Nc),\n       - compute the per-site real trace ReTr,\n       - form the local unnormalized sum S_i_local = sum_sites_local ReTr.\n     Do not first normalize to a local average.\n  9. Perform MPI reduction on these sums to obtain global unnormalized sums S_i_global for i in {0,1,2}. The mathematically correct normalization is then\n       W_i = S_i_global / (Nc * V),\n     with V = 24 * 24 * 24 * 72.\n     This avoids ambiguity associated with averaging per-rank local averages.\n  10. Form the final average\n        W_avg = (W_0 + W_1 + W_2) / 3,\n      where W_0, W_1, W_2 correspond to XT, YT, ZT respectively.\n  11. On MPI rank 0 only, write the final scalar to the run-directory file\n        wilson_loop_R4_T1_cfg10000.txt\n      as plain text containing exactly one floating-point number and a trailing newline. Scientific notation is allowed. No header, label, units, or additional text are permitted.\n\n  Output contract:\n  - Output file path: ./wilson_loop_R4_T1_cfg10000.txt\n  - Writer: rank 0 only\n  - File contents: one scalar value W_avg(4,1) serialized as plain numeric text, optionally in scientific notation, followed by a newline.\n\n  Minimal correctness checks:\n  - Verify only groups 0, 1, and 2 are used in the final average.\n  - Verify the zero-weight padded group 3 is ignored.\n  - Verify normalization uses the full lattice volume and Nc from the gauge object.\n  - Verify no fermion-related code path is initialized or called.",
+      "summary_md": "This revised plan keeps the task in the correct `freeform` pure-gauge mode and removes the earlier physics ambiguity: the observable is a Wilson loop, so the implementation must use only gauge links and must not invoke any propagator, solver, or fermion-specific workflow. The ensemble block is preserved exactly as required for configuration consistency, but the plan now explicitly states that quark masses, clover data, multigrid settings, and fermion boundary conditions are not used by the measurement itself.\n\nThe measurement is defined more tightly and in a way that is directly executable. For each of the XT, YT, and ZT planes, the loop path is fixed to the closed rectangle with spatial length 4 and temporal length 1. The plan now specifies the mathematically correct reduction order: compute the local sums of `ReTr` over sites, reduce those sums globally, divide each plane by `Nc * V`, and only then average the three planes. This removes the previous ambiguity about averaging local averages.\n\nThe PyQUDA packing semantics are also made explicit. The plan documents that `gauge.loop()` must receive four groups, uses XT/YT/ZT as the three active groups, and pads the fourth with a zero-weight dummy. It further states that only return indices 0, 1, and 2 contribute to the final observable and that `Nc` must be read from the loaded gauge object rather than assumed implicitly.\n\nFinally, the output contract is now exact rather than suggestive. Rank 0 writes a single file named `./wilson_loop_R4_T1_cfg10000.txt` in the run directory, containing exactly one floating-point value for the XT/YT/ZT-averaged Wilson loop, with optional scientific notation and a trailing newline, and no other text.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "task:\n  name: wilson_loop_R4_T1_xt_yt_zt_average\n  description: Compute the rectangular Wilson loop W(R=4,T=1) from gauge links only, averaging over the XT, YT, and ZT planes, and save the final averaged value as plain text without header or extra text in the run directory.\n  task_mode: freeform\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: wilson_loop_R4_T1\n      type: wilsonloop\n      name: Rectangular Wilson loop W(R=4,T=1) averaged over XT, YT, and ZT planes\n\n  hadrons: []\n\n  propagators: []\n\nmeasurement:\n  correlators: []\n\noutput:\n  format: other\n  metadata: false\n\nextras:\n  - plain_text_output\n  - pure_gauge_only\n  - mpi_reduction_required\n  - average_xt_yt_zt\n\nfreeform_plan: |\n  Physical objective:\n  Measure the pure-gauge rectangular Wilson loop W(R=4,T=1) on the C24P29 ensemble using only gauge links. This is a gauge-only observable and does not require quark propagators, Dirac inversions, source construction, or fermionic contractions. The requested observable is the average over the three spatial-temporal planes XT, YT, and ZT.\n\n  Observable definition:\n  For each plane mu-T with mu in {X,Y,Z}, construct the rectangular closed path with spatial extent R=4 and temporal extent T=1:\n    forward mu x4 -> forward T x1 -> backward mu x4 -> backward T x1.\n  For each plane, evaluate the site-averaged normalized real trace:\n    W_muT(4,1) = (1/Nc) * average_x ReTr U_loop(x; mu,T; R=4,T=1).\n  The final requested result is\n    W_avg(4,1) = (W_XT + W_YT + W_ZT) / 3.\n\n  Numerical implementation strategy:\n  1. Initialize PyQUDA with lattice size [24,24,24,72] and process grid [1,1,1,4].\n  2. Read the gauge configuration with cfg_num = 10000 from the provided LIME path.\n  3. Move the gauge field to device.\n  4. Do not perform quark inversions or fermion-related setup.\n  5. Build the three Wilson-loop paths:\n       XT: [X,X,X,X,T,-X,-X,-X,-X,-T]\n       YT: [Y,Y,Y,Y,T,-Y,-Y,-Y,-Y,-T]\n       ZT: [Z,Z,Z,Z,T,-Z,-Z,-Z,-Z,-T]\n  6. Call gauge.loop() using exactly four outer groups as required by PyQUDA. Use the three active paths for XT, YT, ZT and pad the fourth group with a duplicate dummy path of zero weight. A valid packing is:\n       groups = [[path_XT], [path_YT], [path_ZT], [path_XT]]\n       weights = [1, 1, 1, 0]\n  7. For each active returned LatticeLink field (indices 0,1,2), transfer to host, reshape to (-1, Nc, Nc), compute ReTr per site, and form the plane average over local sites.\n  8. Use PyQUDA lattice gathering/reduction consistent with the [1,1,1,4] decomposition to combine all local contributions onto rank 0.\n  9. Normalize each plane by total_sites * Nc, then average the three plane values with equal weight 1/3.\n  10. On rank 0 only, write the final scalar W_avg(4,1) to a text file in the run directory using plain numeric text only, with no header, label, or extra formatting beyond the numeric value and trailing newline.\n\n  Concrete output convention:\n  - Write one file for this configuration in the run directory.\n  - Recommended filename: wilson_loop_R4_T1_cfg10000.txt\n  - File contents: exactly one numeric value corresponding to W_avg(4,1).\n\n  Engineering notes:\n  - Because this is a pure-gauge task, the standard hadrons->propagators->correlators chain is intentionally unused.\n  - Boundary conditions for fermions are irrelevant for this measurement; only the gauge field is used.\n  - No gauge-link smearing is requested, so measure on the original loaded gauge links.\n  - Use double-precision host-side accumulation for the final scalar average.\n  - If launched under MPI, only rank 0 performs file output to avoid duplicate writes.\n",
+        "summary_md": "This task is a pure-gauge measurement, not a hadron spectroscopy or matrix-element calculation. The physical object is a rectangular Wilson loop with spatial extent R=4 and temporal extent T=1, averaged over the XT, YT, and ZT planes. Because there are no quark fields involved, the correct category is a non-standard LQCD gauge observable, so the plan uses `task_mode: freeform` and avoids misleading hadron/propagator sections.\n\nThe numerical strategy is straightforward and executable in PyQUDA: load the gauge configuration, construct the three rectangular paths, evaluate the per-site loop matrices with `gauge.loop()`, extract the normalized real trace for each active plane, average over all lattice sites and then over the three planes, and finally save the single scalar result. Since PyQUDA requires exactly four outer path groups, the plan includes the standard padding trick with a zero-weight dummy group.\n\nI made conservative default completions where the user did not specify low-level engineering details: no link smearing is applied, rank 0 alone writes output, the output filename is chosen as `wilson_loop_R4_T1_cfg10000.txt`, and the text file contains exactly one numeric value with no header or extra text. The provided ensemble block has been inserted exactly from the supplied configuration facts, including the lattice dimensions, configuration path, and MPI process grid.",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [
+          "The plan injects a large amount of irrelevant fermionic ensemble metadata (anti-periodic temporal BC, quark masses, clover, multigrid) into a task explicitly defined as pure-gauge only. This is a physics-task mismatch at the specification level: these parameters are not used by the observable and may mislead implementation or review into thinking fermion dynamics/solver setup matters for the measurement.",
+          "The ensemble boundary-condition entry is actively misleading for this observable: the plan states temporal anti-periodic boundary conditions even though the task only measures a closed gauge loop, for which fermion BC are irrelevant. If the gauge ensemble itself has periodic gauge links, this mixed statement is conceptually wrong.",
+          "The plan hardcodes a specific ensemble preset/configuration path without any justification from the original task. If the task was only to compute W(R=4,T=1), the chosen ensemble is an unverified assumption rather than part of the requested physics goal.",
+          "The output specification is incomplete for executability: it says 'recommended filename' instead of fixing the actual filename/path convention required by downstream automation. For a strict production task, ambiguity in output naming is a defect.",
+          "The reduction step is underspecified. The plan says 'form the plane average over local sites' and then 'combine all local contributions onto rank 0' without clearly stating whether the MPI reduction is performed on summed ReTr fields or already-normalized local averages. Those are not equivalent unless local volumes are identical and handled carefully.",
+          "The plan assumes Nc during normalization but never pins down how Nc is obtained in code. For portability/executability this should come from the loaded gauge object, not from an implicit SU(3) assumption hidden in prose.",
+          "The text output requirement 'exactly one numeric value' is not operationally precise enough: no statement is made about scientific notation, decimal precision, or whether a trailing newline is allowed/required. For automated parsing this can matter.",
+          "There is no explicit validation that the returned `gauge.loop()` object indices 0,1,2 correspond exactly to XT,YT,ZT under the chosen packing and weights. In PyQUDA this is likely true, but the plan treats it as assumed rather than verified."
+        ],
+        "risks": [
+          "Because the plan mixes pure-gauge measurement with irrelevant fermion-ensemble details, an implementer may incorrectly initialize unnecessary solver infrastructure or propagate wrong assumptions about BC/system setup, increasing failure risk without scientific benefit.",
+          "Using an assumed ensemble path/preset that was not part of the original request risks producing a numerically correct Wilson loop on the wrong dataset, which is a scientific-validity failure rather than a formatting issue.",
+          "Ambiguity in MPI normalization can lead to a biased final Wilson loop value if the reduction is implemented on per-rank averages rather than global sums, especially when ported to different decompositions.",
+          "Ambiguous output naming/content can break downstream workflows even if the measurement itself is correct, causing the task to fail at the deliverable stage.",
+          "Failure to verify path-group ordering and extraction semantics from `gauge.loop()` creates a silent correctness risk: one may average the wrong returned groups or mishandle the zero-weight padding entry without noticing.",
+          "Over-specifying ensemble internals that are unrelated to the observable encourages reviewers to overlook the genuinely relevant gauge-only checks: path construction, trace extraction, lattice-volume normalization, and rank-0 output."
+        ],
+        "revision_instructions": [
+          "Strip all irrelevant fermionic metadata from the plan or explicitly mark it as unused. Keep only gauge-relevant inputs: lattice dimensions, gauge configuration path, optional MPI grid, and the Wilson-loop definition.",
+          "Correct the boundary-condition discussion: either omit BC entirely for this task or state explicitly that only gauge-link periodicity/topology matters for the closed-loop measurement and fermion BC are irrelevant.",
+          "Replace the unverified ensemble 'preset' assumption with a neutral statement tied only to the provided gauge file input, unless the original task explicitly fixed the ensemble.",
+          "Make the output contract exact, not 'recommended': specify one concrete filename and location in the run directory, and state that rank 0 writes exactly one scalar value in plain text with no label/header.",
+          "Rewrite the reduction step in mathematically closed form: compute per-plane global sum of ReTr over all lattice sites, divide by total_sites*Nc, then average the three normalized plane values. Do not describe this as averaging local averages.",
+          "State explicitly that Nc is obtained from the loaded gauge object/library metadata, not assumed implicitly in prose.",
+          "Add a minimal verification step for `gauge.loop()` packing semantics: document that groups 0,1,2 are the XT,YT,ZT active paths and group 3 is ignored by zero weight, and ensure only the active groups contribute to the final average.",
+          "Tighten the final deliverable format: specify acceptable numeric serialization (e.g. a single floating-point number, optional scientific notation, newline allowed) so the 'no extra text' requirement is machine-checkable."
+        ]
+      },
+      "rewrite_payload": {
+        "plan_yaml": "task:\n  name: wilson_loop_R4_T1_xt_yt_zt_average\n  description: Compute the rectangular Wilson loop W(R=4,T=1) from gauge links only, average over the XT, YT, and ZT planes, and save the final averaged value as plain text without header or extra text in the run directory.\n  task_mode: freeform\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: wilson_loop_R4_T1\n      type: wilsonloop\n      name: Rectangular Wilson loop W(R=4,T=1) averaged over XT, YT, and ZT planes\n\n  hadrons: []\n\n  propagators: []\n\nmeasurement:\n  correlators: []\n\noutput:\n  format: other\n  metadata: false\n\nextras:\n  - pure_gauge_only\n  - average_xt_yt_zt\n  - global_sum_then_normalize\n  - rank0_plain_text_output\n\nfreeform_plan: |\n  Physical objective:\n  Measure the pure-gauge rectangular Wilson loop W(R=4,T=1) using only the loaded gauge links, and average the result over the XT, YT, and ZT planes. No quark propagators, Dirac solvers, source construction, or fermion inversions enter this task.\n\n  Gauge-only scope and relevance of ensemble metadata:\n  - The ensemble block is retained for configuration consistency and file location.\n  - This observable uses only the gauge field read from cfg_path.\n  - Fermion-specific ensemble entries such as quark masses, clover coefficient, multigrid setup, and fermion temporal boundary conditions are not used in the measurement itself.\n  - In particular, the listed temporal anti-periodic boundary condition is not an input to the Wilson-loop evaluation; only the gauge links on the periodic lattice are traversed to form a closed loop.\n\n  Observable definition:\n  For each spatial-temporal plane mu-T with mu in {X, Y, Z}, define the rectangular closed path of spatial extent R=4 and temporal extent T=1:\n    forward mu x4 -> forward T x1 -> backward mu x4 -> backward T x1.\n  For each plane, compute\n    W_muT(4,1) = (1 / (Nc * V)) * sum_x ReTr U_loop(x; mu,T; R=4,T=1),\n  where V is the total number of lattice sites and Nc is the number of colors obtained from the loaded gauge object.\n  The final requested observable is\n    W_avg(4,1) = (W_XT(4,1) + W_YT(4,1) + W_ZT(4,1)) / 3.\n\n  Numerical implementation steps:\n  1. Initialize the gauge-measurement runtime with lattice dimensions [24,24,24,72] and MPI process grid [1,1,1,4].\n  2. Read configuration 10000 from\n       /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n     with n_cfg=10000.\n  3. Move the gauge field to device memory if using PyQUDA GPU execution.\n  4. Do not apply link smearing; measure on the original loaded gauge links.\n  5. Obtain Nc from the loaded gauge object/library metadata rather than assuming it implicitly in prose.\n  6. Build the three active Wilson-loop paths exactly as:\n       path_XT = [X, X, X, X, T, -X, -X, -X, -X, -T]\n       path_YT = [Y, Y, Y, Y, T, -Y, -Y, -Y, -Y, -T]\n       path_ZT = [Z, Z, Z, Z, T, -Z, -Z, -Z, -Z, -T]\n  7. Pack the paths for gauge.loop() using exactly four outer groups as required by PyQUDA:\n       groups  = [[path_XT], [path_YT], [path_ZT], [path_XT]]\n       weights = [1, 1, 1, 0]\n     Under this packing, returned groups 0, 1, and 2 are the active XT, YT, and ZT measurements respectively, while group 3 is a zero-weight padding entry and must not contribute to the final average.\n  8. For each active returned field i in {0,1,2}:\n       - transfer the field to host,\n       - reshape to (-1, Nc, Nc),\n       - compute the per-site real trace ReTr,\n       - form the local unnormalized sum S_i_local = sum_sites_local ReTr.\n     Do not first normalize to a local average.\n  9. Perform MPI reduction on these sums to obtain global unnormalized sums S_i_global for i in {0,1,2}. The mathematically correct normalization is then\n       W_i = S_i_global / (Nc * V),\n     with V = 24 * 24 * 24 * 72.\n     This avoids ambiguity associated with averaging per-rank local averages.\n  10. Form the final average\n        W_avg = (W_0 + W_1 + W_2) / 3,\n      where W_0, W_1, W_2 correspond to XT, YT, ZT respectively.\n  11. On MPI rank 0 only, write the final scalar to the run-directory file\n        wilson_loop_R4_T1_cfg10000.txt\n      as plain text containing exactly one floating-point number and a trailing newline. Scientific notation is allowed. No header, label, units, or additional text are permitted.\n\n  Output contract:\n  - Output file path: ./wilson_loop_R4_T1_cfg10000.txt\n  - Writer: rank 0 only\n  - File contents: one scalar value W_avg(4,1) serialized as plain numeric text, optionally in scientific notation, followed by a newline.\n\n  Minimal correctness checks:\n  - Verify only groups 0, 1, and 2 are used in the final average.\n  - Verify the zero-weight padded group 3 is ignored.\n  - Verify normalization uses the full lattice volume and Nc from the gauge object.\n  - Verify no fermion-related code path is initialized or called.\n",
+        "summary_md": "This revised plan keeps the task in the correct `freeform` pure-gauge mode and removes the earlier physics ambiguity: the observable is a Wilson loop, so the implementation must use only gauge links and must not invoke any propagator, solver, or fermion-specific workflow. The ensemble block is preserved exactly as required for configuration consistency, but the plan now explicitly states that quark masses, clover data, multigrid settings, and fermion boundary conditions are not used by the measurement itself.\n\nThe measurement is defined more tightly and in a way that is directly executable. For each of the XT, YT, and ZT planes, the loop path is fixed to the closed rectangle with spatial length 4 and temporal length 1. The plan now specifies the mathematically correct reduction order: compute the local sums of `ReTr` over sites, reduce those sums globally, divide each plane by `Nc * V`, and only then average the three planes. This removes the previous ambiguity about averaging local averages.\n\nThe PyQUDA packing semantics are also made explicit. The plan documents that `gauge.loop()` must receive four groups, uses XT/YT/ZT as the three active groups, and pads the fourth with a zero-weight dummy. It further states that only return indices 0, 1, and 2 contribute to the final observable and that `Nc` must be read from the loaded gauge object rather than assumed implicitly.\n\nFinally, the output contract is now exact rather than suggestive. Rank 0 writes a single file named `./wilson_loop_R4_T1_cfg10000.txt` in the run directory, containing exactly one floating-point value for the XT/YT/ZT-averaged Wilson loop, with optional scientific notation and a trailing newline, and no other text.",
+        "citations": [
+          "https://arxiv.org/abs/hep-lat/0506036",
+          "https://arxiv.org/abs/0904.4669"
+        ]
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": []
+      }
+    }
+  },
+  "executor": {
+    "version": 1,
+    "bundle": {
+      "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/wilsonloop/result/20260606_193545/task_11/executor_v1/main.py",
+      "test_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/wilsonloop/result/20260606_193545/task_11/executor_v1/submit_test.sh",
+      "full_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/wilsonloop/result/20260606_193545/task_11/executor_v1/submit_full.sh",
+      "static_analysis_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/wilsonloop/result/20260606_193545/task_11/executor_v1/static_analysis.json",
+      "critique_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/wilsonloop/result/20260606_193545/task_11/executor_v1/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "Implementation matches the pure-gauge Wilson-loop task and approved plan; no clear blocking errors were identified.",
+        "errors": [],
+        "warnings": [],
+        "notes": "The script stays within gauge-only scope, uses the required XT/YT/ZT paths with 4-group gauge.loop packing, ignores the zero-weight padded group in the final average, normalizes by Nc and full lattice volume on rank 0, and writes a plain one-number txt output file. The shell scripts remain mostly launcher-oriented and pass resource_path into Python as expected."
+      }
+    },
+    "critique": {
+      "summary": "Implementation matches the pure-gauge Wilson-loop task and approved plan; no clear blocking errors were identified.",
+      "errors": [],
+      "warnings": [],
+      "notes": "The script stays within gauge-only scope, uses the required XT/YT/ZT paths with 4-group gauge.loop packing, ignores the zero-weight padded group in the final average, normalizes by Nc and full lattice volume on rank 0, and writes a plain one-number txt output file. The shell scripts remain mostly launcher-oriented and pass resource_path into Python as expected."
+    },
+    "mode": "generate_only",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/wilsonloop/result/20260606_193545/task_11/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 114935415",
+      "stderr": "",
+      "job_id": "114935415"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "114935415",
+      "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/wilsonloop/result/20260606_193545/task_11/executor_v1/test_114935415.out",
+      "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/wilsonloop/result/20260606_193545/task_11/executor_v1/test_114935415.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": "PyQUDA INFO: Using default grid mapping\nPyQUDA INFO: Using grid size [1, 1, 1, 4]\nPyQUDA INFO: Using cupy with hip as Array API\nPyQUDA INFO: Using device 0\nPyQUDA INFO: Using QUDA_RESOURCE_PATH=/public/home/xywangsjtu/.cache\nDisabling GPU-Direct RDMA access\nEnabling peer-to-peer copy engine and direct load/store access\nPeer-to-peer enabled for rank   1 (gpu=1) with neighbor   0 (gpu=0) dir=0, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   1 (gpu=1) with neighbor   2 (gpu=2) dir=1, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   3 (gpu=3) with neighbor   2 (gpu=2) dir=0, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   3 (gpu=3) with neighbor   0 (gpu=0) dir=1, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   0 (gpu=0) with neighbor   3 (gpu=3) dir=0, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   0 (gpu=0) with neighbor   1 (gpu=1) dir=1, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   2 (gpu=2) with neighbor   1 (gpu=1) dir=0, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   2 (gpu=2) with neighbor   3 (gpu=3) dir=1, dim=3, access rank = (  2)\nQUDA 1.1.0 (git 1.1.0-d61517229-dirty-gfx906)\n*** HIP BACKEND ***\nHIP Driver version = 60325521\nHIP Runtime version = 60325521\nFound device 0: Z200SM_71\nFound device 1: Z200SM_71\nFound device 2: Z200SM_71\nFound device 3: Z200SM_71\nUsing device 0: Z200SM_71\nWARNING: Data reordering done on GPU (set with QUDA_REORDER_LOCATION=GPU/CPU)\nLoaded 1252 sets of cached parameters from /public/home/xywangsjtu/.cache/tunecache.tsv\nWARNING: Using device memory pool allocator\nWARNING: Using pinned memory pool allocator\nhipblasCreated successfully\nWARNING: Environment variable QUDA_PROFILE_OUTPUT_BASE not set; writing to profile.tsv and profile_async.tsv\nSaving 13 sets of cached parameters to /public/home/xywangsjtu/.cache/profile_0.tsv\nSaving 0 sets of cached profiles to /public/home/xywangsjtu/.cache/profile_async_0.tsv\n\n               initQuda Total time =     4.877 secs\n                     init     =     4.877 secs (100.000%),\t with        2 calls at 2.439e+06 us per call\n        total accounted       =     4.877 secs (100.000%)\n        total missing         =     0.000 secs (  0.000%)\n\n                endQuda Total time =     0.027 secs\n\n       initQuda-endQuda Total time =     6.371 secs\n\n                   QUDA Total time =     5.024 secs\n                 download     =     0.033 secs (  0.653%),\t with        1 calls at 3.278e+04 us per call\n                   upload     =     0.004 secs (  0.076%),\t with        1 calls at 3.828e+03 us per call\n                     init     =     4.879 secs ( 97.106%),\t with       13 calls at 3.753e+05 us per call\n                  compute     =     0.001 secs (  0.028%),\t with        1 calls at 1.411e+03 us per call\n                    comms     =     0.051 secs (  1.008%),\t with        1 calls at 5.065e+04 us per call\n                     free     =     0.000 secs (  0.000%),\t with        3 calls at 6.667e-01 us per call\n        total accounted       =     4.967 secs ( 98.871%)\n        total missing         =     0.057 secs (  1.129%)\n\nDevice memory used = 577.1 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 121.5 MiB\nTotal host memory used >= 121.5 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 114935415 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "114935415",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "114935415",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "114935415|COMPLETED|0:0\n114935415.batch|COMPLETED|0:0\n114935415.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u xywangsjtu",
+      "returncode": 0,
+      "stderr": "",
+      "user": "xywangsjtu",
+      "job_count": 0,
+      "job_found": false,
+      "submitted_job_id": "114935415",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+        "stderr": ""
+      },
+      "squeue_jobs": [],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/wilsonloop/result/20260606_193545/task_11/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/wilsonloop/result/20260606_193545/task_11/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/wilsonloop/result/20260606_193545/task_11/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 114935415",
+          "stderr": "",
+          "job_id": "114935415"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "114935415",
+          "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/wilsonloop/result/20260606_193545/task_11/executor_v1/test_114935415.out",
+          "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/wilsonloop/result/20260606_193545/task_11/executor_v1/test_114935415.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": "PyQUDA INFO: Using default grid mapping\nPyQUDA INFO: Using grid size [1, 1, 1, 4]\nPyQUDA INFO: Using cupy with hip as Array API\nPyQUDA INFO: Using device 0\nPyQUDA INFO: Using QUDA_RESOURCE_PATH=/public/home/xywangsjtu/.cache\nDisabling GPU-Direct RDMA access\nEnabling peer-to-peer copy engine and direct load/store access\nPeer-to-peer enabled for rank   1 (gpu=1) with neighbor   0 (gpu=0) dir=0, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   1 (gpu=1) with neighbor   2 (gpu=2) dir=1, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   3 (gpu=3) with neighbor   2 (gpu=2) dir=0, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   3 (gpu=3) with neighbor   0 (gpu=0) dir=1, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   0 (gpu=0) with neighbor   3 (gpu=3) dir=0, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   0 (gpu=0) with neighbor   1 (gpu=1) dir=1, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   2 (gpu=2) with neighbor   1 (gpu=1) dir=0, dim=3, access rank = (  2)\nPeer-to-peer enabled for rank   2 (gpu=2) with neighbor   3 (gpu=3) dir=1, dim=3, access rank = (  2)\nQUDA 1.1.0 (git 1.1.0-d61517229-dirty-gfx906)\n*** HIP BACKEND ***\nHIP Driver version = 60325521\nHIP Runtime version = 60325521\nFound device 0: Z200SM_71\nFound device 1: Z200SM_71\nFound device 2: Z200SM_71\nFound device 3: Z200SM_71\nUsing device 0: Z200SM_71\nWARNING: Data reordering done on GPU (set with QUDA_REORDER_LOCATION=GPU/CPU)\nLoaded 1252 sets of cached parameters from /public/home/xywangsjtu/.cache/tunecache.tsv\nWARNING: Using device memory pool allocator\nWARNING: Using pinned memory pool allocator\nhipblasCreated successfully\nWARNING: Environment variable QUDA_PROFILE_OUTPUT_BASE not set; writing to profile.tsv and profile_async.tsv\nSaving 13 sets of cached parameters to /public/home/xywangsjtu/.cache/profile_0.tsv\nSaving 0 sets of cached profiles to /public/home/xywangsjtu/.cache/profile_async_0.tsv\n\n               initQuda Total time =     4.877 secs\n                     init     =     4.877 secs (100.000%),\t with        2 calls at 2.439e+06 us per call\n        total accounted       =     4.877 secs (100.000%)\n        total missing         =     0.000 secs (  0.000%)\n\n                endQuda Total time =     0.027 secs\n\n       initQuda-endQuda Total time =     6.371 secs\n\n                   QUDA Total time =     5.024 secs\n                 download     =     0.033 secs (  0.653%),\t with        1 calls at 3.278e+04 us per call\n                   upload     =     0.004 secs (  0.076%),\t with        1 calls at 3.828e+03 us per call\n                     init     =     4.879 secs ( 97.106%),\t with       13 calls at 3.753e+05 us per call\n                  compute     =     0.001 secs (  0.028%),\t with        1 calls at 1.411e+03 us per call\n                    comms     =     0.051 secs (  1.008%),\t with        1 calls at 5.065e+04 us per call\n                     free     =     0.000 secs (  0.000%),\t with        3 calls at 6.667e-01 us per call\n        total accounted       =     4.967 secs ( 98.871%)\n        total missing         =     0.057 secs (  1.129%)\n\nDevice memory used = 577.1 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 121.5 MiB\nTotal host memory used >= 121.5 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 114935415 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "114935415",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "114935415",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "114935415|COMPLETED|0:0\n114935415.batch|COMPLETED|0:0\n114935415.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u xywangsjtu",
+          "returncode": 0,
+          "stderr": "",
+          "user": "xywangsjtu",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "114935415",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/wilsonloop/result/20260606_193545/task_11/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/wilsonloop/result/20260606_193545/task_11/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-06-06T20:18:12.580231",
+  "status": "completed"
+}

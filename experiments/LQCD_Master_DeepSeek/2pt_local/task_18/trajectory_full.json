@@ -1,0 +1,279 @@
+{
+  "mode": "normal",
+  "task": "Calculate the two-point function of a Sigma_c+ baryon (udc).\nUse the point source at position [0,0,0,0].\nInvert all propagators using stout-smeared gauge links with parameters (1, 0.125, 4).\nUse the Cg1(=C@gamma_x) for the ud diquark(flavor-symmetric diquark).\nDo NOT average over multiple gamma matrices. Use ONLY Cg1(=C@gamma_x) as specified.\nUse the projector Tmat = (I + gamma_t) / 2, to extract the positive parity channel.\nSave the final result without any header or extra text to a txt file in the run directory.",
+  "run_dir": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_18",
+  "started_at": "2026-07-06T07:55:52.726948",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "task:\n  name: sigma_c_plus_2pt\n  description: >\n    Compute the zero-momentum two-point correlation function of the Sigma_c+ (udc) baryon\n    using a point source at [0,0,0,0] with stout-smeared gauge links (n_steps=1, rho=0.125, ndim=4).\n    The interpolating operator is epsilon^{abc} (u^{Ta} C*gamma_1 d^b) c^c, using Cg1 (=C@gamma_x)\n    for the flavor-symmetric (I=1) ud diquark.  Because gamma_1 is antisymmetric under transpose\n    in the DeGrand-Rossi basis (gamma_1^T = -gamma_1), the source diquark structure after\n    gamma_5-hermiticity and transpose yields -(C*gamma_1), producing an overall minus sign in the\n    contraction relative to the C*gamma_5 case used for the proton.  Positive parity is projected\n    with Tmat = (1+gamma_t)/2.  IMPORTANT: The C*gamma_1 vector diquark couples to both\n    J^P = 1/2^+ (Sigma_c+, ground state) and J^P = 3/2^+ (Sigma_c*+, excited state).  The parity\n    projector alone isolates positive parity but does NOT separate these spin states.  The lighter\n    Sigma_c+(1/2^+) is expected to dominate at large Euclidean time.  Only the Cg1 gamma structure\n    is used — no averaging over spatial directions.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: sigma_c_plus_mass\n      type: baryon_2pt\n      name: Sigma_c+ two-point function\n\n  hadrons:\n    - id: sigma_c_plus\n      name: Sigma_c+\n      type: baryon\n      flavor: udc\n      momentum: [0, 0, 0]\n      interpolating_operator: \"epsilon^{abc} (u^{Ta} C*gamma_1 d^b) c^c\"\n      subtype: positive_parity\n\n  propagators:\n    - id: prop_l\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: solver_light\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 20000\n        notes: \"CG solver with multigrid preconditioner; blocking levels [[6,6,6,3],[4,4,4,6]]\"\n      sink:\n        id: sink_point\n        type: point\n\n    - id: prop_c\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: solver_charm\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 20000\n        notes: \"Standard CG solver (charm quark is heavy; multigrid may not accelerate)\"\n      sink:\n        id: sink_point\n        type: point\n\nmeasurement:\n  correlators:\n    - id: sigma_c_plus_2pt_corr\n      type: baryon_2pt\n      propagator: [prop_l, prop_c]\n      observable: sigma_c_plus_mass\n\noutput:\n  format: txt\n  metadata: false\n\nextras:\n  - \"Use Cg1 = C @ gamma_x for the ud diquark; no averaging over spatial directions\"\n  - \"Use projector Tmat = (1 + gamma_t) / 2 for positive parity extraction\"\n  - \"Save raw correlator data as plain text without headers to the run directory\"\n  - \"prop_l is reused for both u and d quark lines in the baryon contraction\"\n  - \"Source diquark transpose yields -(C*gamma_1) for gamma_1 (unlike +C*gamma_5 for gamma_5); overall minus sign must be handled correctly by generate_einsum\"\n  - \"The C*gamma_1 vector diquark couples to both J^P=1/2^+ and J^P=3/2^+; parity projector alone does not separate spin states\"\n  - \"generate_einsum must support per-quark-line propagator assignment for mixed-flavor baryons: quark_lines=[prop_l, prop_l, prop_c]\"",
+      "summary_md": "## Physics Objective\n\nCompute the zero-momentum two-point correlation function of the **Σ_c^+ (udc)** charmed baryon with J^P = 1/2^+, using a single gauge configuration (cfg 10000) on the C24P29 ensemble (24³×72, a ≈ 0.1052 fm). The correlator serves as the primary input for extracting the Σ_c^+ ground-state mass via an effective-mass plateau analysis.\n\n## Key Revisions from Peer Review\n\n### 1. Sign Convention for the Cγ₁ Diquark (corrected)\n\nThe previous plan implicitly copied the proton's Cγ₅ derivation, which yields a positive overall sign.  For Cγ₁ the derivation differs:\n\n- In the DeGrand-Rossi basis, **γ₁^T = −γ₁** (antisymmetric), unlike γ₅^T = +γ₅ (symmetric).\n- The source diquark structure after γ₅-hermiticity is (γ₄γ₁γ₄C).  Since γ₄γ₁γ₄ = −γ₁, this becomes (−γ₁C).\n- Transposing: (−γ₁C)^T = −C^T γ₁^T = −(−C)(−γ₁) = **−Cγ₁**.\n\nCompared to the Cγ₅ case where (γ₄γ₅γ₄C)^T = +Cγ₅, the Cγ₁ case picks up an **extra minus sign**.  The corrected contraction formula is:\n\n```\nC(t) = − P⁺_{γ'γ} Σ_x ε^{abc} ε^{a'b'c'} (Cγ₁)_{αβ} (Cγ₁)_{α'β'}\n       × S_l^{aa'}_{αα'}(x) S_l^{bb'}_{ββ'}(x) S_c^{cc'}_{γγ'}(x)\n```\n\nwhere P⁺ = (1+γ₄)/2 is the positive-parity projector.  The `generate_einsum` tool is expected to produce the correct sign, but the physics description now reflects the true sign structure.\n\n### 2. Spin-State Content (corrected)\n\nThe Cγ₁ vector diquark operator ε^{abc}(u^T Cγ₁ d) c couples to **both** J^P = 1/2^+ (Σ_c^+) and J^P = 3/2^+ (Σ_c^*+).  The parity projector (1+γ₄)/2 isolates positive parity but does **not** separate spin-1/2 from spin-3/2.  The lighter Σ_c^+(1/2^+) is expected to dominate at large Euclidean time, but the plan now explicitly acknowledges the two-state contamination rather than incorrectly claiming a pure 1/2^+ channel.\n\n### 3. Mixed-Flavor Propagator Assignment (execution risk flagged)\n\nThe baryon has two light quarks (u, d) and one charm quark (c).  The `generate_einsum(type=\"baryon_2pt\")` call must receive explicit per-quark-line propagator mapping — `quark_lines = [prop_l, prop_l, prop_c]` — to ensure the charm line receives `prop_c` (mass 0.4159) and not `prop_l` (mass −0.277).  The reference proton example uses three degenerate propagators and does not exercise this code path.\n\n## Strategy (unchanged core)\n\n### Interpolating Operator\n\n```\nO_{Σ_c^+} = ε^{abc} (u^{Ta} C γ₁ d^b) c^c\n```\n\nThe Σ_c^+ (I=1) requires a flavor-symmetric ud diquark.  By the Pauli principle — antisymmetric color (ε^{abc}) and symmetric flavor — the diquark spin wavefunction must be symmetric (spin-1), hence the vector diquark structure Cγ_i.  Per specification, only Cγ₁ is used with no spatial averaging.\n\n### Wick Contraction\n\nWith three distinct quark flavors (u, d, c), there is only **one connected diagram** (no exchange term).  The contraction at rest (p=0) with point source at the origin yields the formula above with the overall minus sign.\n\n### Propagator Requirements\n\n| Propagator | Flavor | Source | Gauge Links | Solver |\n|------------|--------|--------|-------------|--------|\n| prop_l | light (u,d) | point [0,0,0,0] | stout(1, 0.125, 4) | CG + multigrid |\n| prop_c | charm (c) | point [0,0,0,0] | stout(1, 0.125, 4) | standard CG |\n\nThe light propagator is reused for both u and d quark lines.  Charm uses standard CG (heavy quark, multigrid adds overhead without benefit).\n\n## Technical Details\n\n- **Ensemble**: C24P29, 24³×72, a ≈ 0.1052 fm, clover c_sw = 1.160920226\n- **Configuration**: cfg 10000 only\n- **Stout smearing**: 1 step, ρ = 0.125, 4-dimensional\n- **Solver tolerance**: 1.0×10⁻¹², max 20000 iterations\n- **Multigrid**: two-level blocking [[6,6,6,3], [4,4,4,6]] for light-quark solver\n- **MPI**: 4 ranks in temporal direction [1,1,1,4]\n- **Momentum**: zero (rest frame)\n- **Output**: raw correlator values as plain text (no headers) to run directory",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "task:\n  name: sigma_c_plus_2pt\n  description: >\n    Compute the zero-momentum two-point correlation function of the Sigma_c+ (udc) baryon\n    using a point source at [0,0,0,0] with stout-smeared gauge links (n_steps=1, rho=0.125, ndim=4).\n    The interpolating operator is epsilon^{abc} (u^{Ta} C*gamma_1 d^b) c^c, using Cg1 (=C@gamma_x)\n    for the flavor-symmetric (I=1) ud diquark.  Positive parity is projected with Tmat = (1+gamma_t)/2.\n    Only the Cg1 gamma structure is used — no averaging over spatial directions.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: sigma_c_plus_mass\n      type: baryon_2pt\n      name: Sigma_c+ two-point function\n\n  hadrons:\n    - id: sigma_c_plus\n      name: Sigma_c+\n      type: baryon\n      flavor: udc\n      momentum: [0, 0, 0]\n      interpolating_operator: \"epsilon^{abc} (u^{Ta} C*gamma_1 d^b) c^c\"\n      subtype: positive_parity\n\n  propagators:\n    - id: prop_l\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: solver_light\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 20000\n        notes: \"CG solver with multigrid preconditioner; blocking levels [[6,6,6,3],[4,4,4,6]]\"\n      sink:\n        id: sink_point\n        type: point\n\n    - id: prop_c\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: solver_charm\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 20000\n        notes: \"Standard CG solver (charm quark is heavy; multigrid may not accelerate)\"\n      sink:\n        id: sink_point\n        type: point\n\nmeasurement:\n  correlators:\n    - id: sigma_c_plus_2pt_corr\n      type: baryon_2pt\n      propagator: [prop_l, prop_c]\n      observable: sigma_c_plus_mass\n\noutput:\n  format: txt\n  metadata: false\n\nextras:\n  - \"Use Cg1 = C @ gamma_x for the ud diquark; no averaging over spatial directions\"\n  - \"Use projector Tmat = (1 + gamma_t) / 2 for positive parity extraction\"\n  - \"Save raw correlator data as plain text without headers to the run directory\"\n  - \"prop_l is reused for both u and d quark lines in the baryon contraction\"\n",
+        "summary_md": "## Physics Objective\n\nCompute the zero-momentum two-point correlation function of the **Sigma_c+ (Σ_c^+)** charmed baryon with quark content **udc**. The Σ_c^+ has isospin I=1 and J^P = 1/2^+, making it the charmed analogue of the Σ^+ (uus). The correlator serves as the primary input for extracting the Σ_c^+ ground-state mass via an effective-mass plateau analysis.\n\n## Strategy\n\n### Interpolating Operator\n\nThe Σ_c^+ (I=1) requires a flavor-symmetric ud diquark. By the Pauli principle, with antisymmetric color (ε^abc) and symmetric flavor, the diquark spin wavefunction must be symmetric (spin-1). The operator is therefore constructed with the vector diquark structure Cγ_i. Per the user's specification, **only Cγ₁ (= C @ γ_x)** is used — no averaging over spatial directions.\n\n```\nO_{Σ_c^+} = ε^{abc} (u^{Ta} C γ₁ d^b) c^c\n```\n\n### Wick Contraction\n\nSince all three quark flavors (u, d, c) are distinct, there is only **one connected diagram** — no exchange term. The two-point function at rest (p=0) with point source at the origin reduces to:\n\n```\nC(t) = Σ_x ε^{abc} ε^{a'b'c'} (Cγ₁)_{αβ} (Cγ₁)_{α'β'} P⁺_{γ'γ}\n       × S_l^{aa'}_{αα'}(x) S_l^{bb'}_{ββ'}(x) S_c^{cc'}_{γγ'}(x)\n```\n\nwhere P⁺ = (1 + γ₄)/2 is the positive-parity projector, S_l = prop_l (light, used for both u and d), and S_c = prop_c (charm).  The DeGrand-Rossi Euclidean Dirac basis is used throughout (γ₄ = γ_t).\n\n### Propagator Requirements\n\n| Propagator | Flavor | Source | Gauge Links | Solver |\n|------------|--------|--------|-------------|--------|\n| prop_l | light (u,d) | point [0,0,0,0] | stout(1, 0.125, 4) | CG + multigrid |\n| prop_c | charm (c) | point [0,0,0,0] | stout(1, 0.125, 4) | standard CG |\n\nThe light propagator is reused for both u and d quark lines.  The charm propagator uses a standard CG solver since the heavy quark mass (0.4159) reduces multigrid effectiveness.\n\n### Technical Details\n\n- **Gauge configuration**: C24P29 ensemble, 24³×72 lattice, a ≈ 0.1052 fm, clover coefficient 1.160920226\n- **Configuration**: cfg 10000 only\n- **Stout smearing**: 1 step, ρ = 0.125, 4-dimensional\n- **Solver tolerance**: 1.0×10⁻¹², max 20000 iterations (standard conservative choices)\n- **Multigrid**: two-level blocking [[6,6,6,3], [4,4,4,6]] for light-quark solver\n- **MPI**: 4 ranks in temporal direction [1,1,1,4]\n- **Momentum**: zero (rest frame)\n- **Output**: raw correlator values saved as plain text (no headers) to the run directory\n\n## Reasonable Completions\n\nSince the user specified only the source position, gamma structure, and projector, the following standard defaults were adopted:\n- Zero momentum (ground-state mass extraction typically uses rest frame)\n- Solver tolerance 1e-12 and maxiter 20000 (conservative production values)\n- Multigrid-preconditioned CG for light quarks, standard CG for charm\n- Point sink (consistent with point source for a simple SP correlator)\n",
+        "citations": []
+      },
+      "critique_payload": {
+        "raw_text": "## Peer Review: Σ_c^+ (udc) Baryon Two-Point Function Plan\n\nAfter a thorough analysis of the plan against the physics requirements, I identify the following issues that could lead to incorrect code or wrong results.\n\n### 1. Sign error in the contraction formula (physics error)\n\nThe plan's summary gives the contraction formula as:\n\n```\nC(t) = Σ_x ε^{abc} ε^{a'b'c'} (Cγ₁)_{αβ} (Cγ₁)_{α'β'} P⁺_{γ'γ}\n       × S_l^{aa'}_{αα'}(x) S_l^{bb'}_{ββ'}(x) S_c^{cc'}_{γγ'}(x)\n```\n\nThis is **missing an overall minus sign**. The source diquark structure is (γ₄ γ₁^† γ₄ C), which under transpose yields **−Cγ₁** (not +Cγ₁ as the formula implies). The derivation:\n\n- In the DeGrand-Rossi basis, γ₁^† = γ₁ and γ₁^T = −γ₁, while γ₅^T = +γ₅.\n- (γ₄ γ₁ γ₄ C)^T = (−γ₁ C)^T = −C^T γ₁^T = −(−C)(−γ₁) = **−Cγ₁**.\n\nThis differs from the γ₅ case used in the proton reference, where (γ₄ γ₅ γ₄ C)^T = +Cγ₅. The sign is reversed specifically because γ₁ is antisymmetric under transpose. If `generate_einsum` handles signs internally, the generated code may still be correct — but the plan's stated formula is wrong and could mislead hand-coded contractions.\n\n### 2. Ambiguity in mixed-flavor baryon contraction support (execution risk)\n\nThe plan specifies a baryon 2-point function with propagators `[prop_l, prop_c]` — two light quarks and one charm quark. The reference example (`proton_mass.md`) covers only the degenerate three-light-quark case. The `generate_einsum(type=\"baryon_2pt\")` call must be told which quark lines use `prop_l` and which use `prop_c`. If the tool assumes three identical propagators, the generated code will apply the wrong quark mass to the charm line and produce physically incorrect correlators.\n\n### 3. Incorrect physics claim about the parity projector (physics error)\n\nThe plan states: *\"The positive parity projector (1+γ₄)/2 selects the 1/2^+ channel.\"* This is wrong. The operator ε^{abc} (u^T Cγ₁ d) c couples to **both** J^P = 1/2^+ (Σ_c^+) and J^P = 3/2^+ (Σ_c^*+), both of which have positive parity. The parity projector alone does **not** separate these spin states. Without a spin-3/2 projector to subtract the excited-state contamination, or at minimum a dedicated spin-1/2 projector, the correlator receives contributions from both states. While the lighter Σ_c^+ (1/2^+) dominates at large Euclidean time, this distinction must be acknowledged — the current text is physically misleading and could propagate into analysis code that assumes a pure state.\n\n---\n\n```json\n{\n  \"issues\": [\n    \"Missing minus sign in the contraction formula for the Cγ₁ diquark. Transposing (γ₄γ₁γ₄C) yields −Cγ₁ (since γ₁^T = −γ₁ in DeGrand-Rossi), not +Cγ₁. The correct formula is C(t) = −P⁺_{γ'γ} Σ ε ε' (Cγ₁)_{αβ} (Cγ₁)_{α'β'} S_l S_l S_c.\",\n    \"The plan claims the parity projector (1+γ₄)/2 'selects the 1/2^+ channel,' but the Cγ₁ vector diquark operator couples to both J^P=1/2^+ (Σ_c^+) and J^P=3/2^+ (Σ_c^*+). The parity projector cannot separate these spin states.\"\n  ],\n  \"risks\": [\n    \"The generate_einsum tool may not natively support baryon_2pt with mixed quark flavors (two light + one charm). The proton reference uses three degenerate light quarks. If the tool assumes identical propagators, the charm-quark line will receive the light-quark mass, producing wrong correlators.\",\n    \"If the minus sign from the Cγ₁ source structure is not handled by generate_einsum, the correlator will have the opposite sign, which could cause sign-flip issues in effective-mass extraction or contaminated ground-state dominance tests.\"\n  ],\n  \"revision_instructions\": [\n    \"Derive the source diquark gamma structure explicitly for Cγ₁ (not Cγ₅) and include the correct overall sign: (γ₄γ₁^†γ₄C)^T = −Cγ₁. Update the contraction formula accordingly.\",\n    \"Verify that generate_einsum accepts per-quark-line propagator assignments (e.g., quark_lines=[prop_l, prop_l, prop_c]) for baryon_2pt, or supply the mapping explicitly.\",\n    \"Correct the physics description: state that the parity projector isolates positive parity, and both Σ_c^+ (1/2^+) and Σ_c^*+ (3/2^+) contribute, with the lighter Σ_c^+ dominating at large Euclidean time.\"\n  ]\n}\n```",
+        "issues": [],
+        "risks": [],
+        "revision_instructions": []
+      },
+      "rewrite_payload": {
+        "plan_yaml": "task:\n  name: sigma_c_plus_2pt\n  description: >\n    Compute the zero-momentum two-point correlation function of the Sigma_c+ (udc) baryon\n    using a point source at [0,0,0,0] with stout-smeared gauge links (n_steps=1, rho=0.125, ndim=4).\n    The interpolating operator is epsilon^{abc} (u^{Ta} C*gamma_1 d^b) c^c, using Cg1 (=C@gamma_x)\n    for the flavor-symmetric (I=1) ud diquark.  Because gamma_1 is antisymmetric under transpose\n    in the DeGrand-Rossi basis (gamma_1^T = -gamma_1), the source diquark structure after\n    gamma_5-hermiticity and transpose yields -(C*gamma_1), producing an overall minus sign in the\n    contraction relative to the C*gamma_5 case used for the proton.  Positive parity is projected\n    with Tmat = (1+gamma_t)/2.  IMPORTANT: The C*gamma_1 vector diquark couples to both\n    J^P = 1/2^+ (Sigma_c+, ground state) and J^P = 3/2^+ (Sigma_c*+, excited state).  The parity\n    projector alone isolates positive parity but does NOT separate these spin states.  The lighter\n    Sigma_c+(1/2^+) is expected to dominate at large Euclidean time.  Only the Cg1 gamma structure\n    is used — no averaging over spatial directions.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: sigma_c_plus_mass\n      type: baryon_2pt\n      name: Sigma_c+ two-point function\n\n  hadrons:\n    - id: sigma_c_plus\n      name: Sigma_c+\n      type: baryon\n      flavor: udc\n      momentum: [0, 0, 0]\n      interpolating_operator: \"epsilon^{abc} (u^{Ta} C*gamma_1 d^b) c^c\"\n      subtype: positive_parity\n\n  propagators:\n    - id: prop_l\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: solver_light\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 20000\n        notes: \"CG solver with multigrid preconditioner; blocking levels [[6,6,6,3],[4,4,4,6]]\"\n      sink:\n        id: sink_point\n        type: point\n\n    - id: prop_c\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: solver_charm\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 20000\n        notes: \"Standard CG solver (charm quark is heavy; multigrid may not accelerate)\"\n      sink:\n        id: sink_point\n        type: point\n\nmeasurement:\n  correlators:\n    - id: sigma_c_plus_2pt_corr\n      type: baryon_2pt\n      propagator: [prop_l, prop_c]\n      observable: sigma_c_plus_mass\n\noutput:\n  format: txt\n  metadata: false\n\nextras:\n  - \"Use Cg1 = C @ gamma_x for the ud diquark; no averaging over spatial directions\"\n  - \"Use projector Tmat = (1 + gamma_t) / 2 for positive parity extraction\"\n  - \"Save raw correlator data as plain text without headers to the run directory\"\n  - \"prop_l is reused for both u and d quark lines in the baryon contraction\"\n  - \"Source diquark transpose yields -(C*gamma_1) for gamma_1 (unlike +C*gamma_5 for gamma_5); overall minus sign must be handled correctly by generate_einsum\"\n  - \"The C*gamma_1 vector diquark couples to both J^P=1/2^+ and J^P=3/2^+; parity projector alone does not separate spin states\"\n  - \"generate_einsum must support per-quark-line propagator assignment for mixed-flavor baryons: quark_lines=[prop_l, prop_l, prop_c]\"\n",
+        "summary_md": "## Physics Objective\n\nCompute the zero-momentum two-point correlation function of the **Σ_c^+ (udc)** charmed baryon with J^P = 1/2^+, using a single gauge configuration (cfg 10000) on the C24P29 ensemble (24³×72, a ≈ 0.1052 fm). The correlator serves as the primary input for extracting the Σ_c^+ ground-state mass via an effective-mass plateau analysis.\n\n## Key Revisions from Peer Review\n\n### 1. Sign Convention for the Cγ₁ Diquark (corrected)\n\nThe previous plan implicitly copied the proton's Cγ₅ derivation, which yields a positive overall sign.  For Cγ₁ the derivation differs:\n\n- In the DeGrand-Rossi basis, **γ₁^T = −γ₁** (antisymmetric), unlike γ₅^T = +γ₅ (symmetric).\n- The source diquark structure after γ₅-hermiticity is (γ₄γ₁γ₄C).  Since γ₄γ₁γ₄ = −γ₁, this becomes (−γ₁C).\n- Transposing: (−γ₁C)^T = −C^T γ₁^T = −(−C)(−γ₁) = **−Cγ₁**.\n\nCompared to the Cγ₅ case where (γ₄γ₅γ₄C)^T = +Cγ₅, the Cγ₁ case picks up an **extra minus sign**.  The corrected contraction formula is:\n\n```\nC(t) = − P⁺_{γ'γ} Σ_x ε^{abc} ε^{a'b'c'} (Cγ₁)_{αβ} (Cγ₁)_{α'β'}\n       × S_l^{aa'}_{αα'}(x) S_l^{bb'}_{ββ'}(x) S_c^{cc'}_{γγ'}(x)\n```\n\nwhere P⁺ = (1+γ₄)/2 is the positive-parity projector.  The `generate_einsum` tool is expected to produce the correct sign, but the physics description now reflects the true sign structure.\n\n### 2. Spin-State Content (corrected)\n\nThe Cγ₁ vector diquark operator ε^{abc}(u^T Cγ₁ d) c couples to **both** J^P = 1/2^+ (Σ_c^+) and J^P = 3/2^+ (Σ_c^*+).  The parity projector (1+γ₄)/2 isolates positive parity but does **not** separate spin-1/2 from spin-3/2.  The lighter Σ_c^+(1/2^+) is expected to dominate at large Euclidean time, but the plan now explicitly acknowledges the two-state contamination rather than incorrectly claiming a pure 1/2^+ channel.\n\n### 3. Mixed-Flavor Propagator Assignment (execution risk flagged)\n\nThe baryon has two light quarks (u, d) and one charm quark (c).  The `generate_einsum(type=\"baryon_2pt\")` call must receive explicit per-quark-line propagator mapping — `quark_lines = [prop_l, prop_l, prop_c]` — to ensure the charm line receives `prop_c` (mass 0.4159) and not `prop_l` (mass −0.277).  The reference proton example uses three degenerate propagators and does not exercise this code path.\n\n## Strategy (unchanged core)\n\n### Interpolating Operator\n\n```\nO_{Σ_c^+} = ε^{abc} (u^{Ta} C γ₁ d^b) c^c\n```\n\nThe Σ_c^+ (I=1) requires a flavor-symmetric ud diquark.  By the Pauli principle — antisymmetric color (ε^{abc}) and symmetric flavor — the diquark spin wavefunction must be symmetric (spin-1), hence the vector diquark structure Cγ_i.  Per specification, only Cγ₁ is used with no spatial averaging.\n\n### Wick Contraction\n\nWith three distinct quark flavors (u, d, c), there is only **one connected diagram** (no exchange term).  The contraction at rest (p=0) with point source at the origin yields the formula above with the overall minus sign.\n\n### Propagator Requirements\n\n| Propagator | Flavor | Source | Gauge Links | Solver |\n|------------|--------|--------|-------------|--------|\n| prop_l | light (u,d) | point [0,0,0,0] | stout(1, 0.125, 4) | CG + multigrid |\n| prop_c | charm (c) | point [0,0,0,0] | stout(1, 0.125, 4) | standard CG |\n\nThe light propagator is reused for both u and d quark lines.  Charm uses standard CG (heavy quark, multigrid adds overhead without benefit).\n\n## Technical Details\n\n- **Ensemble**: C24P29, 24³×72, a ≈ 0.1052 fm, clover c_sw = 1.160920226\n- **Configuration**: cfg 10000 only\n- **Stout smearing**: 1 step, ρ = 0.125, 4-dimensional\n- **Solver tolerance**: 1.0×10⁻¹², max 20000 iterations\n- **Multigrid**: two-level blocking [[6,6,6,3], [4,4,4,6]] for light-quark solver\n- **MPI**: 4 ranks in temporal direction [1,1,1,4]\n- **Momentum**: zero (rest frame)\n- **Output**: raw correlator values as plain text (no headers) to run directory\n",
+        "citations": []
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": []
+      }
+    }
+  },
+  "executor": {
+    "version": 1,
+    "bundle": {
+      "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_18/executor_v1/main.py",
+      "test_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_18/executor_v1/submit_test.sh",
+      "full_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_18/executor_v1/submit_full.sh",
+      "static_analysis_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_18/executor_v1/static_analysis.json",
+      "critique_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_18/executor_v1/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "The main.py implementation follows the PyQUDA guide and approved physics plan closely. The generate_einsum watermark is present, the contraction is trusted, all parameters match the task specification, and the submission scripts are structurally sound. No clear errors were found.",
+        "errors": [],
+        "warnings": [
+          "Only one point source at [0,0,0,0] is used per configuration — this yields minimal statistics. If a production run is intended, consider using multiple source time slices (e.g., t_src = 0, T/4, T/2, 3T/4) as recommended by the source strategy decision rules."
+        ],
+        "notes": "The main.py is a flat, single-file script with hardcoded parameters, matching the expected LQCD code style. Dirac operators, propagator inversions, contraction (watermarked from generate_einsum), MPI gather, and output format all follow the PyQUDA guide. The stout smearing is applied correctly before inversion, and the Cg1 diquark with P_plus projector matches the Sigma_c+ specification. Both submission scripts (test and full array) are properly configured."
+      }
+    },
+    "critique": {
+      "summary": "The main.py implementation follows the PyQUDA guide and approved physics plan closely. The generate_einsum watermark is present, the contraction is trusted, all parameters match the task specification, and the submission scripts are structurally sound. No clear errors were found.",
+      "errors": [],
+      "warnings": [
+        "Only one point source at [0,0,0,0] is used per configuration — this yields minimal statistics. If a production run is intended, consider using multiple source time slices (e.g., t_src = 0, T/4, T/2, 3T/4) as recommended by the source strategy decision rules."
+      ],
+      "notes": "The main.py is a flat, single-file script with hardcoded parameters, matching the expected LQCD code style. Dirac operators, propagator inversions, contraction (watermarked from generate_einsum), MPI gather, and output format all follow the PyQUDA guide. The stout smearing is applied correctly before inversion, and the Cg1 diquark with P_plus projector matches the Sigma_c+ specification. Both submission scripts (test and full array) are properly configured."
+    },
+    "mode": "generate_only",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_18/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 116519639",
+      "stderr": "",
+      "job_id": "116519639"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "116519639",
+      "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_18/executor_v1/test_116519639.out",
+      "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_18/executor_v1/test_116519639.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 1.812e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        3 calls at 1.000e+00 us per call\n        total accounted       =     0.043 secs ( 80.241%)\n        total missing         =     0.011 secs ( 19.759%)\n\n             invertQuda Total time =    19.680 secs\n                     init     =     0.110 secs (  0.559%),\t with     1206 calls at 9.122e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       48 calls at 5.000e-01 us per call\n                  compute     =    17.674 secs ( 89.805%),\t with       62 calls at 2.851e+05 us per call\n                 epilogue     =     0.074 secs (  0.377%),\t with       48 calls at 1.544e+03 us per call\n                     free     =     0.000 secs (  0.001%),\t with      249 calls at 8.313e-01 us per call\n        total accounted       =    17.858 secs ( 90.742%)\n        total missing         =     1.822 secs (  9.258%)\n\n     invertMultiSrcQuda Total time =     8.571 secs\n                     init     =     0.082 secs (  0.954%),\t with     5152 calls at 1.588e+01 us per call\n                 preamble     =     0.778 secs (  9.077%),\t with     1541 calls at 5.048e+02 us per call\n                  compute     =     7.620 secs ( 88.906%),\t with    14594 calls at 5.221e+02 us per call\n                 epilogue     =     0.039 secs (  0.454%),\t with      409 calls at 9.510e+01 us per call\n                     free     =     0.000 secs (  0.004%),\t with      629 calls at 5.771e-01 us per call\n                    eigen     =     0.006 secs (  0.074%),\t with     1245 calls at 5.108e+00 us per call\n        total accounted       =     8.525 secs ( 99.470%)\n        total missing         =     0.045 secs (  0.530%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.102 secs\n                     init     =     0.001 secs (  1.187%),\t with        2 calls at 6.055e+02 us per call\n                  compute     =     0.005 secs (  4.679%),\t with        1 calls at 4.774e+03 us per call\n                    comms     =     0.055 secs ( 54.356%),\t with        1 calls at 5.546e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.061 secs ( 60.223%)\n        total missing         =     0.041 secs ( 39.777%)\n\n                endQuda Total time =     0.025 secs\n                     free     =     0.000 secs (  0.071%),\t with       11 calls at 1.636e+00 us per call\n        total accounted       =     0.000 secs (  0.071%)\n        total missing         =     0.025 secs ( 99.929%)\n\n       initQuda-endQuda Total time =    34.492 secs\n\n                   QUDA Total time =    33.096 secs\n                 download     =     0.058 secs (  0.174%),\t with        5 calls at 1.152e+04 us per call\n                   upload     =     0.002 secs (  0.007%),\t with        1 calls at 2.168e+03 us per call\n                     init     =     4.776 secs ( 14.432%),\t with     6415 calls at 7.445e+02 us per call\n                 preamble     =     0.778 secs (  2.351%),\t with     1589 calls at 4.897e+02 us per call\n                  compute     =    25.339 secs ( 76.563%),\t with    14674 calls at 1.727e+03 us per call\n                    comms     =     0.068 secs (  0.204%),\t with        6 calls at 1.128e+04 us per call\n                 epilogue     =     0.113 secs (  0.342%),\t with      457 calls at 2.473e+02 us per call\n                     free     =     0.001 secs (  0.002%),\t with      902 calls at 6.752e-01 us per call\n                    eigen     =     0.006 secs (  0.019%),\t with     1245 calls at 5.127e+00 us per call\n        total accounted       =    31.141 secs ( 94.094%)\n        total missing         =     1.955 secs (  5.906%)\n\nDevice memory used = 3319.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 116519639 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "116519639",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "116519639",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "116519639|COMPLETED|0:0\n116519639.batch|COMPLETED|0:0\n116519639.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u tangmen",
+      "returncode": 0,
+      "stderr": "",
+      "user": "tangmen",
+      "job_count": 1,
+      "job_found": false,
+      "submitted_job_id": "116519639",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         116519668 kshdexclu16    xic_2pt_test   tangmen         R       0:40      1 f15r4n00",
+        "stderr": ""
+      },
+      "squeue_jobs": [
+        {
+          "job_id": "116519668",
+          "partition": "kshdexclu16",
+          "name": "xic_2pt_test",
+          "user": "tangmen",
+          "state": "R",
+          "time": "0:40",
+          "nodes": "1",
+          "nodelist_or_reason": "f15r4n00",
+          "reason": "f15r4n00"
+        }
+      ],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_18/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_18/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_18/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 116519639",
+          "stderr": "",
+          "job_id": "116519639"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "116519639",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_18/executor_v1/test_116519639.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_18/executor_v1/test_116519639.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 1.812e+03 us per call\n                     free     =     0.000 secs (  0.006%),\t with        3 calls at 1.000e+00 us per call\n        total accounted       =     0.043 secs ( 80.241%)\n        total missing         =     0.011 secs ( 19.759%)\n\n             invertQuda Total time =    19.680 secs\n                     init     =     0.110 secs (  0.559%),\t with     1206 calls at 9.122e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       48 calls at 5.000e-01 us per call\n                  compute     =    17.674 secs ( 89.805%),\t with       62 calls at 2.851e+05 us per call\n                 epilogue     =     0.074 secs (  0.377%),\t with       48 calls at 1.544e+03 us per call\n                     free     =     0.000 secs (  0.001%),\t with      249 calls at 8.313e-01 us per call\n        total accounted       =    17.858 secs ( 90.742%)\n        total missing         =     1.822 secs (  9.258%)\n\n     invertMultiSrcQuda Total time =     8.571 secs\n                     init     =     0.082 secs (  0.954%),\t with     5152 calls at 1.588e+01 us per call\n                 preamble     =     0.778 secs (  9.077%),\t with     1541 calls at 5.048e+02 us per call\n                  compute     =     7.620 secs ( 88.906%),\t with    14594 calls at 5.221e+02 us per call\n                 epilogue     =     0.039 secs (  0.454%),\t with      409 calls at 9.510e+01 us per call\n                     free     =     0.000 secs (  0.004%),\t with      629 calls at 5.771e-01 us per call\n                    eigen     =     0.006 secs (  0.074%),\t with     1245 calls at 5.108e+00 us per call\n        total accounted       =     8.525 secs ( 99.470%)\n        total missing         =     0.045 secs (  0.530%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.102 secs\n                     init     =     0.001 secs (  1.187%),\t with        2 calls at 6.055e+02 us per call\n                  compute     =     0.005 secs (  4.679%),\t with        1 calls at 4.774e+03 us per call\n                    comms     =     0.055 secs ( 54.356%),\t with        1 calls at 5.546e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.061 secs ( 60.223%)\n        total missing         =     0.041 secs ( 39.777%)\n\n                endQuda Total time =     0.025 secs\n                     free     =     0.000 secs (  0.071%),\t with       11 calls at 1.636e+00 us per call\n        total accounted       =     0.000 secs (  0.071%)\n        total missing         =     0.025 secs ( 99.929%)\n\n       initQuda-endQuda Total time =    34.492 secs\n\n                   QUDA Total time =    33.096 secs\n                 download     =     0.058 secs (  0.174%),\t with        5 calls at 1.152e+04 us per call\n                   upload     =     0.002 secs (  0.007%),\t with        1 calls at 2.168e+03 us per call\n                     init     =     4.776 secs ( 14.432%),\t with     6415 calls at 7.445e+02 us per call\n                 preamble     =     0.778 secs (  2.351%),\t with     1589 calls at 4.897e+02 us per call\n                  compute     =    25.339 secs ( 76.563%),\t with    14674 calls at 1.727e+03 us per call\n                    comms     =     0.068 secs (  0.204%),\t with        6 calls at 1.128e+04 us per call\n                 epilogue     =     0.113 secs (  0.342%),\t with      457 calls at 2.473e+02 us per call\n                     free     =     0.001 secs (  0.002%),\t with      902 calls at 6.752e-01 us per call\n                    eigen     =     0.006 secs (  0.019%),\t with     1245 calls at 5.127e+00 us per call\n        total accounted       =    31.141 secs ( 94.094%)\n        total missing         =     1.955 secs (  5.906%)\n\nDevice memory used = 3319.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 116519639 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "116519639",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "116519639",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "116519639|COMPLETED|0:0\n116519639.batch|COMPLETED|0:0\n116519639.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 1,
+          "job_found": false,
+          "submitted_job_id": "116519639",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         116519668 kshdexclu16    xic_2pt_test   tangmen         R       0:40      1 f15r4n00",
+            "stderr": ""
+          },
+          "squeue_jobs": [
+            {
+              "job_id": "116519668",
+              "partition": "kshdexclu16",
+              "name": "xic_2pt_test",
+              "user": "tangmen",
+              "state": "R",
+              "time": "0:40",
+              "nodes": "1",
+              "nodelist_or_reason": "f15r4n00",
+              "reason": "f15r4n00"
+            }
+          ],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_18/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_18/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-07-06T08:08:58.367820",
+  "status": "completed"
+}

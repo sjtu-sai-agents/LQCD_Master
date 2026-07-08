@@ -1,0 +1,12 @@
+{
+  "summary": "Implementation is broadly aligned with the approved workflow and no clear execution-breaking error is evident from static review, but there are important physics/API risks that should be checked by a human before trusting production output.",
+  "errors": [],
+  "warnings": [
+    "Contraction code in main.py is not from the generate_einsum tool — this is a code-generation risk.",
+    "The nonlocal shift is implemented via repeated `covDev(tmp, Z)`. This needs human confirmation: `covDev` is a covariant derivative/displacement API and may not exactly realize the required pure forward Wilson-line transport `W_z(x,x+dz)e_c(x+dz)` for the quark line without extra derivative normalization/sign structure. If `covDev` is not the pure one-step transporter here, the physics target is wrong.",
+    "The script uses `gamma.gamma(1)`, `gamma.gamma(2)`, `gamma.gamma(4)` as x/y/z. This matches the PyQUDA guide’s DeGrand-Rossi bit mapping, but because the task explicitly asks for `gamma_x`, `gamma_y`, `gamma_z`, this convention should be manually verified against the local installation to avoid a polarization mismatch.",
+    "The approved plan explicitly asks to verify heavy-quark solver convergence and use a robust non-MG fallback if needed. The current script sets `multigrid = None`, which is reasonable, but it does not show any explicit residual check or validation path; this is a production-risk item requiring runtime confirmation from QUDA output/logs.",
+    "Both submit scripts hard-code the configuration number into the command line for the test job and use the SLURM array index for the full job instead of keeping shell logic minimal and delegating job selection to Python/config handling. This is a structural workflow risk rather than an immediate failure."
+  ],
+  "notes": "Static analysis reported no definite main.py or shell-script errors. The `# FROM generate_einsum` watermark is not on the first line of the contraction section/code block, so per review policy this must be treated as untrusted contraction code."
+}

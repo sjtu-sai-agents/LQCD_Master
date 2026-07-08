@@ -1,0 +1,293 @@
+{
+  "mode": "normal",
+  "task": "Calculate the three-point correlation function for Xi_cc++ to Xi_c+ decay via (c->s) vector current.\nUse the source operator epsilon^{abc} (u^T Cg5(=C@gamma_5) c) c for Xi_cc++.\nUse the sink operator epsilon^{abc} (u^T Cg5(=C@gamma_5) s) c for Xi_c+.\nUse the inserted current \\bar{s} gamma_x c.\nUse the projector Tmat = (I + gamma_t) / 2 to extract the positive-parity channel.\nUse the point source at position [0,0,0,0], zero momentum, and tseq = 8.\nInvert all propagators using stout-smeared gauge links with parameters (1, 0.125, 4).\nDo not compute the 2pt function.\nSave the final result without any header or extra text to a txt file in the run directory.",
+  "run_dir": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_13",
+  "started_at": "2026-06-08T14:34:52.547705",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "task:\n  name: xi_ccpp_to_xi_cplus_c_to_s_vector_3pt\n  description: Compute a per-configuration zero-momentum baryon three-point correlator for Xi_cc++ -> Xi_c+ with the local vector current bar{s} gamma_x c, using the fixed source operator epsilon^{abc}(u^T C gamma_5 c)c, sink operator epsilon^{abc}(u^T C gamma_5 s)c, positive-parity projector (I + gamma_t)/2, point source at [0,0,0,0], tseq = 8, and stout-smeared gauge links for all inversions. This plan is scoped as a technical single-configuration correlator-generation test, not a physics-quality production measurement.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  category: matrix_element\n  transition: Xi_cc++ -> Xi_c+\n  observables:\n    - id: xi_cc_to_xi_c_vec_x_c3\n      type: baryon_3pt\n      name: Xi_cc++ to Xi_c+ three-point function with c_to_s vector current gamma_x\n\n  hadrons:\n    - id: xi_ccpp_src\n      name: Xi_cc++\n      type: baryon\n      flavor: ucc\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (u^{Ta} C gamma_5 c^b) c^c\n      subtype: doubly_charmed_baryon_source\n      normalization: Use the operator exactly as specified, with no extra external 1/sqrt(2) factor in this raw correlator.\n      exchange_symmetry: The two identical charm fields are handled by summing the two connected Wick topologies generated for the source charm attachments with their code-generated relative signs; no additional combinatorial prefactor is inserted.\n    - id: xi_cplus_snk\n      name: Xi_c+\n      type: baryon\n      flavor: usc\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (u^{Ta} C gamma_5 s^b) c^c\n      subtype: singly_charmed_baryon_sink\n\n  currents:\n    - id: vec_current_x\n      type: local_vector\n      expression: bar{s} gamma_x c\n      incoming_flavor: charm\n      outgoing_flavor: strange\n      gamma: gamma_x\n      executor_flavor_direction:\n        current_quark: c\n        current_antiquark: s\n\n  projectors:\n    - id: projector_pos_parity\n      expression: (I + gamma_t) / 2\n      purpose: positive_parity_channel\n      executor_name: P_plus\n\n  propagators:\n    - id: prop_u_point\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward light propagator for the spectator u quark, using the ensemble clover setup and multigrid hierarchy on the stout-smeared gauge field.\n      sink:\n        id: sink_point_u\n        type: point\n    - id: prop_c_point\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_charm_solver\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward charm propagator reused for both source charm lines and for the current-side charm line. This follows the fixed ensemble valence-charm setup as provided; because no separate charm-tuning or heavy-quark improvement justification is supplied for a≈0.1052 fm, treat this as an implementation-level test correlator rather than a validated physics-production charm setup.\n      sink:\n        id: sink_point_c\n        type: point\n    - id: prop_s_seq\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_strange_sequential_solver\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Sequential propagator in the outgoing strange flavor, built from the Xi_c+ sink block at zero momentum with tseq = 8 and projector (I + gamma_t)/2, then inverted with the strange Dirac operator on the same stout-smeared gauge field.\n      sink:\n        id: sink_seq_s\n        type: other\n\nmeasurement:\n  correlators:\n    - id: c3_xi_cc_to_xi_c_vec_x\n      type: baryon_3pt\n      propagator: prop_s_seq\n      propagators_used:\n        - prop_u_point\n        - prop_c_point\n        - prop_s_seq\n      observable: xi_cc_to_xi_c_vec_x_c3\n      source_hadron: xi_ccpp_src\n      sink_hadron: xi_cplus_snk\n      current: vec_current_x\n      projector: projector_pos_parity\n      tseq: 8\n      source_position: [0, 0, 0, 0]\n      sink_momentum: [0, 0, 0]\n      transfer_momentum: [0, 0, 0]\n      wick_structure: Two connected topologies arise from attaching the current-annihilated charm field to either of the two identical charm quarks in the Xi_cc++ source; no disconnected diagram contributes for this flavor-changing current.\n      sequential_source_strategy: Build the Xi_c+ sink block from the spectator u forward propagator and the spectator c forward propagator, apply the first gamma5 dagger to form the sequential source, invert with the strange Dirac operator, apply the second gamma5 dagger, and contract with gamma_x and the forward charm propagator.\n      executor_contract:\n        source_flavors: [u, c, c]\n        sink_flavors: [u, s, c]\n        current_quark: c\n        current_antiquark: s\n        current_gamma: gamma_x\n        projector: P_plus\n        diquark_gamma_src: Cg5\n        diquark_gamma_snk: Cg5\n        c_gamma_src: I4\n        c_gamma_snk: I4\n        tseq: '8'\n      insertion_time_window:\n        start: 1\n        stop: 7\n      normalization: Compute the raw bare Euclidean three-point correlator only; no current renormalization, no source/sink overlap cancellation, and no extra interpolator normalization factor beyond the fixed operator definition.\n      scope: Single configuration and single source position only; suitable for code-path validation and numerical smoke testing, not for a statistically controlled physics result.\n\noutput:\n  format: other\n  filename: xi_cc_to_xi_c_vec_x_tseq8_cfg10000.txt\n  metadata: false\n  layout: columns are tseq, t_ins, real_part, imag_part\n  header: false\n  destination: run_directory\n\nextras:\n  - use_generate_einsum_for_baryon_3pt_only_once\n  - explicit_current_direction_current_quark_c_current_antiquark_s\n  - xi_cc_source_uses_two_charm_topologies_summed_no_extra_prefactor\n  - single_cfg_single_source_technical_test_only\n  - do_not_compute_any_2pt_correlator\n  - save_rank0_txt_without_header\n\nfreeform_plan: |\n  Not used because this is a standard hadronic three-point function task.",
+      "summary_md": "This revised plan keeps the original target observable unchanged: the zero-momentum Xi_cc++ -> Xi_c+ baryon three-point function with the local vector current \\(\\bar s\\gamma_x c\\), the specified source and sink interpolators, the positive-parity projector \\((I+\\gamma_t)/2\\), point source at \\([0,0,0,0]\\), stout-link inversions, and \\(t_{seq}=8\\). It still excludes any 2pt calculation and writes the final correlator to a plain text file in the run directory without a header.\n\nThe main correction is to make the contraction convention explicit in executor-facing terms. For code generation, the source baryon flavors are `u,c,c`, the sink baryon flavors are `u,s,c`, the current annihilates `c`, the current creates `s`, the current gamma is `gamma_x`, the projector is `P_plus`, and `tseq='8'`. This removes the ambiguity between the physics notation \\(\\bar s\\gamma_x c\\) and the code-generation flavor-direction convention.\n\nThe revised plan also fixes the treatment of the identical charm quarks in the Xi_cc++ source. Because the task fixes the interpolator as \\(\\epsilon^{abc}(u^T C\\gamma_5 c)c\\), the plan now states explicitly that the raw correlator uses this operator as given, with no extra external \\(1/\\sqrt{2}\\) factor inserted. The exchange symmetry of the two charm quarks is implemented by summing the two connected Wick topologies with the code-generated relative signs. That is the appropriate executable statement for the correlator-generation stage.\n\nThe charm action issue is handled conservatively. The ensemble-provided charm mass \\(m_c=0.4159\\) and clover coefficient are retained to stay consistent with the fixed configuration, but the plan now states clearly that no independent charm-tuning or heavy-quark improvement justification has been supplied for this relatively coarse lattice spacing. Therefore the result should be interpreted as a technical single-configuration validation measurement, not as a physics-quality production setup for a doubly charmed transition.\n\nFinally, the scope is clarified. With only configuration `10000` and a single point source, this plan supports an implementation test: verify inversions, sequential-source construction, topology handling, and output formatting. It does not claim statistical sufficiency for a publishable matrix element. The saved output remains the requested four-column text layout: `tseq`, `t_ins`, real part, and imaginary part for insertion times 1 through 7.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "task:\n  name: xi_ccpp_to_xi_cplus_c_to_s_vector_3pt\n  description: Compute the zero-momentum baryon three-point correlator for Xi_cc++ -> Xi_c+ with the local vector current sbar gamma_x c, using a point source at [0,0,0,0], positive-parity projector (I + gamma_t)/2, tseq = 8, and stout-smeared gauge links for all inversions.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  category: matrix_element\n  transition: Xi_cc++ -> Xi_c+\n  observables:\n    - id: xi_cc_to_xi_c_vec_x_c3\n      type: baryon_3pt\n      name: Xi_cc++ to Xi_c+ three-point function with c_to_s vector current gamma_x\n\n  hadrons:\n    - id: xi_ccpp_src\n      name: Xi_cc++\n      type: baryon\n      flavor: ucc\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (u^{Ta} C gamma_5 c^b) c^c\n      subtype: doubly_charmed_baryon_source\n    - id: xi_cplus_snk\n      name: Xi_c+\n      type: baryon\n      flavor: usc\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (u^{Ta} C gamma_5 s^b) c^c\n      subtype: singly_charmed_baryon_sink\n\n  currents:\n    - id: vec_current_x\n      type: local_vector\n      expression: bar{s} gamma_x c\n      incoming_flavor: charm\n      outgoing_flavor: strange\n      gamma: gamma_x\n\n  projectors:\n    - id: projector_pos_parity\n      expression: (I + gamma_t) / 2\n      purpose: positive_parity_channel\n\n  propagators:\n    - id: prop_u_point\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward light propagator for the spectator u quark; use ensemble xi_0 and multigrid settings.\n      sink:\n        id: sink_point_u\n        type: point\n    - id: prop_c_point\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_charm_solver\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward charm propagator reused for both identical source charm lines and for the current-side c line.\n      sink:\n        id: sink_point_c\n        type: point\n    - id: prop_s_seq\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_strange_sequential_solver\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Sequential propagator in the outgoing strange flavor, built from the Xi_c+ sink block at zero momentum with tseq = 8 and projector (I + gamma_t)/2.\n      sink:\n        id: sink_seq_s\n        type: other\n\nmeasurement:\n  correlators:\n    - id: c3_xi_cc_to_xi_c_vec_x\n      type: baryon_3pt\n      propagator: prop_s_seq\n      propagators_used:\n        - prop_u_point\n        - prop_c_point\n        - prop_s_seq\n      observable: xi_cc_to_xi_c_vec_x_c3\n      source_hadron: xi_ccpp_src\n      sink_hadron: xi_cplus_snk\n      current: vec_current_x\n      projector: projector_pos_parity\n      tseq: 8\n      source_position: [0, 0, 0, 0]\n      sink_momentum: [0, 0, 0]\n      transfer_momentum: [0, 0, 0]\n      wick_structure: Two connected topologies from attaching the current c field to either of the two identical charm quarks in the Xi_cc++ source; no disconnected diagram.\n      sequential_source_strategy: Build the Xi_c+ sink block from spectator u and spectator c forward propagators, apply gamma5-hermitian first dagger to form the sequential source, invert with the strange Dirac operator, apply the second dagger, and contract with gamma_x and the forward charm propagator.\n      insertion_time_window:\n        start: 1\n        stop: 7\n      normalization: Compute the raw bare Euclidean three-point correlator only; no renormalization factor included.\n\noutput:\n  format: other\n  filename: xi_cc_to_xi_c_vec_x_tseq8_cfg10000.txt\n  metadata: false\n  layout: columns are tseq, t_ins, real_part, imag_part\n  header: false\n  destination: run_directory\n\nextras:\n  - use_generate_einsum_for_baryon_3pt_only_once\n  - do_not_compute_any_2pt_correlator\n  - save_rank0_txt_without_header\n\nfreeform_plan: |\n  Not used because this is a standard hadronic three-point function task.",
+        "summary_md": "This is a standard hadronic matrix-element calculation: a baryon three-point function for the weak-flavor transition Xi_cc++ -> Xi_c+ induced by the local vector current \\(\\bar{s}\\gamma_x c\\). The physical object to compute is the bare Euclidean 3pt correlator at zero momentum with a positive-parity sink projector, not a spectroscopy-only 2pt problem and not a pure-gauge observable.\n\nThe source and sink operators are fixed as\n- source: \\(\\epsilon^{abc}(u^{Ta} C\\gamma_5 c^b)c^c\\) for Xi_cc++,\n- sink: \\(\\epsilon^{abc}(u^{Ta} C\\gamma_5 s^b)c^c\\) for Xi_c+,\nwith projector \\(T=(I+\\gamma_t)/2\\), current \\(\\bar{s}\\gamma_x c\\), point source at \\([0,0,0,0]\\), zero momentum, and \\(t_{seq}=8\\).\n\nA physically consistent sequential-source strategy is to solve forward propagators for the spectator light quark and charm quark from the common point source, then construct the Xi_c+ sink block from the spectator \\(u\\) and spectator \\(c\\) lines. Because the current changes \\(c\\to s\\), the sequential inversion is done in the strange flavor. The final contraction is the strange sequential propagator with \\(\\gamma_x\\) and the forward charm propagator. Since the Xi_cc++ source contains two identical charm quarks, there are two connected Wick topologies; these should be generated by the baryon-3pt einsum codegen and summed. There is no disconnected contribution for this flavor-changing current in this setup.\n\nNumerically, all inversions use the stout-smeared gauge field specified by the user: 1 stout step, \\(\\rho=0.125\\), 4-dimensional smearing. I completed the missing implementation details conservatively with standard production choices consistent with the provided ensemble: clover action using the ensemble masses and clover coefficient, tolerance \\(10^{-10}\\), maxiter 10000, ensemble multigrid hierarchy, and the provided 4-rank process grid. No 2pt correlator is included, as requested.\n\nThe output is a plain txt file in the run directory with no header and no extra text. A practical and standard layout is four columns:\n1. `tseq`,\n2. insertion time `t_ins`,\n3. real part,\n4. imaginary part,\nwith the saved insertion window `t_ins = 1, ..., 7` for `tseq = 8`.\n\nThis satisfies the task by providing the full observable -> operators -> propagators -> sequential-source -> contraction plan needed for code generation, while keeping the plan standard, executable, and aligned with LQCD three-point-function practice.",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [
+          "The plan does not pin down the tool-facing flavor direction for the current in the 3pt contraction. For this task the physics current is \\bar{s} gamma_x c, but the contraction/codegen interface must treat this as annihilating `c` and creating `s`; leaving this only in prose creates a real risk of generating the wrong baryon-3pt contraction despite apparently correct physics text.",
+          "The charm-valence setup is scientifically under-specified for a doubly charmed transition. The plan hardcodes `m_c = 0.4159` and reuses the same isotropic clover setup as the light/strange sector without any statement of charm tuning, heavy-quark improvement, or validation on this ensemble; for Xi_cc++ -> Xi_c+ this is not a peripheral detail.",
+          "The Xi_cc++ source operator treatment is incomplete with respect to identical-charm exchange symmetry. The plan mentions two Wick topologies, but it does not state whether the interpolating field is explicitly symmetrized/normalized under interchange of the two charm quarks or how that normalization is carried into the final correlator.",
+          "As written, the plan is only a single-configuration, single-source measurement (`cfg 10000`, one point source at `[0,0,0,0]`) but the surrounding description reads like a complete calculation plan. That is acceptable for a smoke test or per-config production script, but not as a scientifically complete measurement plan."
+        ],
+        "risks": [
+          "If the current-flavor direction is implemented naively from the textual current instead of the contraction convention, the sequential source and final contraction will be built for the wrong quark line, giving an incorrect 3pt function while still looking superficially consistent.",
+          "Charm discretization/tuning uncertainty is a first-order credibility risk here: Xi_cc and Xi_c are charm baryons, so an unvalidated charm action can distort both overlap and Euclidean time dependence more strongly than ordinary light-baryon systematics.",
+          "If the identical-charm source is not explicitly symmetrized and normalized, the relative weight/sign of the two connected topologies can be wrong, leading to a correlator that does not correspond cleanly to the intended Xi_cc++ interpolating operator.",
+          "With only one configuration and one source position, there is no statistical basis for judging signal quality, excited-state contamination, or even whether the correlator is numerically stable beyond a basic execution check."
+        ],
+        "revision_instructions": [
+          "Make the 3pt contraction specification explicit in executor-facing terms, not only in physics prose: source baryon flavors `u,c,c`, sink baryon flavors `u,s,c`, current annihilated flavor `c`, current created flavor `s`, current gamma `gamma_x`, projector `(I+gamma_t)/2`, zero momentum, `tseq=8`.",
+          "Add an explicit statement of the Xi_cc++ interpolator normalization/symmetrization under exchange of the two charm quarks, and state whether the two connected charm-attachment topologies are simply summed or whether an overall normalization factor is required.",
+          "Justify the valence charm setup on this ensemble: document how `m_c=0.4159` was tuned, whether the same clover coefficients are intended for charm, and why this action is acceptable for a doubly charmed transition on `a≈0.105 fm`. If that cannot be justified, downgrade the plan to a technical test rather than a physics-valid production setup.",
+          "Clarify scope. If this is only a per-configuration production script, say that explicitly. If it is meant to support a physics result, extend the plan to multiple configurations and source times before claiming the measurement is scientifically usable."
+        ]
+      },
+      "rewrite_payload": {
+        "plan_yaml": "task:\n  name: xi_ccpp_to_xi_cplus_c_to_s_vector_3pt\n  description: Compute a per-configuration zero-momentum baryon three-point correlator for Xi_cc++ -> Xi_c+ with the local vector current bar{s} gamma_x c, using the fixed source operator epsilon^{abc}(u^T C gamma_5 c)c, sink operator epsilon^{abc}(u^T C gamma_5 s)c, positive-parity projector (I + gamma_t)/2, point source at [0,0,0,0], tseq = 8, and stout-smeared gauge links for all inversions. This plan is scoped as a technical single-configuration correlator-generation test, not a physics-quality production measurement.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  category: matrix_element\n  transition: Xi_cc++ -> Xi_c+\n  observables:\n    - id: xi_cc_to_xi_c_vec_x_c3\n      type: baryon_3pt\n      name: Xi_cc++ to Xi_c+ three-point function with c_to_s vector current gamma_x\n\n  hadrons:\n    - id: xi_ccpp_src\n      name: Xi_cc++\n      type: baryon\n      flavor: ucc\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (u^{Ta} C gamma_5 c^b) c^c\n      subtype: doubly_charmed_baryon_source\n      normalization: Use the operator exactly as specified, with no extra external 1/sqrt(2) factor in this raw correlator.\n      exchange_symmetry: The two identical charm fields are handled by summing the two connected Wick topologies generated for the source charm attachments with their code-generated relative signs; no additional combinatorial prefactor is inserted.\n    - id: xi_cplus_snk\n      name: Xi_c+\n      type: baryon\n      flavor: usc\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc} (u^{Ta} C gamma_5 s^b) c^c\n      subtype: singly_charmed_baryon_sink\n\n  currents:\n    - id: vec_current_x\n      type: local_vector\n      expression: bar{s} gamma_x c\n      incoming_flavor: charm\n      outgoing_flavor: strange\n      gamma: gamma_x\n      executor_flavor_direction:\n        current_quark: c\n        current_antiquark: s\n\n  projectors:\n    - id: projector_pos_parity\n      expression: (I + gamma_t) / 2\n      purpose: positive_parity_channel\n      executor_name: P_plus\n\n  propagators:\n    - id: prop_u_point\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward light propagator for the spectator u quark, using the ensemble clover setup and multigrid hierarchy on the stout-smeared gauge field.\n      sink:\n        id: sink_point_u\n        type: point\n    - id: prop_c_point\n      quark_flavor: charm\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_charm_solver\n        quark_mass: 0.4159\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward charm propagator reused for both source charm lines and for the current-side charm line. This follows the fixed ensemble valence-charm setup as provided; because no separate charm-tuning or heavy-quark improvement justification is supplied for a≈0.1052 fm, treat this as an implementation-level test correlator rather than a validated physics-production charm setup.\n      sink:\n        id: sink_point_c\n        type: point\n    - id: prop_s_seq\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_strange_sequential_solver\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Sequential propagator in the outgoing strange flavor, built from the Xi_c+ sink block at zero momentum with tseq = 8 and projector (I + gamma_t)/2, then inverted with the strange Dirac operator on the same stout-smeared gauge field.\n      sink:\n        id: sink_seq_s\n        type: other\n\nmeasurement:\n  correlators:\n    - id: c3_xi_cc_to_xi_c_vec_x\n      type: baryon_3pt\n      propagator: prop_s_seq\n      propagators_used:\n        - prop_u_point\n        - prop_c_point\n        - prop_s_seq\n      observable: xi_cc_to_xi_c_vec_x_c3\n      source_hadron: xi_ccpp_src\n      sink_hadron: xi_cplus_snk\n      current: vec_current_x\n      projector: projector_pos_parity\n      tseq: 8\n      source_position: [0, 0, 0, 0]\n      sink_momentum: [0, 0, 0]\n      transfer_momentum: [0, 0, 0]\n      wick_structure: Two connected topologies arise from attaching the current-annihilated charm field to either of the two identical charm quarks in the Xi_cc++ source; no disconnected diagram contributes for this flavor-changing current.\n      sequential_source_strategy: Build the Xi_c+ sink block from the spectator u forward propagator and the spectator c forward propagator, apply the first gamma5 dagger to form the sequential source, invert with the strange Dirac operator, apply the second gamma5 dagger, and contract with gamma_x and the forward charm propagator.\n      executor_contract:\n        source_flavors: [u, c, c]\n        sink_flavors: [u, s, c]\n        current_quark: c\n        current_antiquark: s\n        current_gamma: gamma_x\n        projector: P_plus\n        diquark_gamma_src: Cg5\n        diquark_gamma_snk: Cg5\n        c_gamma_src: I4\n        c_gamma_snk: I4\n        tseq: '8'\n      insertion_time_window:\n        start: 1\n        stop: 7\n      normalization: Compute the raw bare Euclidean three-point correlator only; no current renormalization, no source/sink overlap cancellation, and no extra interpolator normalization factor beyond the fixed operator definition.\n      scope: Single configuration and single source position only; suitable for code-path validation and numerical smoke testing, not for a statistically controlled physics result.\n\noutput:\n  format: other\n  filename: xi_cc_to_xi_c_vec_x_tseq8_cfg10000.txt\n  metadata: false\n  layout: columns are tseq, t_ins, real_part, imag_part\n  header: false\n  destination: run_directory\n\nextras:\n  - use_generate_einsum_for_baryon_3pt_only_once\n  - explicit_current_direction_current_quark_c_current_antiquark_s\n  - xi_cc_source_uses_two_charm_topologies_summed_no_extra_prefactor\n  - single_cfg_single_source_technical_test_only\n  - do_not_compute_any_2pt_correlator\n  - save_rank0_txt_without_header\n\nfreeform_plan: |\n  Not used because this is a standard hadronic three-point function task.\n",
+        "summary_md": "This revised plan keeps the original target observable unchanged: the zero-momentum Xi_cc++ -> Xi_c+ baryon three-point function with the local vector current \\(\\bar s\\gamma_x c\\), the specified source and sink interpolators, the positive-parity projector \\((I+\\gamma_t)/2\\), point source at \\([0,0,0,0]\\), stout-link inversions, and \\(t_{seq}=8\\). It still excludes any 2pt calculation and writes the final correlator to a plain text file in the run directory without a header.\n\nThe main correction is to make the contraction convention explicit in executor-facing terms. For code generation, the source baryon flavors are `u,c,c`, the sink baryon flavors are `u,s,c`, the current annihilates `c`, the current creates `s`, the current gamma is `gamma_x`, the projector is `P_plus`, and `tseq='8'`. This removes the ambiguity between the physics notation \\(\\bar s\\gamma_x c\\) and the code-generation flavor-direction convention.\n\nThe revised plan also fixes the treatment of the identical charm quarks in the Xi_cc++ source. Because the task fixes the interpolator as \\(\\epsilon^{abc}(u^T C\\gamma_5 c)c\\), the plan now states explicitly that the raw correlator uses this operator as given, with no extra external \\(1/\\sqrt{2}\\) factor inserted. The exchange symmetry of the two charm quarks is implemented by summing the two connected Wick topologies with the code-generated relative signs. That is the appropriate executable statement for the correlator-generation stage.\n\nThe charm action issue is handled conservatively. The ensemble-provided charm mass \\(m_c=0.4159\\) and clover coefficient are retained to stay consistent with the fixed configuration, but the plan now states clearly that no independent charm-tuning or heavy-quark improvement justification has been supplied for this relatively coarse lattice spacing. Therefore the result should be interpreted as a technical single-configuration validation measurement, not as a physics-quality production setup for a doubly charmed transition.\n\nFinally, the scope is clarified. With only configuration `10000` and a single point source, this plan supports an implementation test: verify inversions, sequential-source construction, topology handling, and output formatting. It does not claim statistical sufficiency for a publishable matrix element. The saved output remains the requested four-column text layout: `tseq`, `t_ins`, real part, and imaginary part for insertion times 1 through 7.",
+        "citations": []
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": []
+      }
+    }
+  },
+  "executor": {
+    "version": 1,
+    "bundle": {
+      "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_13/executor_v1/main.py",
+      "test_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_13/executor_v1/submit_test.sh",
+      "full_submit_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_13/executor_v1/submit_full.sh",
+      "static_analysis_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_13/executor_v1/static_analysis.json",
+      "critique_report_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_13/executor_v1/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "Implementation is consistent with the approved Xi_cc++ -> Xi_c+ baryon 3pt setup and no clear execution-blocking or physics-targeting errors are evident from static review.",
+        "errors": [],
+        "warnings": [
+          "The charm-clover setup uses the ensemble-provided bare charm mass on a relatively coarse lattice and is only justified in the plan as a technical smoke test, not a validated production heavy-quark setup; human confirmation is still needed before treating results as physics-quality."
+        ],
+        "notes": "Static analysis reported no main or submission-script errors. The 3pt contraction block in `main.py` is watermarked `# FROM generate_einsum (baryon_3pt)`, so no code-generation-risk warning applies. The script respects the requested point source, zero momentum, tseq=8, stout-smeared inversions, no 2pt computation, and header-free txt output."
+      }
+    },
+    "critique": {
+      "summary": "Implementation is consistent with the approved Xi_cc++ -> Xi_c+ baryon 3pt setup and no clear execution-blocking or physics-targeting errors are evident from static review.",
+      "errors": [],
+      "warnings": [
+        "The charm-clover setup uses the ensemble-provided bare charm mass on a relatively coarse lattice and is only justified in the plan as a technical smoke test, not a validated production heavy-quark setup; human confirmation is still needed before treating results as physics-quality."
+      ],
+      "notes": "Static analysis reported no main or submission-script errors. The 3pt contraction block in `main.py` is watermarked `# FROM generate_einsum (baryon_3pt)`, so no code-generation-risk warning applies. The script respects the requested point source, zero momentum, tseq=8, stout-smeared inversions, no 2pt computation, and header-free txt output."
+    },
+    "mode": "generate_only",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_13/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 115020254",
+      "stderr": "",
+      "job_id": "115020254"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "115020254",
+      "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_13/executor_v1/test_115020254.out",
+      "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_13/executor_v1/test_115020254.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 1.834e+03 us per call\n                     free     =     0.000 secs (  0.008%),\t with        5 calls at 1.200e+00 us per call\n        total accounted       =     0.063 secs ( 81.792%)\n        total missing         =     0.014 secs ( 18.208%)\n\n             invertQuda Total time =    33.556 secs\n                     init     =     0.277 secs (  0.826%),\t with     3578 calls at 7.745e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with      144 calls at 3.542e-01 us per call\n                  compute     =    28.148 secs ( 83.884%),\t with      182 calls at 1.547e+05 us per call\n                 epilogue     =     0.220 secs (  0.654%),\t with      144 calls at 1.525e+03 us per call\n                     free     =     0.001 secs (  0.002%),\t with      747 calls at 8.554e-01 us per call\n        total accounted       =    28.646 secs ( 85.367%)\n        total missing         =     4.910 secs ( 14.633%)\n\n     invertMultiSrcQuda Total time =    12.150 secs\n                     init     =     0.088 secs (  0.725%),\t with     9548 calls at 9.226e+00 us per call\n                 preamble     =     1.222 secs ( 10.055%),\t with     2413 calls at 5.063e+02 us per call\n                  compute     =    10.676 secs ( 87.871%),\t with    22519 calls at 4.741e+02 us per call\n                 epilogue     =     0.089 secs (  0.729%),\t with      639 calls at 1.386e+02 us per call\n                     free     =     0.001 secs (  0.006%),\t with     1491 calls at 5.057e-01 us per call\n                    eigen     =     0.010 secs (  0.082%),\t with     1820 calls at 5.456e+00 us per call\n        total accounted       =    12.085 secs ( 99.467%)\n        total missing         =     0.065 secs (  0.533%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.103 secs\n                     init     =     0.001 secs (  1.085%),\t with        2 calls at 5.605e+02 us per call\n                  compute     =     0.007 secs (  6.984%),\t with        1 calls at 7.217e+03 us per call\n                    comms     =     0.054 secs ( 51.963%),\t with        1 calls at 5.369e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.062 secs ( 60.033%)\n        total missing         =     0.041 secs ( 39.967%)\n\n                endQuda Total time =     0.050 secs\n                     free     =     0.000 secs (  0.030%),\t with       11 calls at 1.364e+00 us per call\n        total accounted       =     0.000 secs (  0.030%)\n        total missing         =     0.050 secs ( 99.970%)\n\n       initQuda-endQuda Total time =    52.223 secs\n\n                   QUDA Total time =    50.769 secs\n                 download     =     0.130 secs (  0.256%),\t with        7 calls at 1.856e+04 us per call\n                   upload     =     0.002 secs (  0.004%),\t with        1 calls at 2.068e+03 us per call\n                     init     =     5.036 secs (  9.920%),\t with    13211 calls at 3.812e+02 us per call\n                 preamble     =     1.222 secs (  2.407%),\t with     2557 calls at 4.779e+02 us per call\n                  compute     =    38.894 secs ( 76.611%),\t with    22730 calls at 1.711e+03 us per call\n                    comms     =     0.074 secs (  0.145%),\t with        9 calls at 8.168e+03 us per call\n                 epilogue     =     0.308 secs (  0.607%),\t with      783 calls at 3.936e+02 us per call\n                     free     =     0.001 secs (  0.003%),\t with     2270 calls at 6.533e-01 us per call\n                    eigen     =     0.010 secs (  0.020%),\t with     1820 calls at 5.459e+00 us per call\n        total accounted       =    45.677 secs ( 89.972%)\n        total missing         =     5.091 secs ( 10.028%)\n\nDevice memory used = 3662.2 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 147.2 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 115020254 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "115020254",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "115020254",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "115020254|COMPLETED|0:0\n115020254.batch|COMPLETED|0:0\n115020254.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u xywangsjtu",
+      "returncode": 0,
+      "stderr": "",
+      "user": "xywangsjtu",
+      "job_count": 1,
+      "job_found": false,
+      "submitted_job_id": "115020254",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         115020421 kshdexclu16    3pt_baryon_tes xywangsjtu     PD       0:00      1 (Priority)",
+        "stderr": ""
+      },
+      "squeue_jobs": [
+        {
+          "job_id": "115020421",
+          "partition": "kshdexclu16",
+          "name": "3pt_baryon_tes",
+          "user": "xywangsjtu",
+          "state": "PD",
+          "time": "0:00",
+          "nodes": "1",
+          "nodelist_or_reason": "(Priority)",
+          "reason": "Priority"
+        }
+      ],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_13/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_13/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_13/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 115020254",
+          "stderr": "",
+          "job_id": "115020254"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "115020254",
+          "stdout_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_13/executor_v1/test_115020254.out",
+          "stderr_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_13/executor_v1/test_115020254.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 1.834e+03 us per call\n                     free     =     0.000 secs (  0.008%),\t with        5 calls at 1.200e+00 us per call\n        total accounted       =     0.063 secs ( 81.792%)\n        total missing         =     0.014 secs ( 18.208%)\n\n             invertQuda Total time =    33.556 secs\n                     init     =     0.277 secs (  0.826%),\t with     3578 calls at 7.745e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with      144 calls at 3.542e-01 us per call\n                  compute     =    28.148 secs ( 83.884%),\t with      182 calls at 1.547e+05 us per call\n                 epilogue     =     0.220 secs (  0.654%),\t with      144 calls at 1.525e+03 us per call\n                     free     =     0.001 secs (  0.002%),\t with      747 calls at 8.554e-01 us per call\n        total accounted       =    28.646 secs ( 85.367%)\n        total missing         =     4.910 secs ( 14.633%)\n\n     invertMultiSrcQuda Total time =    12.150 secs\n                     init     =     0.088 secs (  0.725%),\t with     9548 calls at 9.226e+00 us per call\n                 preamble     =     1.222 secs ( 10.055%),\t with     2413 calls at 5.063e+02 us per call\n                  compute     =    10.676 secs ( 87.871%),\t with    22519 calls at 4.741e+02 us per call\n                 epilogue     =     0.089 secs (  0.729%),\t with      639 calls at 1.386e+02 us per call\n                     free     =     0.001 secs (  0.006%),\t with     1491 calls at 5.057e-01 us per call\n                    eigen     =     0.010 secs (  0.082%),\t with     1820 calls at 5.456e+00 us per call\n        total accounted       =    12.085 secs ( 99.467%)\n        total missing         =     0.065 secs (  0.533%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.103 secs\n                     init     =     0.001 secs (  1.085%),\t with        2 calls at 5.605e+02 us per call\n                  compute     =     0.007 secs (  6.984%),\t with        1 calls at 7.217e+03 us per call\n                    comms     =     0.054 secs ( 51.963%),\t with        1 calls at 5.369e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.062 secs ( 60.033%)\n        total missing         =     0.041 secs ( 39.967%)\n\n                endQuda Total time =     0.050 secs\n                     free     =     0.000 secs (  0.030%),\t with       11 calls at 1.364e+00 us per call\n        total accounted       =     0.000 secs (  0.030%)\n        total missing         =     0.050 secs ( 99.970%)\n\n       initQuda-endQuda Total time =    52.223 secs\n\n                   QUDA Total time =    50.769 secs\n                 download     =     0.130 secs (  0.256%),\t with        7 calls at 1.856e+04 us per call\n                   upload     =     0.002 secs (  0.004%),\t with        1 calls at 2.068e+03 us per call\n                     init     =     5.036 secs (  9.920%),\t with    13211 calls at 3.812e+02 us per call\n                 preamble     =     1.222 secs (  2.407%),\t with     2557 calls at 4.779e+02 us per call\n                  compute     =    38.894 secs ( 76.611%),\t with    22730 calls at 1.711e+03 us per call\n                    comms     =     0.074 secs (  0.145%),\t with        9 calls at 8.168e+03 us per call\n                 epilogue     =     0.308 secs (  0.607%),\t with      783 calls at 3.936e+02 us per call\n                     free     =     0.001 secs (  0.003%),\t with     2270 calls at 6.533e-01 us per call\n                    eigen     =     0.010 secs (  0.020%),\t with     1820 calls at 5.459e+00 us per call\n        total accounted       =    45.677 secs ( 89.972%)\n        total missing         =     5.091 secs ( 10.028%)\n\nDevice memory used = 3662.2 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 147.2 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 115020254 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "115020254",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "115020254",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "115020254|COMPLETED|0:0\n115020254.batch|COMPLETED|0:0\n115020254.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u xywangsjtu",
+          "returncode": 0,
+          "stderr": "",
+          "user": "xywangsjtu",
+          "job_count": 1,
+          "job_found": false,
+          "submitted_job_id": "115020254",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         115020421 kshdexclu16    3pt_baryon_tes xywangsjtu     PD       0:00      1 (Priority)",
+            "stderr": ""
+          },
+          "squeue_jobs": [
+            {
+              "job_id": "115020421",
+              "partition": "kshdexclu16",
+              "name": "3pt_baryon_tes",
+              "user": "xywangsjtu",
+              "state": "PD",
+              "time": "0:00",
+              "nodes": "1",
+              "nodelist_or_reason": "(Priority)",
+              "reason": "Priority"
+            }
+          ],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_13/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/xywangsjtu/work/LQCDMaster/QCD_Master/examples/3pt/result_baryon/20260608_123913/task_13/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-06-08T14:44:27.826293",
+  "status": "completed"
+}

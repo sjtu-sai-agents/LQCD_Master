@@ -1,0 +1,256 @@
+{
+  "mode": "normal",
+  "task": "Calculate the two-point function of a Lambda baryon with the operator epsilon_{abc} (u^T_a Cg5 d_b) s_c.\nUse the point source at position [0,0,0,0].\nInvert all propagators using stout-smeared gauge links with parameters (1, 0.125, 4).\nUse the projector Tmat = (I + gamma_t) / 2, to extract the positive parity channel.\nSave the final result without any header or extra text to a txt file in the run directory.",
+  "run_dir": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_10",
+  "started_at": "2026-07-06T06:00:30.238458",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "task:\n  name: lambda_2pt\n  description: >\n    Compute the two-point correlation function of the Lambda baryon\n    using the interpolating operator O_Lambda = epsilon_{abc} (u^T_a C gamma_5 d_b) s_c.\n    Use a single point source at [0,0,0,0] with stout-smeared gauge links\n    (n_steps=1, rho=0.125, ndim=4). Project the positive-parity channel with\n    T = (I + gamma_4)/2. Save the correlator as a single-column ASCII file.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: lambda_2pt\n      type: baryon_2pt\n      name: \"Lambda baryon two-point function\"\n\n  hadrons:\n    - id: lambda\n      name: Lambda\n      type: baryon\n      flavor: uds\n      momentum: [0, 0, 0]\n      interpolating_operator: \"epsilon_{abc} (u^T_a C gamma_5 d_b) s_c\"\n      subtype: positive_parity\n\n  propagators:\n    - id: prop_l\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: cg_l\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 2000\n        notes: \"CG solver for light quark Wilson-clover Dirac operator on stout-smeared gauge links\"\n      sink:\n        id: sink_l\n        type: point\n\n    - id: prop_s\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: cg_s\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 2000\n        notes: \"CG solver for strange quark Wilson-clover Dirac operator on stout-smeared gauge links\"\n      sink:\n        id: sink_s\n        type: point\n\nmeasurement:\n  correlators:\n    - id: lambda_corr\n      type: baryon_2pt\n      propagators:\n        - prop_l\n        - prop_l\n        - prop_s\n      observable: lambda_2pt\n      projector: \"(I + gamma_4) / 2\"\n\noutput:\n  format: txt\n  metadata: false\n\nextras:\n  - \"Save final Lambda two-point correlator as a single-column ASCII txt file in the run directory, no headers or extra text.\"\n  - \"Use generate_einsum tool (type=baryon_2pt) for the contraction code.\"\n  - \"Lambda has three distinct quark flavours (u, d, s); there is only one Wick contraction term because u and d, though degenerate in mass (S_u = S_d = S_l), are distinct field labels. No exchange contribution arises.\"\n  - \"The projector T = (I + gamma_4)/2 selects the forward-propagating positive-parity Lambda ground state. In the DeGrand-Rossi basis gamma_t = gamma_4.\"\n  - \"Stout link smearing is applied to the gauge configuration before the Dirac operator is constructed (not on the quark source).\"\n  - \"Point source at [0,0,0,0] is used for both light and strange propagators with no Gaussian/Wuppertal source smearing.\"",
+      "summary_md": "## Physics Objective\n\nCompute the two-point correlation function of the $\\Lambda$ baryon on a single gauge configuration (cfg 10000) to extract its positive-parity ground-state signal. The correlator is defined as\n\n$$C_\\Lambda(\\vec{p}=\\vec{0}; t, 0) = \\mathrm{Tr}\\left[ T \\, \\langle \\mathcal{O}_\\Lambda(\\vec{0}, t) \\, \\bar{\\mathcal{O}}_\\Lambda(\\vec{0}, 0) \\rangle \\right], \\qquad T = \\frac{I + \\gamma_4}{2},$$\n\nwith the standard interpolating operator\n\n$$\\mathcal{O}_\\Lambda = \\epsilon^{abc} (u^{Ta} C\\gamma_5 d^b) s^c.$$\n\n## Wick Contraction (Single Term)\n\nBecause the $\\Lambda$ contains three **distinct** quark flavours ($u$, $d$, $s$) there is exactly one contraction term — no exchange contribution. The $u$ and $d$ fields, though degenerate in mass on this ensemble ($S_u = S_d = S_l$), are distinct field labels and cannot contract with each other's antiquarks. The contraction yields:\n\n$$C_\\Lambda(\\vec{0}; t, 0) \\approx \\sum_{\\vec{x}} \\epsilon^{abc} \\epsilon^{a'b'c'} (C\\gamma_5)_{\\alpha\\beta} (C\\gamma_5)_{\\alpha'\\beta'} T_{\\gamma'\\gamma} \\, S_{l,\\alpha\\alpha'}^{aa'}(\\vec{x},t) \\, S_{l,\\beta\\beta'}^{bb'}(\\vec{x},t) \\, S_{s,\\gamma\\gamma'}^{cc'}(\\vec{x},t).$$\n\n## Strategy\n\n- **Source**: Single point source at $[0,0,0,0]$ (origin). Both light and strange propagators share this source. No Gaussian/Wuppertal smearing is applied to the quark source.\n- **Gauge smearing**: One iteration of stout smearing ($\\rho=0.125$, 4-dimensional) is applied to the gauge links **before** building the Wilson-clover Dirac operator.\n- **Solver**: Wilson-clover CG inverter (tolerance $10^{-12}$, max 2000 iterations) using ensemble parameters $m_l = -0.277$, $m_s = -0.2356$, $c_{\\mathrm{SW}} = 1.160920226$.\n- **Projector**: $T = (I + \\gamma_4)/2$ isolates the forward-propagating positive-parity channel. The anti-periodic temporal boundary conditions of the three-quark state imply a backward-propagating negative-parity partner; the projector suppresses it.\n- **Contraction**: Delegated to the `generate_einsum(type=\"baryon_2pt\")` tool, which produces the correct spin-colour einsum with the proper sign.\n- **Output**: Time-slice correlator $C_\\Lambda(t)$ for $t=0,\\dots,T-1$ saved as a single-column ASCII file (no header) in the run directory.\n\n## Technical Details\n\n- **Lattice**: $24^3 \\times 72$, $a = 0.1052$ fm, anti-periodic temporal BC for fermions.\n- **Gamma basis**: DeGrand-Rossi (PyQUDA default), with $\\gamma_t = \\gamma_4$ diagonal and $C = \\gamma_2\\gamma_4$ real symmetric.\n- **Single configuration**: cfg 10000 only; scaling to higher statistics is straightforward by looping over additional configurations.\n- **Propagator count**: Two copies of `prop_l` (re-used, same inversion) plus one `prop_s`.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "task:\n  name: lambda_2pt\n  description: >\n    Compute the two-point correlation function of the Lambda baryon\n    using the interpolating operator O_Lambda = epsilon_{abc} (u^T_a C gamma_5 d_b) s_c.\n    Use point source at [0,0,0,0] with stout-smeared gauge links (1 step, rho=0.125, 4-dim).\n    Project positive parity channel with T = (I + gamma_4)/2.\n    Save the final correlator as plain text.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: lambda_2pt\n      type: baryon_2pt\n      name: \"Lambda baryon two-point function\"\n\n  hadrons:\n    - id: lambda\n      name: Lambda\n      type: baryon\n      flavor: uds\n      momentum: [0, 0, 0]\n      interpolating_operator: \"epsilon_{abc} (u^T_a C gamma_5 d_b) s_c\"\n      subtype: positive_parity\n\n  propagators:\n    - id: prop_l\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: cg_l\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 2000\n        notes: \"CG solver for light quark Wilson-clover Dirac operator on stout-smeared gauge links\"\n      sink:\n        id: sink_l\n        type: point\n\n    - id: prop_s\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: cg_s\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 2000\n        notes: \"CG solver for strange quark Wilson-clover Dirac operator on stout-smeared gauge links\"\n      sink:\n        id: sink_s\n        type: point\n\nmeasurement:\n  correlators:\n    - id: lambda_corr\n      type: baryon_2pt\n      propagators:\n        - prop_l\n        - prop_l\n        - prop_s\n      observable: lambda_2pt\n      projector: \"(I + gamma_4) / 2\"\n\noutput:\n  format: txt\n  metadata: false\n\nextras:\n  - \"Save final Lambda two-point correlator as a single-column ASCII txt file in the run directory, no headers or extra text.\"\n  - \"Use generate_einsum tool (type=baryon_2pt) for the contraction code.\"\n  - \"Lambda has three distinct quark flavors (u,d,s); under isospin symmetry u and d are degenerate light quarks, giving a single Wick contraction term (no exchange).\"\n  - \"The projector T = (I + gamma_4)/2 selects the positive parity channel for the Lambda ground state.\"\n  - \"Stout link smearing is applied to the gauge configuration before the Dirac operator is built, not as source smearing.\"\n",
+        "summary_md": "## Physics Objective\n\nCompute the two-point correlation function of the $\\Lambda$ baryon on a single gauge configuration (cfg 10000) to extract its positive-parity ground-state signal. The correlator is defined as\n\n$$C_\\Lambda(\\vec{p}=\\vec{0}; t, 0) = \\text{Tr}\\left[ T \\, \\langle \\mathcal{O}_\\Lambda(\\vec{0}, t) \\, \\bar{\\mathcal{O}}_\\Lambda(\\vec{0}, 0) \\rangle \\right], \\qquad T = \\frac{I + \\gamma_4}{2},$$\n\nwith the standard interpolating operator\n\n$$\\mathcal{O}_\\Lambda = \\epsilon^{abc} (u^{Ta} C\\gamma_5 d^b) s^c.$$\n\n## Strategy\n\n- **Wick contraction**: Because all three quark flavours ($u$, $d$, $s$) are distinct, there is only **one** contraction term — no exchange contribution. The $u$ and $d$ propagators are degenerate light-quark propagators $S_l$; the $s$ quark requires its own strange-quark propagator $S_s$.\n- **Point source**: Both light and strange propagators are computed from a single point source at $[0,0,0,0]$ (origin of the lattice). The correlator is then estimated as a sum over the sink spatial volume with zero-momentum projection:\n\n$$C_\\Lambda(t) \\approx \\sum_{\\vec{x}} \\epsilon^{abc} \\epsilon^{a'b'c'} (C\\gamma_5)_{\\alpha\\beta} (C\\gamma_5)_{\\alpha'\\beta'} T_{\\gamma'\\gamma} \\, S_{l,\\alpha\\alpha'}^{aa'}(\\vec{x},t) \\, S_{l,\\beta\\beta'}^{bb'}(\\vec{x},t) \\, S_{s,\\gamma\\gamma'}^{cc'}(\\vec{x},t).$$\n\n- **Gauge-link smearing**: Before constructing the Wilson-clover Dirac operator, one iteration of stout smearing ($\\rho = 0.125$, 4-dimensional) is applied to the gauge links. This suppresses UV noise in the propagators without affecting the continuum limit.\n- **Solver**: Wilson-clover CG inverter with tolerance $10^{-12}$ and maximum 2000 iterations, using the ensemble mass parameters $m_l = -0.277$, $m_s = -0.2356$, and $c_{\\text{SW}} = 1.160920226$.\n- **Output**: The time-slice correlator $C_\\Lambda(t)$ for $t = 0, \\dots, T-1$ is saved as a single-column ASCII file (no header) in the run directory.\n\n## Technical Details\n\n- **Lattice**: $24^3 \\times 72$, $a = 0.1052$ fm, anti-periodic temporal BC for fermions.\n- **Gamma basis**: DeGrand-Rossi (PyQUDA default), with $\\gamma_4$ diagonal and $C = \\gamma_2\\gamma_4$.\n- **Projector**: $T = (I + \\gamma_4)/2$ isolates the positive-parity channel; the temporal anti-periodic BC of the three-quark state gives a backward-propagating negative-parity partner, which is suppressed by the projector.\n- **Contraction code**: To be generated by the `generate_einsum(type=\"baryon_2pt\")` tool, supplying two `prop_l` and one `prop_s`.\n\n## Reasonable Completions\n\n- **Momentum**: Defaults to $\\vec{p} = \\vec{0}$ (no momentum injection requested).\n- **Solver type**: CG is the standard choice for Wilson-clover fermions; multigrid parameters from the ensemble are available for production but a plain CG with the stated tolerance is a conservative first pass.\n- **Single configuration**: The user requests cfg 10000 only; statistics can be scaled up later by looping over more configurations.\n- **No source smearing**: Only gauge-link smearing is applied; point source without Gaussian/Wuppertal smearing is used as requested.",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [],
+        "risks": [],
+        "revision_instructions": []
+      },
+      "rewrite_payload": {
+        "plan_yaml": "task:\n  name: lambda_2pt\n  description: >\n    Compute the two-point correlation function of the Lambda baryon\n    using the interpolating operator O_Lambda = epsilon_{abc} (u^T_a C gamma_5 d_b) s_c.\n    Use a single point source at [0,0,0,0] with stout-smeared gauge links\n    (n_steps=1, rho=0.125, ndim=4). Project the positive-parity channel with\n    T = (I + gamma_4)/2. Save the correlator as a single-column ASCII file.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: lambda_2pt\n      type: baryon_2pt\n      name: \"Lambda baryon two-point function\"\n\n  hadrons:\n    - id: lambda\n      name: Lambda\n      type: baryon\n      flavor: uds\n      momentum: [0, 0, 0]\n      interpolating_operator: \"epsilon_{abc} (u^T_a C gamma_5 d_b) s_c\"\n      subtype: positive_parity\n\n  propagators:\n    - id: prop_l\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: cg_l\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 2000\n        notes: \"CG solver for light quark Wilson-clover Dirac operator on stout-smeared gauge links\"\n      sink:\n        id: sink_l\n        type: point\n\n    - id: prop_s\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: cg_s\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 2000\n        notes: \"CG solver for strange quark Wilson-clover Dirac operator on stout-smeared gauge links\"\n      sink:\n        id: sink_s\n        type: point\n\nmeasurement:\n  correlators:\n    - id: lambda_corr\n      type: baryon_2pt\n      propagators:\n        - prop_l\n        - prop_l\n        - prop_s\n      observable: lambda_2pt\n      projector: \"(I + gamma_4) / 2\"\n\noutput:\n  format: txt\n  metadata: false\n\nextras:\n  - \"Save final Lambda two-point correlator as a single-column ASCII txt file in the run directory, no headers or extra text.\"\n  - \"Use generate_einsum tool (type=baryon_2pt) for the contraction code.\"\n  - \"Lambda has three distinct quark flavours (u, d, s); there is only one Wick contraction term because u and d, though degenerate in mass (S_u = S_d = S_l), are distinct field labels. No exchange contribution arises.\"\n  - \"The projector T = (I + gamma_4)/2 selects the forward-propagating positive-parity Lambda ground state. In the DeGrand-Rossi basis gamma_t = gamma_4.\"\n  - \"Stout link smearing is applied to the gauge configuration before the Dirac operator is constructed (not on the quark source).\"\n  - \"Point source at [0,0,0,0] is used for both light and strange propagators with no Gaussian/Wuppertal source smearing.\"\n",
+        "summary_md": "## Physics Objective\n\nCompute the two-point correlation function of the $\\Lambda$ baryon on a single gauge configuration (cfg 10000) to extract its positive-parity ground-state signal. The correlator is defined as\n\n$$C_\\Lambda(\\vec{p}=\\vec{0}; t, 0) = \\mathrm{Tr}\\left[ T \\, \\langle \\mathcal{O}_\\Lambda(\\vec{0}, t) \\, \\bar{\\mathcal{O}}_\\Lambda(\\vec{0}, 0) \\rangle \\right], \\qquad T = \\frac{I + \\gamma_4}{2},$$\n\nwith the standard interpolating operator\n\n$$\\mathcal{O}_\\Lambda = \\epsilon^{abc} (u^{Ta} C\\gamma_5 d^b) s^c.$$\n\n## Wick Contraction (Single Term)\n\nBecause the $\\Lambda$ contains three **distinct** quark flavours ($u$, $d$, $s$) there is exactly one contraction term — no exchange contribution. The $u$ and $d$ fields, though degenerate in mass on this ensemble ($S_u = S_d = S_l$), are distinct field labels and cannot contract with each other's antiquarks. The contraction yields:\n\n$$C_\\Lambda(\\vec{0}; t, 0) \\approx \\sum_{\\vec{x}} \\epsilon^{abc} \\epsilon^{a'b'c'} (C\\gamma_5)_{\\alpha\\beta} (C\\gamma_5)_{\\alpha'\\beta'} T_{\\gamma'\\gamma} \\, S_{l,\\alpha\\alpha'}^{aa'}(\\vec{x},t) \\, S_{l,\\beta\\beta'}^{bb'}(\\vec{x},t) \\, S_{s,\\gamma\\gamma'}^{cc'}(\\vec{x},t).$$\n\n## Strategy\n\n- **Source**: Single point source at $[0,0,0,0]$ (origin). Both light and strange propagators share this source. No Gaussian/Wuppertal smearing is applied to the quark source.\n- **Gauge smearing**: One iteration of stout smearing ($\\rho=0.125$, 4-dimensional) is applied to the gauge links **before** building the Wilson-clover Dirac operator.\n- **Solver**: Wilson-clover CG inverter (tolerance $10^{-12}$, max 2000 iterations) using ensemble parameters $m_l = -0.277$, $m_s = -0.2356$, $c_{\\mathrm{SW}} = 1.160920226$.\n- **Projector**: $T = (I + \\gamma_4)/2$ isolates the forward-propagating positive-parity channel. The anti-periodic temporal boundary conditions of the three-quark state imply a backward-propagating negative-parity partner; the projector suppresses it.\n- **Contraction**: Delegated to the `generate_einsum(type=\"baryon_2pt\")` tool, which produces the correct spin-colour einsum with the proper sign.\n- **Output**: Time-slice correlator $C_\\Lambda(t)$ for $t=0,\\dots,T-1$ saved as a single-column ASCII file (no header) in the run directory.\n\n## Technical Details\n\n- **Lattice**: $24^3 \\times 72$, $a = 0.1052$ fm, anti-periodic temporal BC for fermions.\n- **Gamma basis**: DeGrand-Rossi (PyQUDA default), with $\\gamma_t = \\gamma_4$ diagonal and $C = \\gamma_2\\gamma_4$ real symmetric.\n- **Single configuration**: cfg 10000 only; scaling to higher statistics is straightforward by looping over additional configurations.\n- **Propagator count**: Two copies of `prop_l` (re-used, same inversion) plus one `prop_s`.",
+        "citations": []
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": []
+      }
+    }
+  },
+  "executor": {
+    "version": 1,
+    "bundle": {
+      "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_10/executor_v1/main.py",
+      "test_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_10/executor_v1/submit_test.sh",
+      "full_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_10/executor_v1/submit_full.sh",
+      "static_analysis_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_10/executor_v1/static_analysis.json",
+      "critique_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_10/executor_v1/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "The main.py script correctly implements the Lambda baryon 2pt correlator: proper DeGrand-Rossi gamma matrices, single Wick topology for distinct u/d/s flavours, P_plus projector via T=(I+γ₄)/2, stout-smeared gauge, and generate_einsum-verified contraction. Submit scripts are clean with correct MPI grid and resource_path plumbing. No fatal errors detected; two minor deviations from the written plan deserve confirmation.",
+        "errors": [],
+        "warnings": [
+          "Output format: code saves three columns (t, Re, Im) but the approved plan says 'single-column ASCII txt file'. Standard LQCD practice uses multi-column output (at minimum Re/Im since the correlator is complex). This is almost certainly the right behaviour, but the plan's 'single-column' phrasing is ambiguous — confirm with the user whether they want correlator-only (one column) or the standard t/Re/Im format.",
+          "API name: code uses source.source12() while the main PyQUDA skill documents source.propagator(). The baryon_3pt reference explicitly uses source.source12(), so the code follows a documented pattern, but the API surface is inconsistent across references. If source.source12 does not exist at runtime, the script will fail at the source-construction step."
+        ],
+        "notes": "Contraction code carries the '# FROM generate_einsum (baryon_2pt)' watermark and is trusted. Tmat uses gamma.gamma(8)=γ₄ correctly in DeGrand-Rossi basis. Stout smearing is applied to gauge before Dirac-operator construction as required. MPI gather on 1D array follows the documented pattern from the skill. No structural or physics errors identified."
+      }
+    },
+    "critique": {
+      "summary": "The main.py script correctly implements the Lambda baryon 2pt correlator: proper DeGrand-Rossi gamma matrices, single Wick topology for distinct u/d/s flavours, P_plus projector via T=(I+γ₄)/2, stout-smeared gauge, and generate_einsum-verified contraction. Submit scripts are clean with correct MPI grid and resource_path plumbing. No fatal errors detected; two minor deviations from the written plan deserve confirmation.",
+      "errors": [],
+      "warnings": [
+        "Output format: code saves three columns (t, Re, Im) but the approved plan says 'single-column ASCII txt file'. Standard LQCD practice uses multi-column output (at minimum Re/Im since the correlator is complex). This is almost certainly the right behaviour, but the plan's 'single-column' phrasing is ambiguous — confirm with the user whether they want correlator-only (one column) or the standard t/Re/Im format.",
+        "API name: code uses source.source12() while the main PyQUDA skill documents source.propagator(). The baryon_3pt reference explicitly uses source.source12(), so the code follows a documented pattern, but the API surface is inconsistent across references. If source.source12 does not exist at runtime, the script will fail at the source-construction step."
+      ],
+      "notes": "Contraction code carries the '# FROM generate_einsum (baryon_2pt)' watermark and is trusted. Tmat uses gamma.gamma(8)=γ₄ correctly in DeGrand-Rossi basis. Stout smearing is applied to gauge before Dirac-operator construction as required. MPI gather on 1D array follows the documented pattern from the skill. No structural or physics errors identified."
+    },
+    "mode": "generate_only",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_10/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 116516815",
+      "stderr": "",
+      "job_id": "116516815"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "116516815",
+      "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_10/executor_v1/test_116516815.out",
+      "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_10/executor_v1/test_116516815.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 1.872e+03 us per call\n                     free     =     0.000 secs (  0.005%),\t with        3 calls at 1.000e+00 us per call\n        total accounted       =     0.042 secs ( 73.142%)\n        total missing         =     0.015 secs ( 26.858%)\n\n             invertQuda Total time =    27.183 secs\n                     init     =     0.173 secs (  0.638%),\t with     2392 calls at 7.247e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       96 calls at 5.729e-01 us per call\n                  compute     =    23.575 secs ( 86.729%),\t with      122 calls at 1.932e+05 us per call\n                 epilogue     =     0.132 secs (  0.486%),\t with       96 calls at 1.377e+03 us per call\n                     free     =     0.000 secs (  0.001%),\t with      498 calls at 7.851e-01 us per call\n        total accounted       =    23.881 secs ( 87.854%)\n        total missing         =     3.302 secs ( 12.146%)\n\n     invertMultiSrcQuda Total time =    11.690 secs\n                     init     =     0.081 secs (  0.692%),\t with     8409 calls at 9.616e+00 us per call\n                 preamble     =     1.206 secs ( 10.320%),\t with     2517 calls at 4.793e+02 us per call\n                  compute     =    10.288 secs ( 88.006%),\t with    24114 calls at 4.266e+02 us per call\n                 epilogue     =     0.058 secs (  0.493%),\t with      653 calls at 8.818e+01 us per call\n                     free     =     0.001 secs (  0.005%),\t with      994 calls at 5.412e-01 us per call\n                    eigen     =     0.011 secs (  0.091%),\t with     1977 calls at 5.353e+00 us per call\n        total accounted       =    11.643 secs ( 99.605%)\n        total missing         =     0.046 secs (  0.395%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.099 secs\n                     init     =     0.001 secs (  1.221%),\t with        2 calls at 6.035e+02 us per call\n                  compute     =     0.005 secs (  5.014%),\t with        1 calls at 4.955e+03 us per call\n                    comms     =     0.052 secs ( 52.932%),\t with        1 calls at 5.231e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.058 secs ( 59.168%)\n        total missing         =     0.040 secs ( 40.832%)\n\n                endQuda Total time =     0.030 secs\n                     free     =     0.000 secs (  0.056%),\t with       11 calls at 1.545e+00 us per call\n        total accounted       =     0.000 secs (  0.056%)\n        total missing         =     0.030 secs ( 99.944%)\n\n       initQuda-endQuda Total time =    45.121 secs\n\n                   QUDA Total time =    43.764 secs\n                 download     =     0.057 secs (  0.131%),\t with        5 calls at 1.143e+04 us per call\n                   upload     =     0.002 secs (  0.005%),\t with        1 calls at 2.073e+03 us per call\n                     init     =     4.879 secs ( 11.149%),\t with    10862 calls at 4.492e+02 us per call\n                 preamble     =     1.207 secs (  2.757%),\t with     2613 calls at 4.618e+02 us per call\n                  compute     =    33.909 secs ( 77.482%),\t with    24256 calls at 1.398e+03 us per call\n                    comms     =     0.065 secs (  0.148%),\t with        6 calls at 1.077e+04 us per call\n                 epilogue     =     0.190 secs (  0.434%),\t with      749 calls at 2.534e+02 us per call\n                     free     =     0.001 secs (  0.002%),\t with     1517 calls at 6.539e-01 us per call\n                    eigen     =     0.011 secs (  0.024%),\t with     1977 calls at 5.354e+00 us per call\n        total accounted       =    40.321 secs ( 92.132%)\n        total missing         =     3.444 secs (  7.868%)\n\nDevice memory used = 3628.0 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 147.2 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 116516815 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "116516815",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "116516815",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "116516815|COMPLETED|0:0\n116516815.batch|COMPLETED|0:0\n116516815.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u tangmen",
+      "returncode": 0,
+      "stderr": "",
+      "user": "tangmen",
+      "job_count": 0,
+      "job_found": false,
+      "submitted_job_id": "116516815",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+        "stderr": ""
+      },
+      "squeue_jobs": [],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_10/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_10/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_10/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 116516815",
+          "stderr": "",
+          "job_id": "116516815"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "116516815",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_10/executor_v1/test_116516815.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_10/executor_v1/test_116516815.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 1.872e+03 us per call\n                     free     =     0.000 secs (  0.005%),\t with        3 calls at 1.000e+00 us per call\n        total accounted       =     0.042 secs ( 73.142%)\n        total missing         =     0.015 secs ( 26.858%)\n\n             invertQuda Total time =    27.183 secs\n                     init     =     0.173 secs (  0.638%),\t with     2392 calls at 7.247e+01 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       96 calls at 5.729e-01 us per call\n                  compute     =    23.575 secs ( 86.729%),\t with      122 calls at 1.932e+05 us per call\n                 epilogue     =     0.132 secs (  0.486%),\t with       96 calls at 1.377e+03 us per call\n                     free     =     0.000 secs (  0.001%),\t with      498 calls at 7.851e-01 us per call\n        total accounted       =    23.881 secs ( 87.854%)\n        total missing         =     3.302 secs ( 12.146%)\n\n     invertMultiSrcQuda Total time =    11.690 secs\n                     init     =     0.081 secs (  0.692%),\t with     8409 calls at 9.616e+00 us per call\n                 preamble     =     1.206 secs ( 10.320%),\t with     2517 calls at 4.793e+02 us per call\n                  compute     =    10.288 secs ( 88.006%),\t with    24114 calls at 4.266e+02 us per call\n                 epilogue     =     0.058 secs (  0.493%),\t with      653 calls at 8.818e+01 us per call\n                     free     =     0.001 secs (  0.005%),\t with      994 calls at 5.412e-01 us per call\n                    eigen     =     0.011 secs (  0.091%),\t with     1977 calls at 5.353e+00 us per call\n        total accounted       =    11.643 secs ( 99.605%)\n        total missing         =     0.046 secs (  0.395%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.099 secs\n                     init     =     0.001 secs (  1.221%),\t with        2 calls at 6.035e+02 us per call\n                  compute     =     0.005 secs (  5.014%),\t with        1 calls at 4.955e+03 us per call\n                    comms     =     0.052 secs ( 52.932%),\t with        1 calls at 5.231e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.058 secs ( 59.168%)\n        total missing         =     0.040 secs ( 40.832%)\n\n                endQuda Total time =     0.030 secs\n                     free     =     0.000 secs (  0.056%),\t with       11 calls at 1.545e+00 us per call\n        total accounted       =     0.000 secs (  0.056%)\n        total missing         =     0.030 secs ( 99.944%)\n\n       initQuda-endQuda Total time =    45.121 secs\n\n                   QUDA Total time =    43.764 secs\n                 download     =     0.057 secs (  0.131%),\t with        5 calls at 1.143e+04 us per call\n                   upload     =     0.002 secs (  0.005%),\t with        1 calls at 2.073e+03 us per call\n                     init     =     4.879 secs ( 11.149%),\t with    10862 calls at 4.492e+02 us per call\n                 preamble     =     1.207 secs (  2.757%),\t with     2613 calls at 4.618e+02 us per call\n                  compute     =    33.909 secs ( 77.482%),\t with    24256 calls at 1.398e+03 us per call\n                    comms     =     0.065 secs (  0.148%),\t with        6 calls at 1.077e+04 us per call\n                 epilogue     =     0.190 secs (  0.434%),\t with      749 calls at 2.534e+02 us per call\n                     free     =     0.001 secs (  0.002%),\t with     1517 calls at 6.539e-01 us per call\n                    eigen     =     0.011 secs (  0.024%),\t with     1977 calls at 5.354e+00 us per call\n        total accounted       =    40.321 secs ( 92.132%)\n        total missing         =     3.444 secs (  7.868%)\n\nDevice memory used = 3628.0 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 147.2 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 116516815 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "116516815",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "116516815",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "116516815|COMPLETED|0:0\n116516815.batch|COMPLETED|0:0\n116516815.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "116516815",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_10/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master/examples/local2pt/result_ds/20260706_034834/task_10/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-07-06T06:12:25.483026",
+  "status": "completed"
+}

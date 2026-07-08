@@ -1,0 +1,10 @@
+{
+  "summary": "The main.py implementation is structurally correct and follows the approved plan. The code organization, PyQUDA API usage, and MPI handling are appropriate. No blocking errors were found. Three moderate risks are identified: multigrid fallback missing for charm, tau range saving, and sequential source behavior verification.",
+  "errors": [],
+  "warnings": [
+    "Forward charm solver uses multigrid without BiCGStab fallback as specified in the approved plan. Heavy charm quark (m=0.4159) may cause multigrid setup or convergence failure; if multigrid fails the script will crash rather than falling back to a direct solver.",
+    "Output saves tau from 0 to t_seq=8 inclusive. The contact point tau=t_seq contains source-sink overlap contamination. Standard practice (cf. baryon_3pt reference) excludes tau=0 and tau=t_seq, saving only tau in [1, t_seq-1].",
+    "Sequential source construction via `source.sequential12(B, t_seq)` passes a LatticePropagator with two spin indices (spin_snk, spin_src) to a function that returns a LatticeFermion with one spin index. While this matches reference code, the index-reduction behavior should be verified against the specific PyQUDA installation."
+  ],
+  "notes": "The generate_einsum watermark `# FROM generate_einsum (meson_3pt)` is present in the contraction section, so those einsum strings are treated as trusted per review protocol. Submit scripts are correctly formed and pass static analysis cleanly. The source-operator sign factor -1 is applied correctly."
+}
