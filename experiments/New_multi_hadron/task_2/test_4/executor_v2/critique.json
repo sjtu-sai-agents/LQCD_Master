@@ -1,0 +1,15 @@
+{
+  "summary": "The implementation is not runnable as submitted: the main program references an undefined contraction result, and both submission scripts violate the requested 8-rank execution layout.",
+  "errors": [
+    "main.py uses `two_pt_result` at the gather step, but that name is undefined in the provided code text (`main.py:51 undefined name: two_pt_result`), so the job will fail at runtime unless the exec-loaded sink file happens to define exactly that symbol.",
+    "The test submission script launches `mpirun -n 4`, but the task and approved execution block require 8 MPI ranks with `grid_size = [1, 1, 2, 4]`; running with 4 ranks is inconsistent with the required decomposition and invalid for the requested execution layout.",
+    "The full submission script also launches `mpirun -n 4`, but the task and approved execution block require 8 MPI ranks with `grid_size = [1, 1, 2, 4]`; this is a clear submission-flow error relative to the target runtime configuration.",
+    "[static] main.py:51 undefined name: two_pt_result"
+  ],
+  "warnings": [
+    "Contraction code in main.py is not from the generate_einsum tool — this is a code-generation risk.",
+    "The main script depends on `exec(open(sink_file).read())` to inject the actual contraction and output variable, but the reviewed code text does not include that generated sink file. Human confirmation is needed that the file exists in the run directory, is the correct multi_hadron_2pt object for the full 9-quark operator, and applies `P_plus` separately inside each baryon block rather than factorizing into three baryon 2pt correlators.",
+    "The shell scripts contain substantial environment and job-setup logic beyond minimal launcher parameters. That may be operationally necessary on the target system, but it is a structural deviation from the requested style where computation logic and runtime configuration should primarily live in Python."
+  ],
+  "notes": "Static analysis confirmed the undefined-name failure in main.py. No automatic repair applied."
+}

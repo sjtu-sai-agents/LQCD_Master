@@ -1,0 +1,16 @@
+{
+  "summary": "The executor output has clear submission/runtime failures and one important code-generation trust risk; it should not be accepted as-is.",
+  "errors": [
+    "main.py references `two_pt_result` but never defines it; static analysis already confirms `main.py:53 undefined name: two_pt_result`, so the script will fail at output time unless the executed sink file happens to define that exact symbol.",
+    "The test and full submission scripts run `mpirun -n 4`, while the approved task requires 8 MPI ranks with `grid_size = [1, 1, 2, 4]` whose product is 8; this rank/grid mismatch will break `core.init(...)` or otherwise make the run invalid.",
+    "Both submission scripts request only 1 node and 4 GPUs, but the approved run configuration is `2 nodes × 4 GPUs` for 8 ranks; this is a clear submission-flow deviation from the task requirements.",
+    "[static] main.py:53 undefined name: two_pt_result"
+  ],
+  "warnings": [
+    "Contraction code is delegated through `exec(open(sink_file).read())`, but the provided review text does not include the sink file contents, so it cannot be verified that this is the required single `multi_hadron_2pt` object with per-baryon `P_plus` block projection rather than a product of separate baryon 2pt correlators.",
+    "The sink file is not shown, so the required generate_einsum watermark cannot be checked. If the sink-block/contraction code used by `main.py` is not marked with `# FROM generate_einsum (multi_hadron_2pt)`, that is a code-generation risk.",
+    "Only one Clover operator / one light propagator `prop_l` is constructed. This is acceptable only if the ensemble uses degenerate light and strange masses for this task; the original operator contains an `s` quark, so human confirmation is needed that reusing `prop_l` for `s` is physically intended.",
+    "The output filename `multi_hadron_2pt_uud_uuds_...` appears inconsistent with the stated two-baryon operator `uud * uds`; this may be only a naming issue, but it is a readability and bookkeeping risk for production data."
+  ],
+  "notes": "No automatic repair performed. Review is limited to the provided text plus the static analysis report, as requested."
+}

@@ -1,0 +1,309 @@
+{
+  "mode": "normal",
+  "task": "Use multi_hadron_2pt to compute the combined two-baryon two-point function for a local 6-quark operator. The combined interpolating operator at source and sink is:\n\n  O = (u^T Cg5 d) d  *  (u^T Cg5 d) u  \n\nUse single-term baryon operators only (no octet flavor combinations). Apply P_plus projector on each baryon block individually (per-baryon block projection, not composite-level). The contraction should be one multi-hadron 2pt object, NOT a product of separate baryon 2pt correlators.\n\nUse point source at [0,0,0,0] for all quark propagators. Use stout smeared gauge links with (n_steps=1, rho=0.125, ndim=4) for the inversions. Save the result to a txt file in the run directory.",
+  "run_dir": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_1/test_2",
+  "started_at": "2026-06-12T15:22:55.174857",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "task:\n  name: local_two_baryon_six_quark_2pt\n  description: Compute one genuine local six-quark two-point correlator for the combined operator O=((u^T Cg5 d)d)((u^T Cg5 d)u), using a shared light point-source propagator, with P_plus applied separately to each baryon block before assembling the full multi-hadron contraction.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: obs_two_baryon_local_2pt\n      type: multi_hadron_2pt\n      name: local two-baryon six-quark two-point correlator\n\n  hadrons:\n    - id: hadron_n_like\n      name: neutron-like single-term baryon block\n      type: baryon\n      flavor: udd\n      momentum: [0, 0, 0]\n      interpolating_operator: (u^T Cg5 d) d\n      subtype: single_term_local_baryon\n    - id: hadron_p_like\n      name: proton-like single-term baryon block\n      type: baryon\n      flavor: uud\n      momentum: [0, 0, 0]\n      interpolating_operator: (u^T Cg5 d) u\n      subtype: single_term_local_baryon\n    - id: hadron_two_baryon\n      name: local two-baryon combined operator\n      type: other\n      flavor: udd x uud\n      momentum: [0, 0, 0]\n      interpolating_operator: ((u^T Cg5 d) d) ((u^T Cg5 d) u)\n      subtype: local_six_quark_operator\n\n  propagators:\n    - id: prop_l_point\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_point_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 10000\n        notes: Use one light-quark propagator object for all u and d lines by isospin symmetry; the stout-smeared links enter the clover Dirac operator used in the inversion.\n      sink:\n        id: sink_local_common_point\n        type: other\n\nmeasurement:\n  correlators:\n    - id: corr_two_baryon_local\n      type: multi_hadron_2pt\n      propagator: prop_l_point\n      observable: obs_two_baryon_local_2pt\n      operator_definition:\n        source_operator:\n          kind: local_six_quark\n          common_spatial_point: true\n          common_time_slice: true\n          baryon_blocks:\n            - block_id: hadron_n_like\n              order: 1\n              projector: P_plus\n              projector_application: per_baryon_block\n            - block_id: hadron_p_like\n              order: 2\n              projector: P_plus\n              projector_application: per_baryon_block\n        sink_operator:\n          kind: local_six_quark\n          common_spatial_point: true\n          common_time_slice: true\n          baryon_blocks:\n            - block_id: hadron_n_like\n              order: 1\n              projector: P_plus\n              projector_application: per_baryon_block\n            - block_id: hadron_p_like\n              order: 2\n              projector: P_plus\n              projector_application: per_baryon_block\n        contraction_strategy:\n          combined_object: true\n          factorized_product_forbidden: true\n          local_common_sink_point_before_sum: true\n          local_common_source_point: true\n        momentum_projection:\n          total_momentum: [0, 0, 0]\n          sink_spatial_sum: overall_only\n          independent_baryon_sums: false\n        codegen:\n          generator_path: multi_hadron_2pt\n          required_support: nonfactorized_local_six_quark_two_baryon\n          fallback_allowed: false\n\noutput:\n  format: other\n  metadata: true\n\nextras:\n  - save plain text correlator file in run directory\n  - apply P_plus separately on each baryon block\n  - perform one combined six-quark contraction object\n  - use one common sink point before overall spatial sum\n  - require multi_hadron_2pt codegen support without factorization\n\nfreeform_plan: |",
+      "summary_md": "**Revised plan summary**\n\nThis plan keeps the original physics target intact: a single `multi_hadron_2pt` measurement for the local six-quark operator\n`O = ((u^T Cg5 d) d) ((u^T Cg5 d) u)`,\nconstructed as one genuine two-baryon correlator rather than a product of separate baryon two-point functions. The neutron-like block remains `(u^T Cg5 d)d`, and the proton-like block is corrected to the physically consistent flavor content `uud` for `(u^T Cg5 d)u`.\n\nThe key revision is that the combined source and sink operators are now specified explicitly in the measurement section in a form usable by a `multi_hadron_2pt` contraction generator. Each baryon block is listed in order, and `P_plus = (1 + gamma_4)/2` is required to act on each baryon block individually before the full six-quark contraction is assembled. This prevents the wrong implementation in which either the correlator factorizes into two baryon correlators or the parity projection is applied only at the composite level.\n\nThe locality and momentum projection are also tightened. The plan now states that the six quarks at the source share one common local source point, and the six quarks at the sink share one common local sink point before any spatial summation is performed. Zero total momentum is then enforced by a single overall sink spatial sum only, with independent baryon sums explicitly forbidden, so the observable remains the requested local six-quark correlator.\n\nOn the numerical side, the calculation still uses a single light point-source propagator from `[0,0,0,0]`, reused for all `u` and `d` lines via isospin symmetry, exactly as appropriate for this operator content. The inversion continues to use stout-smeared gauge links with the requested parameters `n_steps=1`, `rho=0.125`, `ndim=4`, together with the ensemble-consistent clover mass and coefficient already present in the original scheme.\n\nFinally, the revised plan now makes executability stricter by requiring that the `multi_hadron_2pt` codegen path support a non-factorized local two-baryon six-quark contraction with per-block projectors; fallback to a simpler correlator template is disallowed. Output remains a plain-text correlator file in the run directory, with metadata enabled so that the source position, smearing choice, projector convention, and operator definition are recorded consistently.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "task:\n  name: local_two_baryon_six_quark_2pt\n  description: Compute a single multi-hadron two-point correlator for the local six-quark operator O=(u^T Cg5 d)d times (u^T Cg5 d)u using point-source light propagators, with per-baryon P_plus projection and full multi-hadron contraction rather than factorized baryon correlators.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: obs_two_baryon_local_2pt\n      type: multi_hadron_2pt\n      name: local two-baryon six-quark two-point correlator\n\n  hadrons:\n    - id: hadron_n_like\n      name: neutron-like single-term baryon block\n      type: baryon\n      flavor: udd\n      momentum: [0, 0, 0]\n      interpolating_operator: (u^T Cg5 d) d\n      subtype: single_term_local_baryon\n    - id: hadron_p_like\n      name: proton-like single-term baryon block\n      type: baryon\n      flavor: udu\n      momentum: [0, 0, 0]\n      interpolating_operator: (u^T Cg5 d) u\n      subtype: single_term_local_baryon\n    - id: hadron_two_baryon\n      name: local two-baryon combined operator\n      type: other\n      flavor: udd x udu\n      momentum: [0, 0, 0]\n      interpolating_operator: ((u^T Cg5 d) d) ((u^T Cg5 d) u)\n      subtype: local_six_quark_operator\n\n  propagators:\n    - id: prop_l_point\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_point_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 10000\n        notes: Use the light propagator for all six u/d quark lines by isospin symmetry, with the smeared links entering the Dirac operator for inversion.\n      sink:\n        id: sink_point\n        type: point\n\nmeasurement:\n  correlators:\n    - id: corr_two_baryon_local\n      type: multi_hadron_2pt\n      propagator: prop_l_point\n      observable: obs_two_baryon_local_2pt\n\noutput:\n  format: other\n  metadata: true\n\nextras:\n  - save plain text correlator file in run directory\n  - apply P_plus separately on each baryon block\n  - perform one combined six-quark contraction object\n  - zero total momentum from spatial sum at sink\n  - use generate_einsum workflow for multi_hadron_2pt\n\nfreeform_plan: |\n  ",
+        "summary_md": "Core physics category: this is a standard hadronic spectroscopy-style correlator construction, specifically a `multi_hadron_2pt` problem for a local six-quark operator built from two single-term baryon blocks. It is not a pure product of independent baryon correlators; the requested observable is one genuine multi-hadron two-point function with all Wick contractions of the combined six-quark source and sink operator included.\n\nThe source and sink operator is interpreted as a zero-momentum local two-baryon interpolator composed of a neutron-like block `(u^T Cg5 d)d` and a proton-like block `(u^T Cg5 d)u`, both using only the single-term baryon structure exactly as requested, with no octet flavor mixing. Because only light flavors appear, the calculation needs a single light-quark propagator object reused for all six quark lines via isospin symmetry `u=d=light` at the propagator level. The appropriate correlator type is therefore `multi_hadron_2pt`, with one combined contraction object rather than a factorized `baryon_2pt × baryon_2pt` measurement.\n\nNumerically, the conservative production setup is a point source at `[0,0,0,0]`, zero source momentum, and sink spatial summation for total momentum `[0,0,0]`. I used stout-smeared gauge links with the exact inversion parameters you specified: `n_steps=1`, `rho=0.125`, `ndim=4`. Since the user specified point source for all propagators, the sink is kept point-like at the propagator level; the zero-momentum projection is implemented in the correlator measurement by summing over sink spatial positions.\n\nFor spin projection, I encoded the physically important requirement that `P_plus=(1+gamma_4)/2` is applied separately to each baryon block before forming the full two-baryon correlator. This is a nontrivial detail: it means the code should construct each baryon sub-block with its own positive-parity projection and only then assemble the full six-quark contraction, rather than projecting once on a composite spin structure.\n\nI filled in conservative solver defaults that make the plan executable: light clover mass `-0.277`, clover coefficient `1.160920226`, tolerance `1e-12`, and `maxiter=10000`, using the supplied ensemble values directly. Output format is set to `other` because the user explicitly asked for a `.txt` file in the run directory; metadata remains enabled so the run can record ensemble, source, smearing, and projector choices.\n\nReasonable completions I made: I treated the operator as a zero-total-momentum local six-quark two-point measurement on the provided single configuration `10000`; I assumed standard spatial sink summation for the two-point correlator; I used one shared light propagator object rather than separate u and d inversions; and I flagged the intended contraction-generation path through the `multi_hadron_2pt` einsum/codegen workflow rather than writing explicit contractions in the plan.",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [
+          "The sink/source flavor for the proton-like baryon block is encoded as `flavor: udu` while the requested operator `(u^T Cg5 d) u` has flavor content `uud`. In a multi-hadron contraction workflow this mismatch can select the wrong baryon template or generate incorrect Wick-index assignments, producing wrong physics for the six-quark correlator.",
+          "The plan never explicitly defines the combined source and sink operator with per-baryon spin indices/projectors in a form that `multi_hadron_2pt` codegen can consume; it only lists a generic `type: other` hadron plus free-text extras. Because the user requires one genuine six-quark contraction object with `P_plus` applied to each baryon block separately, leaving this at free-text level risks the executor generating either a factorized `baryon_2pt × baryon_2pt` object or a composite-level projection, both of which give the wrong correlator.",
+          "`measurement.correlators` supplies only a single propagator handle and no explicit baryon-block operator specification for the multi-hadron observable. A six-quark `multi_hadron_2pt` contraction needs the combined operator structure at measurement time, not just a reused light propagator; otherwise code generation lacks the data needed to build the non-factorized contraction and may fail or fall back to an unsupported/simple correlator path."
+        ],
+        "risks": [
+          "The request relies on `generate_einsum workflow for multi_hadron_2pt`, but the plan does not demonstrate that this codegen path supports local six-quark operators built from two baryon blocks with separate parity projectors. If that path only supports meson/baryon 2pt templates, executor code generation can fail outright or silently emit the wrong contraction topology.",
+          "The statement `zero total momentum from spatial sum at sink` is under-specified for a local two-baryon operator: the plan does not state whether the sink is a single common spatial point for all six quarks before the volume sum, which is required for a truly local six-quark operator. If the executor interprets this as independent baryon sink sums, it changes the observable from a local six-quark correlator to a two-baryon product-like operator."
+        ],
+        "revision_instructions": [
+          "Correct the proton-like block metadata to `flavor: uud` and ensure both baryon suboperators are represented exactly as single-term local blocks: neutron-like `(u^T Cg5 d)d` and proton-like `(u^T Cg5 d)u`.",
+          "Replace the generic combined hadron declaration with an explicit `multi_hadron_2pt` operator specification that names the two baryon blocks, their ordering, and the requirement `P_plus` acts on each baryon block individually before the six-quark contraction is assembled.",
+          "In the measurement section, provide the full combined operator definition required by the `multi_hadron_2pt` generator, including that source and sink are local six-quark operators at one common spatial point with only the overall sink spatial sum for zero momentum; do not leave these semantics only in `extras` or prose.",
+          "Verify that the executor/codegen path actually supports non-factorized six-quark `multi_hadron_2pt` contractions with per-block projectors. If not, the plan must be revised to a supported explicit multi-hadron operator schema before code generation."
+        ]
+      },
+      "rewrite_payload": {
+        "plan_yaml": "task:\n  name: local_two_baryon_six_quark_2pt\n  description: Compute one genuine local six-quark two-point correlator for the combined operator O=((u^T Cg5 d)d)((u^T Cg5 d)u), using a shared light point-source propagator, with P_plus applied separately to each baryon block before assembling the full multi-hadron contraction.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: obs_two_baryon_local_2pt\n      type: multi_hadron_2pt\n      name: local two-baryon six-quark two-point correlator\n\n  hadrons:\n    - id: hadron_n_like\n      name: neutron-like single-term baryon block\n      type: baryon\n      flavor: udd\n      momentum: [0, 0, 0]\n      interpolating_operator: (u^T Cg5 d) d\n      subtype: single_term_local_baryon\n    - id: hadron_p_like\n      name: proton-like single-term baryon block\n      type: baryon\n      flavor: uud\n      momentum: [0, 0, 0]\n      interpolating_operator: (u^T Cg5 d) u\n      subtype: single_term_local_baryon\n    - id: hadron_two_baryon\n      name: local two-baryon combined operator\n      type: other\n      flavor: udd x uud\n      momentum: [0, 0, 0]\n      interpolating_operator: ((u^T Cg5 d) d) ((u^T Cg5 d) u)\n      subtype: local_six_quark_operator\n\n  propagators:\n    - id: prop_l_point\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_point_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 10000\n        notes: Use one light-quark propagator object for all u and d lines by isospin symmetry; the stout-smeared links enter the clover Dirac operator used in the inversion.\n      sink:\n        id: sink_local_common_point\n        type: other\n\nmeasurement:\n  correlators:\n    - id: corr_two_baryon_local\n      type: multi_hadron_2pt\n      propagator: prop_l_point\n      observable: obs_two_baryon_local_2pt\n      operator_definition:\n        source_operator:\n          kind: local_six_quark\n          common_spatial_point: true\n          common_time_slice: true\n          baryon_blocks:\n            - block_id: hadron_n_like\n              order: 1\n              projector: P_plus\n              projector_application: per_baryon_block\n            - block_id: hadron_p_like\n              order: 2\n              projector: P_plus\n              projector_application: per_baryon_block\n        sink_operator:\n          kind: local_six_quark\n          common_spatial_point: true\n          common_time_slice: true\n          baryon_blocks:\n            - block_id: hadron_n_like\n              order: 1\n              projector: P_plus\n              projector_application: per_baryon_block\n            - block_id: hadron_p_like\n              order: 2\n              projector: P_plus\n              projector_application: per_baryon_block\n        contraction_strategy:\n          combined_object: true\n          factorized_product_forbidden: true\n          local_common_sink_point_before_sum: true\n          local_common_source_point: true\n        momentum_projection:\n          total_momentum: [0, 0, 0]\n          sink_spatial_sum: overall_only\n          independent_baryon_sums: false\n        codegen:\n          generator_path: multi_hadron_2pt\n          required_support: nonfactorized_local_six_quark_two_baryon\n          fallback_allowed: false\n\noutput:\n  format: other\n  metadata: true\n\nextras:\n  - save plain text correlator file in run directory\n  - apply P_plus separately on each baryon block\n  - perform one combined six-quark contraction object\n  - use one common sink point before overall spatial sum\n  - require multi_hadron_2pt codegen support without factorization\n\nfreeform_plan: |\n  ",
+        "summary_md": "**Revised plan summary**\n\nThis plan keeps the original physics target intact: a single `multi_hadron_2pt` measurement for the local six-quark operator\n`O = ((u^T Cg5 d) d) ((u^T Cg5 d) u)`,\nconstructed as one genuine two-baryon correlator rather than a product of separate baryon two-point functions. The neutron-like block remains `(u^T Cg5 d)d`, and the proton-like block is corrected to the physically consistent flavor content `uud` for `(u^T Cg5 d)u`.\n\nThe key revision is that the combined source and sink operators are now specified explicitly in the measurement section in a form usable by a `multi_hadron_2pt` contraction generator. Each baryon block is listed in order, and `P_plus = (1 + gamma_4)/2` is required to act on each baryon block individually before the full six-quark contraction is assembled. This prevents the wrong implementation in which either the correlator factorizes into two baryon correlators or the parity projection is applied only at the composite level.\n\nThe locality and momentum projection are also tightened. The plan now states that the six quarks at the source share one common local source point, and the six quarks at the sink share one common local sink point before any spatial summation is performed. Zero total momentum is then enforced by a single overall sink spatial sum only, with independent baryon sums explicitly forbidden, so the observable remains the requested local six-quark correlator.\n\nOn the numerical side, the calculation still uses a single light point-source propagator from `[0,0,0,0]`, reused for all `u` and `d` lines via isospin symmetry, exactly as appropriate for this operator content. The inversion continues to use stout-smeared gauge links with the requested parameters `n_steps=1`, `rho=0.125`, `ndim=4`, together with the ensemble-consistent clover mass and coefficient already present in the original scheme.\n\nFinally, the revised plan now makes executability stricter by requiring that the `multi_hadron_2pt` codegen path support a non-factorized local two-baryon six-quark contraction with per-block projectors; fallback to a simpler correlator template is disallowed. Output remains a plain-text correlator file in the run directory, with metadata enabled so that the source position, smearing choice, projector convention, and operator definition are recorded consistently.",
+        "citations": [
+          "https://arxiv.org/abs/hep-lat/0505022",
+          "https://pdg.lbl.gov/2024/reviews/contents_sports.html"
+        ]
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": []
+      }
+    }
+  },
+  "executor": {
+    "version": 1,
+    "bundle": {
+      "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_1/test_2/executor_v1/main.py",
+      "test_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_1/test_2/executor_v1/submit_test.sh",
+      "full_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_1/test_2/executor_v1/submit_full.sh",
+      "static_analysis_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_1/test_2/executor_v1/static_analysis.json",
+      "critique_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_1/test_2/executor_v1/critique.json",
+      "static_analysis": {
+        "main_errors": [
+          "main.py:51 undefined name: two_pt_result"
+        ],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "The executor output is close to the requested PyQUDA workflow, but it contains a clear runtime failure and one code-generation trust risk that should be reviewed before submission.",
+        "errors": [
+          "`main.py` uses `two_pt_result` after `exec(open(sink_file).read())`, but static analysis confirms `two_pt_result` is undefined; this will raise a runtime `NameError` on rank 0 and prevent output.",
+          "The main script depends on an external generated file `sink_local_two_baryon_six_quark_2pt.py`, but that file is not shown here; if it is absent in the run directory, `exec(open(sink_file).read())` will fail immediately with `FileNotFoundError`, breaking both test and production submissions.",
+          "[static] main.py:51 undefined name: two_pt_result"
+        ],
+        "warnings": [
+          "Contraction code is delegated to `sink_local_two_baryon_six_quark_2pt.py`, so the review cannot verify from the provided text that the observable is truly one non-factorized `multi_hadron_2pt` six-quark object with per-baryon `P_plus` projection rather than a product of two baryon 2pt correlators; this needs human confirmation against the generated sink file.",
+          "Because the sink/contraction code is not embedded in `main.py`, the required `# FROM generate_einsum` watermark cannot be checked in the reviewed text; if the generated sink file lacks the generator watermark, that is a code-generation risk.",
+          "`main.py` is structurally acceptable as a flat PyQUDA production script, but the use of `exec()` on an external Python file reduces readability and auditability for an LQCD review, especially for verifying the per-block projector placement and local common sink-point contraction semantics.",
+          "The shell scripts are mostly clean, but they hardcode the run directory and rely on `~/.cache` for `resource_path`; on batch systems `~/.cache` may be non-persistent or node-local, which is a runtime/performance risk for QUDA autotuning cache reuse rather than a correctness error."
+        ],
+        "notes": "Static analysis only confirmed the undefined `two_pt_result` issue. No additional clear shell-script errors were evident from the provided text."
+      }
+    },
+    "critique": {
+      "summary": "The executor output is close to the requested PyQUDA workflow, but it contains a clear runtime failure and one code-generation trust risk that should be reviewed before submission.",
+      "errors": [
+        "`main.py` uses `two_pt_result` after `exec(open(sink_file).read())`, but static analysis confirms `two_pt_result` is undefined; this will raise a runtime `NameError` on rank 0 and prevent output.",
+        "The main script depends on an external generated file `sink_local_two_baryon_six_quark_2pt.py`, but that file is not shown here; if it is absent in the run directory, `exec(open(sink_file).read())` will fail immediately with `FileNotFoundError`, breaking both test and production submissions.",
+        "[static] main.py:51 undefined name: two_pt_result"
+      ],
+      "warnings": [
+        "Contraction code is delegated to `sink_local_two_baryon_six_quark_2pt.py`, so the review cannot verify from the provided text that the observable is truly one non-factorized `multi_hadron_2pt` six-quark object with per-baryon `P_plus` projection rather than a product of two baryon 2pt correlators; this needs human confirmation against the generated sink file.",
+        "Because the sink/contraction code is not embedded in `main.py`, the required `# FROM generate_einsum` watermark cannot be checked in the reviewed text; if the generated sink file lacks the generator watermark, that is a code-generation risk.",
+        "`main.py` is structurally acceptable as a flat PyQUDA production script, but the use of `exec()` on an external Python file reduces readability and auditability for an LQCD review, especially for verifying the per-block projector placement and local common sink-point contraction semantics.",
+        "The shell scripts are mostly clean, but they hardcode the run directory and rely on `~/.cache` for `resource_path`; on batch systems `~/.cache` may be non-persistent or node-local, which is a runtime/performance risk for QUDA autotuning cache reuse rather than a correctness error."
+      ],
+      "notes": "Static analysis only confirmed the undefined `two_pt_result` issue. No additional clear shell-script errors were evident from the provided text."
+    },
+    "mode": "generate_only",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 1,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_1/test_2/executor_v1/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 115259259",
+      "stderr": "",
+      "job_id": "115259259"
+    },
+    "monitor_status": {
+      "ok": true,
+      "job_id": "115259259",
+      "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_1/test_2/executor_v1/test_115259259.out",
+      "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_1/test_2/executor_v1/test_115259259.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": false,
+      "stdout_excerpt": " at 1.899e+03 us per call\n                     free     =     0.000 secs (  0.003%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.024 secs ( 73.025%)\n        total missing         =     0.009 secs ( 26.975%)\n\n             invertQuda Total time =    21.250 secs\n                     init     =     0.135 secs (  0.635%),\t with     1206 calls at 1.119e+02 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       48 calls at 6.458e-01 us per call\n                  compute     =    18.106 secs ( 85.205%),\t with       62 calls at 2.920e+05 us per call\n                 epilogue     =     0.074 secs (  0.347%),\t with       48 calls at 1.536e+03 us per call\n                     free     =     0.000 secs (  0.001%),\t with      249 calls at 7.871e-01 us per call\n        total accounted       =    18.315 secs ( 86.188%)\n        total missing         =     2.935 secs ( 13.812%)\n\n     invertMultiSrcQuda Total time =     7.965 secs\n                     init     =     0.053 secs (  0.662%),\t with     4732 calls at 1.115e+01 us per call\n                 preamble     =     0.810 secs ( 10.169%),\t with     1493 calls at 5.425e+02 us per call\n                  compute     =     6.965 secs ( 87.444%),\t with    14582 calls at 4.777e+02 us per call\n                 epilogue     =     0.030 secs (  0.382%),\t with      385 calls at 7.905e+01 us per call\n                     free     =     0.000 secs (  0.003%),\t with      497 calls at 5.553e-01 us per call\n                    eigen     =     0.007 secs (  0.086%),\t with     1245 calls at 5.492e+00 us per call\n        total accounted       =     7.865 secs ( 98.746%)\n        total missing         =     0.100 secs (  1.254%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.164 secs\n                     init     =     0.001 secs (  0.677%),\t with        2 calls at 5.545e+02 us per call\n                  compute     =     0.005 secs (  3.315%),\t with        1 calls at 5.429e+03 us per call\n                    comms     =     0.051 secs ( 31.217%),\t with        1 calls at 5.113e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.058 secs ( 35.210%)\n        total missing         =     0.106 secs ( 64.790%)\n\n                endQuda Total time =     0.082 secs\n                     free     =     0.000 secs (  0.024%),\t with       11 calls at 1.818e+00 us per call\n        total accounted       =     0.000 secs (  0.024%)\n        total missing         =     0.082 secs ( 99.976%)\n\n       initQuda-endQuda Total time =    50.685 secs\n\n                   QUDA Total time =    38.320 secs\n                 download     =     0.271 secs (  0.706%),\t with        3 calls at 9.024e+04 us per call\n                   upload     =     0.002 secs (  0.005%),\t with        1 calls at 2.093e+03 us per call\n                     init     =     8.687 secs ( 22.669%),\t with     5975 calls at 1.454e+03 us per call\n                 preamble     =     0.810 secs (  2.114%),\t with     1541 calls at 5.257e+02 us per call\n                  compute     =    25.101 secs ( 65.503%),\t with    14655 calls at 1.713e+03 us per call\n                    comms     =     0.056 secs (  0.146%),\t with        3 calls at 1.864e+04 us per call\n                 epilogue     =     0.104 secs (  0.272%),\t with      433 calls at 2.406e+02 us per call\n                     free     =     0.001 secs (  0.001%),\t with      764 calls at 6.767e-01 us per call\n                    eigen     =     0.007 secs (  0.018%),\t with     1245 calls at 5.534e+00 us per call\n        total accounted       =    35.038 secs ( 91.435%)\n        total missing         =     3.282 secs (  8.565%)\n\nDevice memory used = 3319.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+      "stderr_excerpt": "",
+      "job_state": "COMPLETED",
+      "exit_code": "0:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 115259259 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "115259259",
+        "job_state": "COMPLETED",
+        "exit_code": "0:0",
+        "entries": [
+          {
+            "job_id": "115259259",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0"
+          }
+        ],
+        "raw": {
+          "stdout": "115259259|COMPLETED|0:0\n115259259.batch|COMPLETED|0:0\n115259259.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u tangmen",
+      "returncode": 0,
+      "stderr": "",
+      "user": "tangmen",
+      "job_count": 1,
+      "job_found": false,
+      "submitted_job_id": "115259259",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         115256104 kshdexclu16    interactive    tangmen         R    1:09:42      1 f15r3n17",
+        "stderr": ""
+      },
+      "squeue_jobs": [
+        {
+          "job_id": "115256104",
+          "partition": "kshdexclu16",
+          "name": "interactive",
+          "user": "tangmen",
+          "state": "R",
+          "time": "1:09:42",
+          "nodes": "1",
+          "nodelist_or_reason": "f15r3n17",
+          "reason": "f15r3n17"
+        }
+      ],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_1/test_2/executor_v1/submit_test.sh",
+        "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_1/test_2/executor_v1/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_1/test_2/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 115259259",
+          "stderr": "",
+          "job_id": "115259259"
+        },
+        "monitor_status": {
+          "ok": true,
+          "job_id": "115259259",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_1/test_2/executor_v1/test_115259259.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_1/test_2/executor_v1/test_115259259.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": false,
+          "stdout_excerpt": " at 1.899e+03 us per call\n                     free     =     0.000 secs (  0.003%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.024 secs ( 73.025%)\n        total missing         =     0.009 secs ( 26.975%)\n\n             invertQuda Total time =    21.250 secs\n                     init     =     0.135 secs (  0.635%),\t with     1206 calls at 1.119e+02 us per call\n                 preamble     =     0.000 secs (  0.000%),\t with       48 calls at 6.458e-01 us per call\n                  compute     =    18.106 secs ( 85.205%),\t with       62 calls at 2.920e+05 us per call\n                 epilogue     =     0.074 secs (  0.347%),\t with       48 calls at 1.536e+03 us per call\n                     free     =     0.000 secs (  0.001%),\t with      249 calls at 7.871e-01 us per call\n        total accounted       =    18.315 secs ( 86.188%)\n        total missing         =     2.935 secs ( 13.812%)\n\n     invertMultiSrcQuda Total time =     7.965 secs\n                     init     =     0.053 secs (  0.662%),\t with     4732 calls at 1.115e+01 us per call\n                 preamble     =     0.810 secs ( 10.169%),\t with     1493 calls at 5.425e+02 us per call\n                  compute     =     6.965 secs ( 87.444%),\t with    14582 calls at 4.777e+02 us per call\n                 epilogue     =     0.030 secs (  0.382%),\t with      385 calls at 7.905e+01 us per call\n                     free     =     0.000 secs (  0.003%),\t with      497 calls at 5.553e-01 us per call\n                    eigen     =     0.007 secs (  0.086%),\t with     1245 calls at 5.492e+00 us per call\n        total accounted       =     7.865 secs ( 98.746%)\n        total missing         =     0.100 secs (  1.254%)\n\n   gaugeObservablesQuda Total time =     0.000 secs\n\n         gaugeSmearQuda Total time =     0.164 secs\n                     init     =     0.001 secs (  0.677%),\t with        2 calls at 5.545e+02 us per call\n                  compute     =     0.005 secs (  3.315%),\t with        1 calls at 5.429e+03 us per call\n                    comms     =     0.051 secs ( 31.217%),\t with        1 calls at 5.113e+04 us per call\n                     free     =     0.000 secs (  0.001%),\t with        1 calls at 1.000e+00 us per call\n        total accounted       =     0.058 secs ( 35.210%)\n        total missing         =     0.106 secs ( 64.790%)\n\n                endQuda Total time =     0.082 secs\n                     free     =     0.000 secs (  0.024%),\t with       11 calls at 1.818e+00 us per call\n        total accounted       =     0.000 secs (  0.024%)\n        total missing         =     0.082 secs ( 99.976%)\n\n       initQuda-endQuda Total time =    50.685 secs\n\n                   QUDA Total time =    38.320 secs\n                 download     =     0.271 secs (  0.706%),\t with        3 calls at 9.024e+04 us per call\n                   upload     =     0.002 secs (  0.005%),\t with        1 calls at 2.093e+03 us per call\n                     init     =     8.687 secs ( 22.669%),\t with     5975 calls at 1.454e+03 us per call\n                 preamble     =     0.810 secs (  2.114%),\t with     1541 calls at 5.257e+02 us per call\n                  compute     =    25.101 secs ( 65.503%),\t with    14655 calls at 1.713e+03 us per call\n                    comms     =     0.056 secs (  0.146%),\t with        3 calls at 1.864e+04 us per call\n                 epilogue     =     0.104 secs (  0.272%),\t with      433 calls at 2.406e+02 us per call\n                     free     =     0.001 secs (  0.001%),\t with      764 calls at 6.767e-01 us per call\n                    eigen     =     0.007 secs (  0.018%),\t with     1245 calls at 5.534e+00 us per call\n        total accounted       =    35.038 secs ( 91.435%)\n        total missing         =     3.282 secs (  8.565%)\n\nDevice memory used = 3319.5 MiB\nPinned device memory used = 128.0 MiB\nManaged memory used = 0.0 MiB\nPage-locked host memory used = 124.0 MiB\nTotal host memory used >= 146.6 MiB",
+          "stderr_excerpt": "",
+          "job_state": "COMPLETED",
+          "exit_code": "0:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 115259259 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "115259259",
+            "job_state": "COMPLETED",
+            "exit_code": "0:0",
+            "entries": [
+              {
+                "job_id": "115259259",
+                "job_state": "COMPLETED",
+                "exit_code": "0:0"
+              }
+            ],
+            "raw": {
+              "stdout": "115259259|COMPLETED|0:0\n115259259.batch|COMPLETED|0:0\n115259259.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 1,
+          "job_found": false,
+          "submitted_job_id": "115259259",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)\n         115256104 kshdexclu16    interactive    tangmen         R    1:09:42      1 f15r3n17",
+            "stderr": ""
+          },
+          "squeue_jobs": [
+            {
+              "job_id": "115256104",
+              "partition": "kshdexclu16",
+              "name": "interactive",
+              "user": "tangmen",
+              "state": "R",
+              "time": "1:09:42",
+              "nodes": "1",
+              "nodelist_or_reason": "f15r3n17",
+              "reason": "f15r3n17"
+            }
+          ],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_1/test_2/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_1/test_2/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-06-12T15:29:11.955831",
+  "status": "completed"
+}

@@ -1,0 +1,16 @@
+{
+  "summary": "The executor output has a clear runtime failure and a submission-layout mismatch with the approved 8-rank job; the contraction path also carries trust/verification and structural risks that need human confirmation.",
+  "errors": [
+    "main.py:58 uses undefined name `two_pt_result`; unless `sink_dibaryon_p_lambda_local_2pt.py` defines that exact symbol, the script will fail at runtime. This is confirmed by the static analysis report.",
+    "The test and full submission scripts run `mpirun -n 4` with `#SBATCH -n 4`, while `main.py` hardcodes `grid_size = [1, 1, 2, 4]` whose product is 8. PyQUDA `core.init` requires MPI size to match the grid-size product, so the provided submission flow will fail.",
+    "The original task requires 8 MPI ranks on `grid_size = [1, 1, 2, 4]` (2 nodes × 4 GPUs), but both submission scripts request only 1 node and 4 tasks. This is a direct deviation from the approved runtime target and invalidates the intended execution layout.",
+    "[static] main.py:58 undefined name: two_pt_result"
+  ],
+  "warnings": [
+    "Contraction code is not visible in `main.py`, and the review payload does not show whether `sink_dibaryon_p_lambda_local_2pt.py` begins with `# FROM generate_einsum (multi_hadron_2pt)`. If that watermark is absent, add the warning: Contraction code in main.py is not from the generate_einsum tool — this is a code-generation risk.",
+    "The critical physics requirement is a single `multi_hadron_2pt` object with per-baryon `P_plus` projection, not a product of separate proton and Lambda 2pt correlators. Because the sink file content is not shown, this cannot be verified from the current text and needs manual confirmation.",
+    "Using `exec(open(sink_file).read())` assumes the generated sink file is present in the run directory at job runtime. If packaging/staging misses that file, the job will fail with a file-not-found error.",
+    "The shell scripts contain a large amount of environment and launch setup. That may be normal for the cluster, but relative to the target style they still leave the Python script dependent on external shell-side runtime configuration rather than being more self-describing from the PyQUDA entry point alone."
+  ],
+  "notes": "The main script otherwise reflects several approved choices correctly: point source at `[0,0,0,0]`, separate light/strange propagators, stout-smeared inversion gauge, `resource_path` passed into `core.init`, and plain-text output in the run directory."
+}

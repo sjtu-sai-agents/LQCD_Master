@@ -1,0 +1,12 @@
+{
+  "summary": "Main physics flow is mostly aligned, but the submission/runtime setup does not honor the required 8-rank `[1,1,2,4]` execution for the actual measurement.",
+  "errors": [
+    "The full submission script launches `mpirun -n 4` on `--nodes=1` with 4 GPUs, but the approved runtime requires 8 MPI ranks with `grid_size = [1, 1, 2, 4]` on 2 nodes x 4 GPUs; this is a direct execution-plan violation and the production job will not run with the requested decomposition.",
+    "The main program explicitly supports and selects a 4-rank fallback decomposition (`test_grid_size = [1, 1, 1, 4]`) when `core.getMPISize() == 4`, even though the plan states the runtime grid `[1,1,2,4]` is authoritative for this measurement; this means the code can execute a non-approved measurement layout instead of failing fast."
+  ],
+  "warnings": [
+    "The test submission script also runs with 4 MPI ranks on 1 node, so any test result obtained from it is not representative of the required 8-rank production layout and may miss decomposition-dependent issues.",
+    "The actual multi-hadron contraction lives in external `sink_three_baryon_local9q.py`, which is not shown here, so this review cannot confirm that the contraction is truly one combined `multi_hadron_2pt` object with per-baryon `P_plus` projection rather than a factorized product."
+  ],
+  "notes": "Static analysis reported no syntax-level issues, so the main concerns are workflow/runtime conformance and the unreviewed external sink contraction file."
+}

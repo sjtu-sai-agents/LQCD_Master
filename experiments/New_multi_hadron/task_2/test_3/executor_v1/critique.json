@@ -1,0 +1,14 @@
+{
+  "summary": "Submission flow is not runnable as provided: the launch scripts contradict the required 8-rank geometry, and the Python driver has an unresolved dependency on generated sink-file symbols.",
+  "errors": [
+    "Both submission scripts launch `mpirun -n 4` while `main.py` hardcodes `grid_size = [1, 1, 2, 4]`, whose product is 8. This is a clear runtime failure in PyQUDA initialization and also violates the approved 8-rank / 2-node execution plan.",
+    "Both submission scripts request only 1 node / 4 GPUs (`--nodes=1`, `-n 4`, `--gres=dcu:4`), but the approved runtime is 2 nodes x 4 GPUs with 8 MPI ranks. This is a submission-flow error, not just a performance mismatch.",
+    "Static analysis reports `main.py:49 undefined name: two_pt_result`. Since `main.py` directly reads `corr_local = two_pt_result` without defining it locally, the run will fail unless the external sink file injects exactly that symbol.",
+    "[static] main.py:49 undefined name: two_pt_result"
+  ],
+  "warnings": [
+    "`main.py` depends on `exec(open(\"sink_npn_local_9q_2pt.py\").read())`; if that generated sink file is not present in the run directory, or if it exposes a different output variable name than `two_pt_result`, execution will fail.",
+    "The actual multi-hadron contraction code is not shown here, so the review cannot verify that it is truly one `multi_hadron_2pt` 9-quark object with full cross-block Wick permutations and per-baryon `P_plus` projection, rather than a factorized product approximation."
+  ],
+  "notes": "The stout-smeared gauge usage, point source at `[0,0,0,0]`, plain-text output, and `grid_size` value in `main.py` are consistent with the approved plan; the blocking issues are the launch geometry and the unresolved sink-file interface."
+}

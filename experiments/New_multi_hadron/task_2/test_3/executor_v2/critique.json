@@ -1,0 +1,14 @@
+{
+  "summary": "The Python driver is structurally plausible, but the provided submission scripts are incompatible with the requested 8-rank run geometry and will fail against the hard-coded PyQUDA grid.",
+  "errors": [
+    "The test submission script launches `mpirun -n 4` with `#SBATCH -n 4`, but `main.py` hard-codes `grid_size = [1, 1, 2, 4]` whose product is 8; PyQUDA initialization requires MPI size to match the grid product, so this run will fail.",
+    "The full submission script also launches `mpirun -n 4` with `#SBATCH -n 4`, while `main.py` requires 8 MPI ranks for `grid_size = [1, 1, 2, 4]`; this is a runtime failure, not just a performance mismatch.",
+    "Both submission scripts request only 1 node with 4 GPUs, but the approved runtime requires 8 MPI ranks on `grid_size = [1, 1, 2, 4]` (2 nodes x 4 GPUs). This violates the required execution geometry and is inconsistent with the hard-coded measurement setup."
+  ],
+  "warnings": [
+    "The critical contraction logic is hidden in `sink_npn_local_9q_2pt.py`, which is not shown here, so the review cannot confirm that it is a single `multi_hadron_2pt` object with full 9-quark cross-block Wick permutations and per-baryon `P_plus` projection rather than a factorized product of three baryon correlators.",
+    "Because `sink_npn_local_9q_2pt.py` is not provided, this review also cannot verify whether its contraction code carries the expected `# FROM generate_einsum (multi_hadron_2pt)` watermark or whether the generated sink block matches the approved code-generation path.",
+    "The light-quark mass and clover coefficient are reused directly with stout-smeared inversions; the approved plan explicitly says these values are acceptable only if they are the tuned stout-smeared valence parameters for this ensemble, so production use needs human confirmation."
+  ],
+  "notes": "Static analysis reported no additional script-format errors, but it does not catch the MPI/grid-size mismatch or the missing visibility into the generated sink contraction file."
+}

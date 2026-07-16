@@ -1,0 +1,15 @@
+{
+  "summary": "The executor output has a clear runtime failure in `main.py`, and the submission scripts are inconsistent with the approved 8-rank execution plan.",
+  "errors": [
+    "`main.py` will fail at runtime because `two_pt_result` is undefined when rank 0 tries to save output; the provided static analysis finding is valid and this prevents result writing.",
+    "The test and full submission scripts run `mpirun -n 4` with 4 tasks on 1 node, but the approved plan requires 8 MPI ranks with `grid_size = [1, 1, 2, 4]`; this rank/grid mismatch is an execution error for the intended job configuration and invalidates the requested 2-node × 4-GPU run.",
+    "[static] main.py:63 undefined name: two_pt_result"
+  ],
+  "warnings": [
+    "Contraction code is delegated via `exec(open(sink_file).read())`, but the sink block/contraction text is not shown here, so it cannot be verified that it is a single `multi_hadron_2pt` object with full 9-quark Wick contractions and per-baryon `P_plus` projection rather than factorized baryon products.",
+    "Contraction code in `main.py` is not from the `generate_einsum` tool — this is a code-generation risk.",
+    "The Python script assumes the generated sink file defines `two_pt_result` directly in the global namespace; even aside from the current undefined-name failure, this implicit interface is fragile and needs human confirmation against the actual generated sink file.",
+    "Both submission scripts hardcode substantial environment/setup logic and the wrong MPI launch shape while the Python script already hardcodes the physical computation; this is a structural risk for reproducibility and for keeping the approved runtime configuration synchronized."
+  ],
+  "notes": "No additional clear physics error is provable from the visible text alone because the actual generated multi-hadron contraction file is not provided."
+}

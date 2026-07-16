@@ -1,0 +1,15 @@
+{
+  "summary": "The executor output has a clear runtime failure and one significant code-generation trust risk; the job scripts are otherwise structurally acceptable.",
+  "errors": [
+    "`main.py` will fail at runtime because `two_pt_result` is undefined (`main.py:48` in the provided static analysis).",
+    "`main.py` depends on `sink_dibaryon_local_2pt.py` via `exec(open(sink_file).read())`, but the provided submission flow does not ensure that file is present in the run directory; if it is missing, the job will fail before contraction/output.",
+    "[static] main.py:48 undefined name: two_pt_result"
+  ],
+  "warnings": [
+    "Contraction code in `main.py` is not from the `generate_einsum` tool — this is a code-generation risk.",
+    "The review payload does not include the contents of `sink_dibaryon_local_2pt.py`, so it cannot be confirmed here that the correlator is a genuine single `multi_hadron_2pt` six-quark contraction with per-baryon `P_plus` projection, rather than a factorized product of separate baryon 2pt objects.",
+    "Because the sink-block/contraction logic lives in an external executed file, the physics-critical requirements from the approved plan (single-term neutron block `udd`, single-term proton block `uud`, all exchange contractions included, and one combined multi-hadron object) are not auditable from the provided `main.py` alone and require human verification.",
+    "The output filename in `main.py` is `./dibaryon_local_2pt_cfg_{n_cfg}.txt`, while the approved plan specifies `./dibaryon_local_2pt.txt`; this is a submission/output convention mismatch that may matter for downstream collection scripts."
+  ],
+  "notes": "Static analysis confirms the undefined-name failure in `main.py`. QUDA initialization, MPI launch pattern, point source, stout smearing, and use of `resource_path` are consistent with the stated execution model."
+}

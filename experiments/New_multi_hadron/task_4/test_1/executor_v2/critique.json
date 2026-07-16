@@ -1,0 +1,14 @@
+{
+  "summary": "The driver and job scripts do not match the requested 8-rank / [1,1,2,4] execution target, and the runtime depends on an external sink script whose physics content is not visible here.",
+  "errors": [
+    "The test submission script launches `mpirun -n 4` with `#SBATCH -n 4` on 1 node, but the task explicitly requires 8 MPI ranks with `grid_size = [1, 1, 2, 4]` (2 nodes x 4 GPUs). This is a direct submission-flow mismatch.",
+    "The full submission script also launches `mpirun -n 4` with `#SBATCH -n 4` on 1 node, so production jobs cannot satisfy the required 8-rank `grid_size = [1, 1, 2, 4]` layout."
+  ],
+  "warnings": [
+    "The shell scripts do not pass `resource_path` to `main.py`; the code falls back to `~/.cache` instead of consuming an explicit run-time tune-cache path from the launcher, which is a PyQUDA runtime configuration risk.",
+    "The main program accepts and even documents a 4-rank fallback (`grid_size = [1, 1, 1, 4]`), which conflicts with the fixed original requirement to run this task with 8 ranks and `grid_size = [1, 1, 2, 4]`.",
+    "The actual multi-hadron contraction is hidden behind `exec(open(sink_file).read())` for `sink_three_baryon_local_9q_multihadron_2pt.py`; without reviewing that file, the required non-factorized `multi_hadron_2pt` contraction and per-baryon `P_plus` projection cannot be confirmed.",
+    "The run will fail if `sink_three_baryon_local_9q_multihadron_2pt.py` is not present in the working directory, because the main script hard-depends on that relative-path file at runtime."
+  ],
+  "notes": "Static analysis reported no syntax-level issues, so the findings here are physics/runtime/submission conformance issues rather than parser-detectable errors."
+}

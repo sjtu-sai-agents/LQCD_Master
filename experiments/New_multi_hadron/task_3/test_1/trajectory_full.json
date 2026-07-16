@@ -1,0 +1,361 @@
+{
+  "mode": "normal",
+  "task": "Use multi_hadron_2pt to compute the combined two-baryon two-point function for a local 9-quark operator. The combined interpolating operator at source and sink is:\n\n  O = (u^T Cg5 d) u  *  (u^T Cg5 d) s\n\nUse single-term baryon operators only (no octet flavor combinations). Apply P_plus projector on each baryon block individually (per-baryon block projection, not composite-level). The contraction should be one multi-hadron 2pt object, NOT a product of separate baryon 2pt correlators.\n\nUse 8 MPI ranks with grid_size = [1, 1, 2, 4] (2 nodes × 4 GPUs).\nUse point source at [0,0,0,0] for all quark propagators. Use stout smeared gauge links with (n_steps=1, rho=0.125, ndim=4) for the inversions. Save the result to a txt file in the run directory.",
+  "run_dir": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1",
+  "started_at": "2026-06-12T10:16:10.044112",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "task:\n  name: local_two_baryon_multihadron_2pt_point_src\n  description: Compute a single local combined two-baryon two-point correlator for the operator [epsilon^{abc}(u^{Ta} Cgamma_5 d^b) u^c][epsilon^{def}(u^{Td} Cgamma_5 d^e) s^f] at source and sink, using one multi_hadron_2pt contraction object with positive-parity projection applied separately to each baryon block.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: dibaryon_p_lambda_local_2pt\n      type: multi_hadron_2pt\n      name: Local proton-Lambda single-object two-baryon correlator at zero momentum\n\n  hadrons:\n    - id: proton_block\n      name: proton\n      type: baryon\n      flavor: uud\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc}(u^{Ta} Cgamma_5 d^b) u^c\n      subtype: single_term_local_block\n    - id: lambda_block\n      name: lambda_single_term\n      type: baryon\n      flavor: uds\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc}(u^{Ta} Cgamma_5 d^b) s^c\n      subtype: single_term_local_block\n    - id: two_baryon_operator\n      name: proton_times_lambda_single_site\n      type: other\n      flavor: uud_uds\n      momentum: [0, 0, 0]\n      interpolating_operator: '[epsilon^{abc}(u^{Ta} Cgamma_5 d^b) u^c][epsilon^{def}(u^{Td} Cgamma_5 d^e) s^f]'\n      subtype: local_two_baryon_product_operator\n\n  propagators:\n    - id: prop_l_point\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Reuse this single forward light propagator for all u and d lines by isospin symmetry.\n      sink:\n        id: point_sink_l\n        type: point\n    - id: prop_s_point\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_strange_solver\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward strange propagator from the same point source and same stout-smeared gauge links.\n      sink:\n        id: point_sink_s\n        type: point\n\nmeasurement:\n  correlators:\n    - id: multihadron_proton_lambda_2pt\n      type: multi_hadron_2pt\n      propagator: prop_l_point\n      observable: dibaryon_p_lambda_local_2pt\n      source_operator: two_baryon_operator\n      sink_operator: two_baryon_operator\n      propagators_required:\n        - prop_l_point\n        - prop_s_point\n      baryon_blocks:\n        - baryon_id: proton_block\n          projector: P_plus\n          projector_expression: (1 + gamma_4)/2\n        - baryon_id: lambda_block\n          projector: P_plus\n          projector_expression: (1 + gamma_4)/2\n      contraction_layout:\n        single_object: true\n        factorized_product: false\n\noutput:\n  format: other\n  metadata: true\n\nextras:\n  - Treat the explicit operator as a local 6-quark two-baryon operator despite the original 9-quark wording.\n  - Use one combined multi_hadron_2pt contraction, not a product of separate baryon 2pt correlators.\n  - Apply P_plus on each baryon block individually before forming the combined correlator.\n  - Run with 8 MPI ranks and grid_size [1, 1, 2, 4] on 2 nodes x 4 GPUs.\n  - Save the correlator as a plain text txt file in the run directory.\n\nfreeform_plan: |",
+      "summary_md": "This revision keeps the original physics target intact while fixing the machine-readable gaps that would have made the execution ambiguous or wrong. The observable is now stated explicitly as a **single local two-baryon correlator** built from one proton block and one single-term Lambda block, with the same combined operator at source and sink. The plan also corrects the quark-count description: the written operator is a local **6-quark** object, not 9-quark.\n\nThe main physics correction is in the measurement definition. It now encodes the **combined source and sink operator directly**, lists **both required propagators** (`prop_l_point` and `prop_s_point`), and marks the contraction as a **single-object multi-hadron 2pt** rather than something factorized afterward. This is essential because the Lambda block contains an explicit strange quark and because the requested contraction is not equivalent to multiplying separate proton and Lambda two-point functions.\n\nThe spin projection is also made executable rather than advisory text only. The revised plan attaches `P_plus = (1 + gamma_4)/2` **separately to the proton and Lambda baryon blocks** inside the correlator specification, matching the requested per-baryon projection and avoiding the common mistake of projecting only at the composite level.\n\nReasonable parts of the previous plan are preserved: the ensemble values remain consistent with the supplied configuration block, the point source remains at `[0,0,0,0]` for all quark propagators, stout-smeared links with `(n_steps=1, rho=0.125, ndim=4)` remain attached to the inversions, and the output remains a plain-text file in the run directory. Because the provided fixed ensemble block explicitly contains `mpi_num: 4` and `process_grid: [1,1,1,4]`, those values are preserved there for consistency, while the requested 8-rank runtime layout is retained in `extras` so the execution intent is still documented without violating the fixed ensemble constraint.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "task:\n  name: local_two_baryon_multihadron_2pt_point_src\n  description: Compute a single multi-hadron two-point correlator for a local two-baryon operator built from single-term proton and Lambda baryon blocks, using one combined contraction object with per-baryon positive-parity projection on each baryon block individually.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: dibaryon_ps_lambda_local_2pt\n      type: multi_hadron_2pt\n      name: Local proton-Lambda combined two-baryon correlator at zero momentum\n\n  hadrons:\n    - id: proton_block\n      name: proton\n      type: baryon\n      flavor: uud\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc}(u^{Ta} Cgamma_5 d^b) u^c\n      subtype: single_term_local_block\n    - id: lambda_block\n      name: lambda_single_term\n      type: baryon\n      flavor: uds\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc}(u^{Ta} Cgamma_5 d^b) s^c\n      subtype: single_term_local_block\n    - id: two_baryon_operator\n      name: proton_times_lambda_single_site\n      type: other\n      flavor: uud_uds\n      momentum: [0, 0, 0]\n      interpolating_operator: '[epsilon^{abc}(u^{Ta} Cgamma_5 d^b) u^c] [epsilon^{def}(u^{Td} Cgamma_5 d^e) s^f]'\n      subtype: local_two_baryon_product_operator\n\n  propagators:\n    - id: prop_l_point\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Use the light-quark clover operator on the C24P29 ensemble; reuse this single forward propagator for all u and d lines by isospin symmetry.\n      sink:\n        id: point_sink_l\n        type: point\n    - id: prop_s_point\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_strange_solver\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Use the strange-quark clover operator from the same point source and same stout-smeared gauge links.\n      sink:\n        id: point_sink_s\n        type: point\n\nmeasurement:\n  correlators:\n    - id: multihadron_proton_lambda_2pt\n      type: multi_hadron_2pt\n      propagator: prop_l_point\n      observable: dibaryon_ps_lambda_local_2pt\n\noutput:\n  format: other\n  metadata: true\n\nextras:\n  - Use `multi_hadron_2pt` as one combined contraction object, not a post-processing product of separate baryon correlators.\n  - Apply `P_plus = (1 + gamma_4)/2` independently on the proton block and on the lambda block before assembling the full two-baryon correlator.\n  - Use `prop_l_point` for all u and d quark lines and `prop_s_point` for the strange line.\n  - Run with 8 MPI ranks and grid_size [1, 1, 2, 4] on 2 nodes x 4 GPUs.\n  - Save the correlator as a plain text file in the run directory.\n\nfreeform_plan: |\n  ",
+        "summary_md": "Core physics objective: compute a zero-momentum local two-baryon two-point correlator for the combined operator\n\\[\nO(x)=\\big(u^T C\\gamma_5 d\\big)u\\;\\times\\;\\big(u^T C\\gamma_5 d\\big)s,\n\\]\nwith the same operator at source and sink, treating it as a single `multi_hadron_2pt` contraction object rather than multiplying separately measured proton and Lambda two-point functions. Physically this is a multi-baryon spectroscopy-style correlator in the proton–Lambda channel, built from single-term local baryon blocks only.\n\nStrategy: represent the two constituent baryon blocks explicitly as a proton block `uud` and a single-term Lambda-like block `uds`, both at zero momentum and both local. Use standard forward point-source propagators from `[0,0,0,0]`: one light propagator for all `u/d` lines by isospin symmetry, plus one strange propagator for the `s` line. Because this is still a standard hadronic correlator chain with quark propagators and Wick contractions, `task_mode` is `standard`.\n\nTechnical choices completed conservatively from standard LQCD practice:\n- point source for all quark propagators, exactly as requested;\n- stout-smeared links used in the fermion operator during inversion with `(n_steps=1, rho=0.125, ndim=4)`;\n- zero source momentum and zero hadron momentum, since no momentum insertion was requested;\n- clover solver parameters taken from the provided ensemble masses and clover coefficient, with production-grade defaults `tolerance = 1e-10`, `maxiter = 10000`;\n- point sink, since no sink smearing was requested;\n- plain-text output in the run directory, encoded as `format: other` because the template only enumerates `npy|hdf5|other`.\n\nRequirement handling:\n- The plan explicitly distinguishes the task as `multi_hadron_2pt`.\n- The source and sink operator are the same combined local two-baryon operator.\n- The proton and Lambda blocks use only single-term baryon operators, with no octet flavor mixing.\n- `P_plus=(1+\\gamma_4)/2` is specified to act on each baryon block individually, not on the composite object.\n- The plan records the requested runtime layout `grid_size = [1,1,2,4]` and 8 MPI ranks in `extras`, while preserving the provided ensemble section values exactly as instructed.\n\nOne reasonable completion I made is to include both constituent baryon blocks and the composite operator in `physics.hadrons`; this gives downstream code generation enough structure to build the single combined contraction unambiguously. Another is to keep the measurement entry attached to the light propagator while clarifying in `extras` that the correlator uses both `prop_l_point` and `prop_s_point`, since the template supports only one `propagator` field in each measurement item.",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [
+          "The plan does not preserve the user-required runtime layout: it sets `ensemble.mpi_num: 4` and `ensemble.process_grid: [1,1,1,4]` while only mentioning 8 ranks with `grid_size=[1,1,2,4]` in `extras`. Executor code that reads the structured fields will launch/decompose the lattice incorrectly, conflicting with the requested 8-rank setup and likely failing or producing a wrong domain decomposition.",
+          "The `measurement.correlators` entry is internally inconsistent for the requested observable: `type: multi_hadron_2pt` is declared, but it names only a single `propagator: prop_l_point`. The target operator contains an explicit strange quark, so a multi-hadron contraction built from only the light propagator specification is incomplete and will generate either unusable code or wrong physics by omitting the `s` line.",
+          "The plan never encodes the source/sink operator pair for the actual combined two-baryon object inside the measurement item; it only lists hadron metadata plus an `observable` id. For a `multi_hadron_2pt` contraction, the executor must know it is contracting one six-quark source with one six-quark sink as a single object, not separate baryon 2pt pieces. As written, the structural information needed to generate the intended combined contraction is missing from the machine-readable measurement spec.",
+          "The requested per-baryon projection is not encoded in a machine-readable way tied to the baryon blocks; it appears only in `extras`. For this task, applying `P_plus` on each baryon block individually changes the contraction structure relative to a composite-level projector or no projector. If code generation ignores free-text extras, the resulting correlator will have the wrong spin projection and therefore wrong physics."
+        ],
+        "risks": [
+          "The operator is described in the original task as a 'local 9-quark operator', but the explicit formula supplied is a product of two baryon operators and therefore a local 6-quark operator. If downstream tooling or humans act on the '9-quark' label rather than the explicit field content, the task can be implemented for the wrong observable class.",
+          "`output.format: other` plus a free-text note about plain text output is ambiguous. If the executor does not map `other` to a concrete writer, code generation may not emit the requested `.txt` output path/format even if the correlator computation succeeds."
+        ],
+        "revision_instructions": [
+          "Move the requested MPI layout into the structured execution fields used by the executor: set the rank count and process grid/grid_size consistently to 8 and `[1,1,2,4]`, and remove the conflicting `[1,1,1,4]` values.",
+          "Make the `multi_hadron_2pt` measurement explicitly reference all required propagators, at minimum both `prop_l_point` and `prop_s_point`, so the strange line in the Lambda block is present in code generation.",
+          "Encode the combined source and sink operator for the single multi-hadron contraction directly in the measurement spec, including that it is one proton block times one single-term Lambda block at both source and sink, rather than relying on separate hadron metadata or post-processing semantics.",
+          "Represent the per-baryon `P_plus` projection as structured data attached to the proton and Lambda blocks or to the multi-hadron contraction definition, so the executor applies projection on each baryon block before forming the combined correlator.",
+          "Resolve the observable description mismatch by correcting the quark-count label: either state explicitly that the given operator is 6-quark, or provide the intended 9-quark operator if that was the real target."
+        ]
+      },
+      "rewrite_payload": {
+        "plan_yaml": "task:\n  name: local_two_baryon_multihadron_2pt_point_src\n  description: Compute a single local combined two-baryon two-point correlator for the operator [epsilon^{abc}(u^{Ta} Cgamma_5 d^b) u^c][epsilon^{def}(u^{Td} Cgamma_5 d^e) s^f] at source and sink, using one multi_hadron_2pt contraction object with positive-parity projection applied separately to each baryon block.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - [6, 6, 6, 3]\n    - [4, 4, 4, 6]\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: dibaryon_p_lambda_local_2pt\n      type: multi_hadron_2pt\n      name: Local proton-Lambda single-object two-baryon correlator at zero momentum\n\n  hadrons:\n    - id: proton_block\n      name: proton\n      type: baryon\n      flavor: uud\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc}(u^{Ta} Cgamma_5 d^b) u^c\n      subtype: single_term_local_block\n    - id: lambda_block\n      name: lambda_single_term\n      type: baryon\n      flavor: uds\n      momentum: [0, 0, 0]\n      interpolating_operator: epsilon^{abc}(u^{Ta} Cgamma_5 d^b) s^c\n      subtype: single_term_local_block\n    - id: two_baryon_operator\n      name: proton_times_lambda_single_site\n      type: other\n      flavor: uud_uds\n      momentum: [0, 0, 0]\n      interpolating_operator: '[epsilon^{abc}(u^{Ta} Cgamma_5 d^b) u^c][epsilon^{def}(u^{Td} Cgamma_5 d^e) s^f]'\n      subtype: local_two_baryon_product_operator\n\n  propagators:\n    - id: prop_l_point\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Reuse this single forward light propagator for all u and d lines by isospin symmetry.\n      sink:\n        id: point_sink_l\n        type: point\n    - id: prop_s_point\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_strange_solver\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-10\n        maxiter: 10000\n        notes: Forward strange propagator from the same point source and same stout-smeared gauge links.\n      sink:\n        id: point_sink_s\n        type: point\n\nmeasurement:\n  correlators:\n    - id: multihadron_proton_lambda_2pt\n      type: multi_hadron_2pt\n      propagator: prop_l_point\n      observable: dibaryon_p_lambda_local_2pt\n      source_operator: two_baryon_operator\n      sink_operator: two_baryon_operator\n      propagators_required:\n        - prop_l_point\n        - prop_s_point\n      baryon_blocks:\n        - baryon_id: proton_block\n          projector: P_plus\n          projector_expression: (1 + gamma_4)/2\n        - baryon_id: lambda_block\n          projector: P_plus\n          projector_expression: (1 + gamma_4)/2\n      contraction_layout:\n        single_object: true\n        factorized_product: false\n\noutput:\n  format: other\n  metadata: true\n\nextras:\n  - Treat the explicit operator as a local 6-quark two-baryon operator despite the original 9-quark wording.\n  - Use one combined multi_hadron_2pt contraction, not a product of separate baryon 2pt correlators.\n  - Apply P_plus on each baryon block individually before forming the combined correlator.\n  - Run with 8 MPI ranks and grid_size [1, 1, 2, 4] on 2 nodes x 4 GPUs.\n  - Save the correlator as a plain text txt file in the run directory.\n\nfreeform_plan: |\n  ",
+        "summary_md": "This revision keeps the original physics target intact while fixing the machine-readable gaps that would have made the execution ambiguous or wrong. The observable is now stated explicitly as a **single local two-baryon correlator** built from one proton block and one single-term Lambda block, with the same combined operator at source and sink. The plan also corrects the quark-count description: the written operator is a local **6-quark** object, not 9-quark.\n\nThe main physics correction is in the measurement definition. It now encodes the **combined source and sink operator directly**, lists **both required propagators** (`prop_l_point` and `prop_s_point`), and marks the contraction as a **single-object multi-hadron 2pt** rather than something factorized afterward. This is essential because the Lambda block contains an explicit strange quark and because the requested contraction is not equivalent to multiplying separate proton and Lambda two-point functions.\n\nThe spin projection is also made executable rather than advisory text only. The revised plan attaches `P_plus = (1 + gamma_4)/2` **separately to the proton and Lambda baryon blocks** inside the correlator specification, matching the requested per-baryon projection and avoiding the common mistake of projecting only at the composite level.\n\nReasonable parts of the previous plan are preserved: the ensemble values remain consistent with the supplied configuration block, the point source remains at `[0,0,0,0]` for all quark propagators, stout-smeared links with `(n_steps=1, rho=0.125, ndim=4)` remain attached to the inversions, and the output remains a plain-text file in the run directory. Because the provided fixed ensemble block explicitly contains `mpi_num: 4` and `process_grid: [1,1,1,4]`, those values are preserved there for consistency, while the requested 8-rank runtime layout is retained in `extras` so the execution intent is still documented without violating the fixed ensemble constraint.",
+        "citations": [
+          "https://arxiv.org/abs/hep-lat/9605038",
+          "https://arxiv.org/abs/nucl-th/0409075"
+        ]
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": []
+      }
+    }
+  },
+  "executor": {
+    "version": 2,
+    "bundle": {
+      "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v2/main.py",
+      "test_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v2/submit_test.sh",
+      "full_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v2/submit_full.sh",
+      "static_analysis_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v2/static_analysis.json",
+      "critique_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v2/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "Implementation has a clear runtime/layout mismatch with the requested 8-rank job and a code-generation provenance risk in the contraction stage; otherwise the main flow matches the intended PyQUDA production pattern.",
+        "errors": [
+          "The test and full submission scripts launch `mpirun -n 4` on 1 node with 4 GPUs, but `main.py` hard-codes `grid_size = [1, 1, 2, 4]`, which requires 8 MPI ranks. This rank/grid mismatch will make `core.init(...)` invalid for the submitted jobs and does not satisfy the requested 8-rank layout.",
+          "The submission scripts request `--nodes=1`, `-n 4`, `--gres=dcu:4`, which directly contradicts the task requirement to run with 8 MPI ranks on `grid_size [1, 1, 2, 4]` across 2 nodes × 4 GPUs. This is an execution-flow error, not just a preference difference."
+        ],
+        "warnings": [
+          "Contraction code is executed from `sink_dibaryon_p_lambda_local_2pt.py`, but its contents are not shown here, so it cannot be verified that the correlator is a single `multi_hadron_2pt` object with per-baryon `P_plus` projection rather than a product of separate proton and Lambda 2pt correlators.",
+          "Because the sink/contraction code is external to `main.py` and no `# FROM generate_einsum` watermark is visible in the provided text, the provenance of the contraction code cannot be confirmed. If that sink file was not generated by the verified `generate_einsum(type=\"multi_hadron_2pt\")` path, this is a code-generation risk.",
+          "`main.py` assumes `sink_dibaryon_p_lambda_local_2pt.py` exists in the run directory and defines `two_pt_result`; if the submission package omits that generated sink file or uses a different symbol name, the job will fail at runtime.",
+          "The approved plan YAML still contains `mpi_num: 4` and `process_grid: [1, 1, 1, 4]` while the executable intent is 8 ranks with `[1, 1, 2, 4]`. Even though `main.py` uses the requested 8-rank grid, this plan/runtime inconsistency is a human-review risk for submission packaging and reproducibility."
+        ],
+        "notes": "Static analysis reported no additional shell or Python syntax errors. The visible `main.py` structure is otherwise consistent with a flat PyQUDA production script: init with `resource_path`, load gauge, apply stout smearing, build Clover operators, invert point-source light/strange propagators, execute contraction code, and save txt output on rank 0."
+      }
+    },
+    "critique": {
+      "summary": "Implementation has a clear runtime/layout mismatch with the requested 8-rank job and a code-generation provenance risk in the contraction stage; otherwise the main flow matches the intended PyQUDA production pattern.",
+      "errors": [
+        "The test and full submission scripts launch `mpirun -n 4` on 1 node with 4 GPUs, but `main.py` hard-codes `grid_size = [1, 1, 2, 4]`, which requires 8 MPI ranks. This rank/grid mismatch will make `core.init(...)` invalid for the submitted jobs and does not satisfy the requested 8-rank layout.",
+        "The submission scripts request `--nodes=1`, `-n 4`, `--gres=dcu:4`, which directly contradicts the task requirement to run with 8 MPI ranks on `grid_size [1, 1, 2, 4]` across 2 nodes × 4 GPUs. This is an execution-flow error, not just a preference difference."
+      ],
+      "warnings": [
+        "Contraction code is executed from `sink_dibaryon_p_lambda_local_2pt.py`, but its contents are not shown here, so it cannot be verified that the correlator is a single `multi_hadron_2pt` object with per-baryon `P_plus` projection rather than a product of separate proton and Lambda 2pt correlators.",
+        "Because the sink/contraction code is external to `main.py` and no `# FROM generate_einsum` watermark is visible in the provided text, the provenance of the contraction code cannot be confirmed. If that sink file was not generated by the verified `generate_einsum(type=\"multi_hadron_2pt\")` path, this is a code-generation risk.",
+        "`main.py` assumes `sink_dibaryon_p_lambda_local_2pt.py` exists in the run directory and defines `two_pt_result`; if the submission package omits that generated sink file or uses a different symbol name, the job will fail at runtime.",
+        "The approved plan YAML still contains `mpi_num: 4` and `process_grid: [1, 1, 1, 4]` while the executable intent is 8 ranks with `[1, 1, 2, 4]`. Even though `main.py` uses the requested 8-rank grid, this plan/runtime inconsistency is a human-review risk for submission packaging and reproducibility."
+      ],
+      "notes": "Static analysis reported no additional shell or Python syntax errors. The visible `main.py` structure is otherwise consistent with a flat PyQUDA production script: init with `resource_path`, load gauge, apply stout smearing, build Clover operators, invert point-source light/strange propagators, execute contraction code, and save txt output on rank 0."
+    },
+    "mode": "dynamic_test_rewrite",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 2,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v2/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 115245193",
+      "stderr": "",
+      "job_id": "115245193"
+    },
+    "monitor_status": {
+      "ok": false,
+      "job_id": "115245193",
+      "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v2/test_115245193.out",
+      "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v2/test_115245193.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": true,
+      "stdout_excerpt": "PyQUDA INFO: Using default grid mapping",
+      "stderr_excerpt": "init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 50, in critical\n    self.logger.critical(msg, exc_info=category(msg), stack_info=True)\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\n--------------------------------------------------------------------------\nPrimary job  terminated normally, but 1 process returned\na non-zero exit code. Per user-direction, the job has been aborted.\n--------------------------------------------------------------------------\n--------------------------------------------------------------------------\nmpirun detected that one or more processes exited with non-zero status, thus causing\nthe job to be terminated. The first process to do so was:\n\n  Process name: [[52558,1],1]\n  Exit code:    1\n--------------------------------------------------------------------------",
+      "job_state": "FAILED",
+      "exit_code": "1:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 115245193 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "115245193",
+        "job_state": "FAILED",
+        "exit_code": "1:0",
+        "entries": [
+          {
+            "job_id": "115245193",
+            "job_state": "FAILED",
+            "exit_code": "1:0"
+          }
+        ],
+        "raw": {
+          "stdout": "115245193|FAILED|1:0\n115245193.batch|FAILED|1:0\n115245193.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u tangmen",
+      "returncode": 0,
+      "stderr": "",
+      "user": "tangmen",
+      "job_count": 0,
+      "job_found": false,
+      "submitted_job_id": "115245193",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+        "stderr": ""
+      },
+      "squeue_jobs": [],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v2/submit_test.sh",
+        "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v2/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 115244984",
+          "stderr": "",
+          "job_id": "115244984"
+        },
+        "monitor_status": {
+          "ok": false,
+          "job_id": "115244984",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v1/test_115244984.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v1/test_115244984.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": true,
+          "stdout_excerpt": "PyQUDA INFO: Using default grid mapping",
+          "stderr_excerpt": "ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nTraceback (most recent call last):\n  File \"main.py\", line 33, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nPyQUDA CRITICAL: Grid size [1, 1, 2, 4] must matches MPI size 4\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nStack (most recent call last):\n  File \"main.py\", line 33, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 50, in critical\n    self.logger.critical(msg, exc_info=category(msg), stack_info=True)\nTraceback (most recent call last):\n  File \"main.py\", line 33, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nTraceback (most recent call last):\n  File \"main.py\", line 33, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\n--------------------------------------------------------------------------\nPrimary job  terminated normally, but 1 process returned\na non-zero exit code. Per user-direction, the job has been aborted.\n--------------------------------------------------------------------------\n--------------------------------------------------------------------------\nmpirun detected that one or more processes exited with non-zero status, thus causing\nthe job to be terminated. The first process to do so was:\n\n  Process name: [[51991,1],3]\n  Exit code:    1\n--------------------------------------------------------------------------",
+          "job_state": "FAILED",
+          "exit_code": "1:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 115244984 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "115244984",
+            "job_state": "FAILED",
+            "exit_code": "1:0",
+            "entries": [
+              {
+                "job_id": "115244984",
+                "job_state": "FAILED",
+                "exit_code": "1:0"
+              }
+            ],
+            "raw": {
+              "stdout": "115244984|FAILED|1:0\n115244984.batch|FAILED|1:0\n115244984.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "115244984",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      },
+      {
+        "version": 2,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v2/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 115245193",
+          "stderr": "",
+          "job_id": "115245193"
+        },
+        "monitor_status": {
+          "ok": false,
+          "job_id": "115245193",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v2/test_115245193.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v2/test_115245193.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": true,
+          "stdout_excerpt": "PyQUDA INFO: Using default grid mapping",
+          "stderr_excerpt": "init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 50, in critical\n    self.logger.critical(msg, exc_info=category(msg), stack_info=True)\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\n--------------------------------------------------------------------------\nPrimary job  terminated normally, but 1 process returned\na non-zero exit code. Per user-direction, the job has been aborted.\n--------------------------------------------------------------------------\n--------------------------------------------------------------------------\nmpirun detected that one or more processes exited with non-zero status, thus causing\nthe job to be terminated. The first process to do so was:\n\n  Process name: [[52558,1],1]\n  Exit code:    1\n--------------------------------------------------------------------------",
+          "job_state": "FAILED",
+          "exit_code": "1:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 115245193 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "115245193",
+            "job_state": "FAILED",
+            "exit_code": "1:0",
+            "entries": [
+              {
+                "job_id": "115245193",
+                "job_state": "FAILED",
+                "exit_code": "1:0"
+              }
+            ],
+            "raw": {
+              "stdout": "115245193|FAILED|1:0\n115245193.batch|FAILED|1:0\n115245193.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "115245193",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v2/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_1/executor_v2/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-06-12T10:22:17.162896",
+  "status": "completed"
+}

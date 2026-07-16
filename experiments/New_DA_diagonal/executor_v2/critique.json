@@ -1,0 +1,13 @@
+{
+  "summary": "Implementation is close to the requested workflow, but the nonlocal contraction in main.py is not generated from the verified einsum tool and the inserted gamma structure appears inconsistent with the requested meson 2pt operator definition, so the physics result is not trustworthy as written.",
+  "errors": [
+    "Contraction code in main.py is not from the generate_einsum tool — this is a code-generation risk.",
+    "The nonlocal correlator contraction is hand-written with four gamma insertions (`Gamma_snk`, `Gamma_src_bar`, `Gamma_snk_bar`, `Gamma_src`) instead of a verified meson-2pt contraction pattern. This does not match the approved requirement to use the generated nonlocal meson 2pt Hermitian-conjugate structure and is a likely physics-implementation error."
+  ],
+  "warnings": [
+    "The script performs `core.gatherLattice(...)` inside the `with gauge_raw.use() as dirac_shift:` covDev context. PyQUDA guidance warns that MPI gather inside an active QUDA gauge context can deadlock and should be moved outside the use() block.",
+    "The comment block claims `# FROM generate_einsum (meson_2pt)`, but no actual generated einsum code is present; only an ad hoc hand-written contraction follows. This makes the provenance of the contraction especially unclear.",
+    "The implementation uses `io.readChromaQIOGauge(...)` on a `.scidac` Coulomb-gauge-fixed file. This may be fine on this installation, but it depends on format compatibility and should be confirmed against the actual file format / reader expectations."
+  ],
+  "notes": "Static analysis reported no additional script-level errors in main.py or the submission scripts."
+}

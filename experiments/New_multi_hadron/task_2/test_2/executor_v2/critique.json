@@ -1,0 +1,15 @@
+{
+  "summary": "Main physics/runtime setup is mostly aligned, but the submission flow clearly violates the approved 8-rank execution requirement and the contraction source cannot be trusted from the provided text alone.",
+  "errors": [
+    "The test submission script runs `mpirun -n 4` with `#SBATCH -n 4`, but the approved task requires 8 MPI ranks with `grid_size = [1, 1, 2, 4]`; this is a direct execution mismatch and will fail or misconfigure `core.init(grid_size, latt_size, ...)` because the MPI size must equal the product of the grid dimensions.",
+    "The full submission script also runs `mpirun -n 4` with `#SBATCH -n 4` while `main.py` hard-codes `grid_size = [1, 1, 2, 4]` for 8 ranks; this is a clear submission-flow error against the original task and approved plan.",
+    "The requested 2-node × 4-GPU layout is not implemented: both submit scripts request `--nodes=1` and 4 GPUs total, which contradicts the approved `8`-rank / `[1,1,2,4]` execution scheme.",
+    "The critical contraction logic is delegated to `exec(open(sink_file).read())`, but the provided review text does not include `sink_local_9q_npn_two_point_function.py`; therefore there is no evidence that the result is actually one combined `multi_hadron_2pt` contraction rather than a product of separate baryon correlators, which is a core requirement of the task."
+  ],
+  "warnings": [
+    "Contraction code provenance cannot be verified from the provided text. If the sink/contraction code loaded by `main.py` is not watermarked with `# FROM generate_einsum (multi_hadron_2pt)`, treat it as a code-generation risk.",
+    "The rank-0 save path assumes `two_pt_root` is valid whenever rank 0 enters the write block. If the sink file leaves `two_pt_result`, `C_t`, and `corr` all unset or `None`, `np.asarray(two_pt_root, ...)` will crash; this depends entirely on the unseen sink file.",
+    "Using `exec(open(sink_file).read())` means substantial computation logic is hidden outside `main.py`; for this workflow that is acceptable only if the sink file is strictly the generated multi-hadron contraction block, but it makes manual review of per-baryon `P_plus` application and single-object 9-quark contraction impossible from the current text alone."
+  ],
+  "notes": "Static analysis found no syntax-level issues, so the main actionable problems are the clear 4-rank vs 8-rank submission mismatch and the inability to verify the unseen sink block against the multi-hadron physics requirement."
+}

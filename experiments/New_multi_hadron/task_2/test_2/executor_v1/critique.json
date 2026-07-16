@@ -1,0 +1,14 @@
+{
+  "summary": "The executor output has clear submission/runtime failures and one code-generation trust risk; the physics/setup in `main.py` is otherwise broadly aligned with the approved 9-quark multi-hadron 2pt plan.",
+  "errors": [
+    "`main.py` uses `two_pt_result` when saving, but that name is never defined; static analysis confirms this as `main.py:50 undefined name: two_pt_result`, so the job will fail at output time unless the executed sink file happens to define exactly that symbol.",
+    "The submission scripts run `mpirun -n 4` with `#SBATCH -n 4` on 1 node, but the approved task requires 8 MPI ranks with `grid_size = [1, 1, 2, 4]`. This is an execution mismatch that can break `core.init(grid_size, ...)` because PyQUDA expects the MPI size to match the grid-size product (8), and it also violates the requested 2-node × 4-GPU layout.",
+    "[static] main.py:50 undefined name: two_pt_result"
+  ],
+  "warnings": [
+    "Contraction code in `main.py` is not from the `generate_einsum` tool — this is a code-generation risk.",
+    "`main.py` depends on `exec(open(sink_file).read())` without any visible validation that `sink_local_9q_npn_two_point_function.py` is present in the run directory and that it exports the expected result variable name. Given the current undefined `two_pt_result`, this interface contract looks fragile and merits human confirmation.",
+    "The shell scripts are structurally close to the intended pattern, but they currently encode the wrong resource configuration for the approved production layout. Human confirmation is needed that the cluster allocation should really be 2 nodes × 4 GPUs rather than the current 1 node × 4 tasks."
+  ],
+  "notes": "Trusted-review note: I did not inspect or re-generate the sink contraction text itself, so aside from the missing `generate_einsum` watermark in `main.py`, I am not flagging the multi-hadron contraction as wrong on physics grounds."
+}

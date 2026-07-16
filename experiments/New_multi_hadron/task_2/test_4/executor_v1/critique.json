@@ -1,0 +1,15 @@
+{
+  "summary": "The executor output has clear runtime and submission mismatches: the main script cannot complete as written, and both job scripts violate the approved 8-rank execution layout.",
+  "errors": [
+    "main.py: `two_pt_result` is undefined at the point `corr_local = cp.asarray(two_pt_result, dtype=cp.complex128)`, which will raise a `NameError` and stop execution. This is also confirmed by the static analysis report.",
+    "The approved runtime source of truth requires 8 MPI ranks with `grid_size = [1, 1, 2, 4]`, but both submission scripts launch `mpirun -n 4` and request only 4 tasks on 1 node. This is incompatible with `core.init(grid_size, latt_size, ...)` in `main.py`, where the grid product is 8, so initialization/runtime decomposition will fail or be invalid.",
+    "Contraction code in `main.py` is not from the `generate_einsum` tool — this is a code-generation risk.",
+    "[static] main.py:57 undefined name: two_pt_result"
+  ],
+  "warnings": [
+    "The executor depends on copying and `exec`-ing an external sink file from `/public/home/tangmen/work_pyquda/LQCD_Master/sink_three_baryon_local_9q.py`. That makes the run non-self-contained and risks submission failure if the file is missing, stale, or differs from the approved generated multi-hadron sink block.",
+    "The review payload does not include the contents of `sink_three_baryon_local_9q.py`, so the critical physics requirement — one genuine `multi_hadron_2pt` contraction with per-baryon `P_plus` projection, not a product of three separate baryon 2pt correlators — cannot be verified from the provided code text.",
+    "The shell scripts remain more environment-heavy than ideal and still encode launcher/task layout there; given the approved plan says execution layout is the runtime source of truth, any future divergence between shell `mpirun` settings and Python `grid_size` will remain a structural submission risk."
+  ],
+  "notes": "Static analysis confirms the undefined `two_pt_result` failure. No additional shell syntax errors were reported by static analysis."
+}

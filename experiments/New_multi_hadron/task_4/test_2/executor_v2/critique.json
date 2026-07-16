@@ -1,0 +1,15 @@
+{
+  "summary": "Clear execution blockers remain: the current output will fail at runtime and the submission layout does not match the approved 8-rank execution requirement.",
+  "errors": [
+    "`main.py` references `two_pt_result` but never defines it; the job will fail at rank-0 output with `NameError` (matches static analysis: `main.py:56 undefined name: two_pt_result`).",
+    "The test and full submission scripts launch `mpirun -n 4` with 1 node / 4 GPUs, but the approved task requires 8 MPI ranks with `grid_size = [1, 1, 2, 4]` on 2 nodes × 4 GPUs. As written, the runtime layout is inconsistent with the requested decomposition and cannot satisfy the approved execution plan.",
+    "[static] main.py:56 undefined name: two_pt_result"
+  ],
+  "warnings": [
+    "Contraction code in `main.py` is not from the `generate_einsum` tool — this is a code-generation risk.",
+    "`main.py` depends on `exec(open(\"sink_three_baryon_local_9q_corr.py\").read())` with no visible guarantee in the reviewed text that this file exists in the run directory or that it defines `two_pt_result`; this is a submission-flow risk.",
+    "The reviewed text does not show the contents of `sink_three_baryon_local_9q_corr.py`, so the critical physics requirement — one non-factorized `multi_hadron_2pt` contraction object with per-baryon `P_plus` projection for the literal `udd`, `uud`, and `(u^T Cg5 d)s` blocks — cannot be confirmed from the provided code alone.",
+    "The shell scripts are structurally minimal, but they hardcode a 4-rank launch that conflicts with Python `grid_size = [1, 1, 2, 4]`; this mismatch is exactly the kind of shell/Python split that risks batch failure on PyQUDA jobs."
+  ],
+  "notes": "The visible Python setup otherwise follows the expected flat PyQUDA batch-script style reasonably well: hard-coded parameters, `resource_path` passed into `core.init`, stout-smeared gauge used for inversions, point source at `[0,0,0,0]`, and txt output on rank 0. The decisive blockers are the undefined correlator result and the 4-rank vs required 8-rank submission mismatch."
+}

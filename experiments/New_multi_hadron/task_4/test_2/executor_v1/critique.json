@@ -1,0 +1,15 @@
+{
+  "summary": "Executor output has a clear runtime failure and a submission-layout mismatch with the approved 8-rank execution target; the contraction path also carries code-generation trust risks unless the generated sink file is verified.",
+  "errors": [
+    "main.py uses `two_pt` at save time, but `two_pt` is never defined in the visible script (`main.py:56 undefined name: two_pt` from static analysis), so the job will fail at runtime before writing output.",
+    "The test and full submission scripts launch `mpirun -n 4` with `#SBATCH --nodes=1`, `-n 4`, while the approved task requires 8 MPI ranks with `grid_size = [1, 1, 2, 4]`; this is an execution-flow mismatch that will not realize the requested 8-rank decomposition and may fail or behave inconsistently with the hard-coded `core.init(grid_size=[1,1,2,4], ...)`.",
+    "[static] main.py:56 undefined name: two_pt"
+  ],
+  "warnings": [
+    "Contraction code in `main.py` is not from the generate_einsum tool — this is a code-generation risk.",
+    "The critical multi-hadron contraction is hidden behind `exec(open(sink_file).read())`, but the provided review payload does not include `sink_three_baryon_local_9q_corr.py`; without checking that file, it is not possible to confirm that the result is a single non-factorized `multi_hadron_2pt` object with per-baryon `P_plus` projection rather than a product of separate baryon correlators.",
+    "The approved plan keeps conflicting MPI metadata: `ensemble.process_grid = [1,1,1,4]` / `mpi_num = 4` versus measurement execution `mpi_ranks = 8` / `grid_size = [1,1,2,4]`. The current `main.py` follows the 8-rank setting, but the submission scripts follow the 4-rank setting, so human confirmation is needed on which runtime layout is authoritative.",
+    "Using `exec(open(sink_file).read())` assumes the generated sink file exists in the run directory and defines the expected symbol names such as `two_pt`; this is fragile submission coupling and is the likely source of the current undefined-name failure."
+  ],
+  "notes": "Static analysis confirms the `two_pt` undefined-name error. No other shell syntax errors were reported, but the shell/runtime configuration still deviates from the approved execution target."
+}

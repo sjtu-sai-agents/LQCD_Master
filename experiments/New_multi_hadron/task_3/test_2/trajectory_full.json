@@ -1,0 +1,358 @@
+{
+  "mode": "normal",
+  "task": "Use multi_hadron_2pt to compute the combined two-baryon two-point function for a local 9-quark operator. The combined interpolating operator at source and sink is:\n\n  O = (u^T Cg5 d) u  *  (u^T Cg5 d) s\n\nUse single-term baryon operators only (no octet flavor combinations). Apply P_plus projector on each baryon block individually (per-baryon block projection, not composite-level). The contraction should be one multi-hadron 2pt object, NOT a product of separate baryon 2pt correlators.\n\nUse 8 MPI ranks with grid_size = [1, 1, 2, 4] (2 nodes × 4 GPUs).\nUse point source at [0,0,0,0] for all quark propagators. Use stout smeared gauge links with (n_steps=1, rho=0.125, ndim=4) for the inversions. Save the result to a txt file in the run directory.",
+  "run_dir": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2",
+  "started_at": "2026-06-12T19:13:55.144469",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "",
+      "summary_md": "",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {},
+      "critique_payload": {
+        "issues": [
+          "The requested source operator is described as a 'local 9-quark operator', but the explicit operator `O = (u^T Cg5 d) u * (u^T Cg5 d) s` contains 6 quark fields and represents a two-baryon local operator (`p × Λ`-like single-term blocks), not a 9-quark operator. If the plan follows the literal '9-quark' wording, the generated contractions and propagator requirements will target the wrong physics object.",
+          "The plan must generate a single `multi_hadron_2pt` contraction with two baryon blocks and per-baryon `P_plus` projectors. If it instead reuses separate proton and Lambda 2pt templates and multiplies them, it misses cross-contractions between identical quarks across the two baryon blocks and produces wrong physics for a genuine local multi-hadron operator.",
+          "Per-baryon projection is a hard requirement here. Applying one projector only after forming the full two-baryon correlator, or projecting only one block, changes the spin structure and gives the wrong correlator relative to the stated observable.",
+          "The operator uses both light and strange quarks, so the measurement requires distinct forward propagators `prop_l` and `prop_s` from the same point source. Any plan that assumes a single light propagator reused for all six quark lines, or that invokes `prop_u = prop_d = prop_s`, gives incorrect contractions and wrong physics.",
+          "The inversion setup must use stout-smeared gauge links for source construction/inversions as requested. If the plan computes propagators on unsmeared links while only smearing for measurement, the resulting correlator does not match the specified operator/inversion definition.",
+          "`multi_hadron_2pt` for a local two-baryon operator is the correct object only if the executor is given the full combined operator content. A plan that encodes the observable as two independent baryon operators without an explicit combined contraction target is under-specified and can lead the code generator to emit unsupported or incorrect einsum/code paths."
+        ],
+        "risks": [
+          "Because the original task mixes 'local 9-quark operator' language with a 6-quark explicit operator, there is a substantial risk that the executor or downstream codegen selects the wrong contraction class entirely.",
+          "Multi-hadron local contractions with repeated `u` and `d` flavors are sensitive to antisymmetrization and exchange topology handling; any fallback to factorized baryon-2pt logic will silently produce plausible-looking but incorrect output.",
+          "If the save step is specified only as 'txt file' without fixing a rank-0 write path/format for the single combined correlator, MPI execution on 8 ranks can produce clobbered or duplicated output even if the measurement itself succeeds."
+        ],
+        "revision_instructions": [
+          "Resolve the physics target unambiguously: either correct '9-quark' to 'local 6-quark/two-baryon operator' or provide the actual 9-quark operator. The contraction class must match the explicit operator, not the descriptive label.",
+          "Specify explicitly that the executor must call the single `multi_hadron_2pt` path for the combined operator with two baryon blocks (`uud` and `uds`) and must not factorize the result into `baryon_2pt(proton) * baryon_2pt(Lambda)` or any equivalent product.",
+          "State the spin structure in executor-facing form: apply `P_plus = (1+gamma4)/2` separately to each baryon block before forming the combined correlator, not once at composite level.",
+          "Require two forward propagators from the common point source `[0,0,0,0]`: one light propagator for all `u/d` lines and one strange propagator for the `s` line; do not permit flavor-degeneracy shortcuts involving `s`.",
+          "Pin the gauge treatment to the inversion stage: perform `stoutSmear(n_step=1, rho=0.125, n_dim=4)` on the gauge field before building the Dirac operator used for both `prop_l` and `prop_s` inversions.",
+          "Define rank-safe output behavior for the single correlator, e.g. write one txt file from rank 0 in the run directory after MPI reduction/gather of the combined `multi_hadron_2pt` result."
+        ]
+      },
+      "rewrite_payload": {},
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": []
+      }
+    }
+  },
+  "executor": {
+    "version": 2,
+    "bundle": {
+      "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v2/main.py",
+      "test_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v2/submit_test.sh",
+      "full_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v2/submit_full.sh",
+      "static_analysis_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v2/static_analysis.json",
+      "critique_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v2/critique.json",
+      "static_analysis": {
+        "main_errors": [
+          "main.py:59 undefined name: two_pt_result"
+        ],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "Current executor output has a clear runtime failure and a clear submission mismatch with the approved 8-rank setup; the contraction path also carries a code-generation trust risk unless the sink file is verified as tool-generated.",
+        "errors": [
+          "`main.py` will fail at runtime because `two_pt_result` is undefined at save time (`main.py:59` per static analysis).",
+          "The submission scripts run `mpirun -n 4` with SLURM requesting 4 tasks, but the approved task and `main.py` require 8 MPI ranks with `grid_size = [1, 1, 2, 4]`; this rank/grid mismatch is a clear execution error.",
+          "Both test and full submission scripts use 1 node with 4 GPUs instead of the approved 2 nodes × 4 GPUs / 8 ranks, so the requested production layout is not being executed.",
+          "[static] main.py:59 undefined name: two_pt_result"
+        ],
+        "warnings": [
+          "Contraction code trust risk: `main.py` delegates the actual multi-hadron contraction via `exec(open(sink_file).read())`, but the provided review text does not show whether `sink_uud_uuds_local_9q_2pt.py` begins with `# FROM generate_einsum (multi_hadron_2pt)`. If it does not, this is a code-generation risk.",
+          "The sink file is loaded by relative path only. This is acceptable if the run directory is prepared exactly as expected, but it is a submission-flow risk because missing or misplaced `sink_uud_uuds_local_9q_2pt.py` will cause immediate failure.",
+          "`main.py` itself does not visibly show that the correlator is a single `multi_hadron_2pt` object with per-baryon `P_plus` projection rather than a product of separate baryon 2pt correlators; that physics requirement depends entirely on the unseen sink file and should be human-checked."
+        ],
+        "notes": "Static analysis confirms the undefined-name failure in `main.py`. No additional shell syntax errors were reported, but the MPI/job-resource configuration still clearly deviates from the original task."
+      }
+    },
+    "critique": {
+      "summary": "Current executor output has a clear runtime failure and a clear submission mismatch with the approved 8-rank setup; the contraction path also carries a code-generation trust risk unless the sink file is verified as tool-generated.",
+      "errors": [
+        "`main.py` will fail at runtime because `two_pt_result` is undefined at save time (`main.py:59` per static analysis).",
+        "The submission scripts run `mpirun -n 4` with SLURM requesting 4 tasks, but the approved task and `main.py` require 8 MPI ranks with `grid_size = [1, 1, 2, 4]`; this rank/grid mismatch is a clear execution error.",
+        "Both test and full submission scripts use 1 node with 4 GPUs instead of the approved 2 nodes × 4 GPUs / 8 ranks, so the requested production layout is not being executed.",
+        "[static] main.py:59 undefined name: two_pt_result"
+      ],
+      "warnings": [
+        "Contraction code trust risk: `main.py` delegates the actual multi-hadron contraction via `exec(open(sink_file).read())`, but the provided review text does not show whether `sink_uud_uuds_local_9q_2pt.py` begins with `# FROM generate_einsum (multi_hadron_2pt)`. If it does not, this is a code-generation risk.",
+        "The sink file is loaded by relative path only. This is acceptable if the run directory is prepared exactly as expected, but it is a submission-flow risk because missing or misplaced `sink_uud_uuds_local_9q_2pt.py` will cause immediate failure.",
+        "`main.py` itself does not visibly show that the correlator is a single `multi_hadron_2pt` object with per-baryon `P_plus` projection rather than a product of separate baryon 2pt correlators; that physics requirement depends entirely on the unseen sink file and should be human-checked."
+      ],
+      "notes": "Static analysis confirms the undefined-name failure in `main.py`. No additional shell syntax errors were reported, but the MPI/job-resource configuration still clearly deviates from the original task."
+    },
+    "mode": "dynamic_test_rewrite",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 2,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v2/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 115270781",
+      "stderr": "",
+      "job_id": "115270781"
+    },
+    "monitor_status": {
+      "ok": false,
+      "job_id": "115270781",
+      "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v2/test_115270781.out",
+      "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v2/test_115270781.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": true,
+      "stdout_excerpt": "PyQUDA INFO: Using default grid mapping",
+      "stderr_excerpt": "ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nPyQUDA CRITICAL: Grid size [1, 1, 2, 4] must matches MPI size 4\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nStack (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 50, in critical\n    self.logger.critical(msg, exc_info=category(msg), stack_info=True)\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\n--------------------------------------------------------------------------\nPrimary job  terminated normally, but 1 process returned\na non-zero exit code. Per user-direction, the job has been aborted.\n--------------------------------------------------------------------------\n--------------------------------------------------------------------------\nmpirun detected that one or more processes exited with non-zero status, thus causing\nthe job to be terminated. The first process to do so was:\n\n  Process name: [[57429,1],3]\n  Exit code:    1\n--------------------------------------------------------------------------",
+      "job_state": "FAILED",
+      "exit_code": "1:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 115270781 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "115270781",
+        "job_state": "FAILED",
+        "exit_code": "1:0",
+        "entries": [
+          {
+            "job_id": "115270781",
+            "job_state": "FAILED",
+            "exit_code": "1:0"
+          }
+        ],
+        "raw": {
+          "stdout": "115270781|FAILED|1:0\n115270781.batch|FAILED|1:0\n115270781.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u tangmen",
+      "returncode": 0,
+      "stderr": "",
+      "user": "tangmen",
+      "job_count": 0,
+      "job_found": false,
+      "submitted_job_id": "115270781",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+        "stderr": ""
+      },
+      "squeue_jobs": [],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v2/submit_test.sh",
+        "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v2/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 115270689",
+          "stderr": "",
+          "job_id": "115270689"
+        },
+        "monitor_status": {
+          "ok": false,
+          "job_id": "115270689",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v1/test_115270689.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v1/test_115270689.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": true,
+          "stdout_excerpt": "PyQUDA INFO: Using default grid mapping",
+          "stderr_excerpt": "ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nTraceback (most recent call last):\n  File \"main.py\", line 33, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nTraceback (most recent call last):\n  File \"main.py\", line 33, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nPyQUDA CRITICAL: Grid size [1, 1, 2, 4] must matches MPI size 4\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nStack (most recent call last):\n  File \"main.py\", line 33, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 50, in critical\n    self.logger.critical(msg, exc_info=category(msg), stack_info=True)\nTraceback (most recent call last):\n  File \"main.py\", line 33, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\n--------------------------------------------------------------------------\nPrimary job  terminated normally, but 1 process returned\na non-zero exit code. Per user-direction, the job has been aborted.\n--------------------------------------------------------------------------\n--------------------------------------------------------------------------\nmpirun detected that one or more processes exited with non-zero status, thus causing\nthe job to be terminated. The first process to do so was:\n\n  Process name: [[65098,1],2]\n  Exit code:    1\n--------------------------------------------------------------------------",
+          "job_state": "FAILED",
+          "exit_code": "1:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 115270689 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "115270689",
+            "job_state": "FAILED",
+            "exit_code": "1:0",
+            "entries": [
+              {
+                "job_id": "115270689",
+                "job_state": "FAILED",
+                "exit_code": "1:0"
+              }
+            ],
+            "raw": {
+              "stdout": "115270689|FAILED|1:0\n115270689.batch|FAILED|1:0\n115270689.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "115270689",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      },
+      {
+        "version": 2,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v2/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 115270781",
+          "stderr": "",
+          "job_id": "115270781"
+        },
+        "monitor_status": {
+          "ok": false,
+          "job_id": "115270781",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v2/test_115270781.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v2/test_115270781.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": true,
+          "stdout_excerpt": "PyQUDA INFO: Using default grid mapping",
+          "stderr_excerpt": "ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nPyQUDA CRITICAL: Grid size [1, 1, 2, 4] must matches MPI size 4\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nStack (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 50, in critical\n    self.logger.critical(msg, exc_info=category(msg), stack_info=True)\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=\"cupy\", resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\n--------------------------------------------------------------------------\nPrimary job  terminated normally, but 1 process returned\na non-zero exit code. Per user-direction, the job has been aborted.\n--------------------------------------------------------------------------\n--------------------------------------------------------------------------\nmpirun detected that one or more processes exited with non-zero status, thus causing\nthe job to be terminated. The first process to do so was:\n\n  Process name: [[57429,1],3]\n  Exit code:    1\n--------------------------------------------------------------------------",
+          "job_state": "FAILED",
+          "exit_code": "1:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 115270781 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "115270781",
+            "job_state": "FAILED",
+            "exit_code": "1:0",
+            "entries": [
+              {
+                "job_id": "115270781",
+                "job_state": "FAILED",
+                "exit_code": "1:0"
+              }
+            ],
+            "raw": {
+              "stdout": "115270781|FAILED|1:0\n115270781.batch|FAILED|1:0\n115270781.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "115270781",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v2/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_3/test_2/executor_v2/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-06-12T19:28:06.633165",
+  "status": "completed"
+}

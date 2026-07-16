@@ -1,0 +1,12 @@
+{
+  "summary": "Submission is not runnable as provided: the Python driver has an undefined output variable, and both launch scripts request 4 MPI ranks while the calculation is hard-coded for an 8-rank `[1, 1, 2, 4]` grid.",
+  "errors": [
+    "`main.py:58` uses `two_pt_result`, but that name is not defined anywhere in the provided `main.py`; the static analysis report confirms this undefined-name failure, so rank 0 output writing will crash unless the external sink script happens to create exactly that variable.",
+    "Both submission scripts launch `mpirun -n 4` and request 4 tasks, while `main.py` hard-codes `grid_size = [1, 1, 2, 4]` whose product is 8; PyQUDA initialization requires MPI size to match the grid product, so this is an execution-fatal rank/layout mismatch and also violates the original 8-rank requirement.",
+    "[static] main.py:58 undefined name: two_pt_result"
+  ],
+  "warnings": [
+    "`main.py` depends on `exec(open(\"sink_three_baryon_local_9q_multihadron_2pt.py\").read())`, but that sink script is not included here for review; confirm that it is present in the run directory, that it implements a single non-factorized `multi_hadron_2pt` contraction with per-baryon `P_plus`, and that it defines the exact variable name `two_pt_result` expected by `main.py`."
+  ],
+  "notes": "The static-analysis finding for `main.py:58` is valid and has been incorporated as an error."
+}

@@ -1,0 +1,12 @@
+{
+  "summary": "The Python script is broadly aligned with the requested multi-hadron 2pt workflow, but both submission scripts are configured for 4 MPI ranks while the job and `main.py` require an 8-rank `[1,1,2,4]` decomposition; this will fail at runtime.",
+  "errors": [
+    "The test submission script launches `mpirun -n 4` with `#SBATCH -n 4` on 1 node, but `main.py` calls `core.init` with `grid_size = [1, 1, 2, 4]` whose product is 8; PyQUDA MPI initialization will fail because the runtime MPI size does not match the grid decomposition.",
+    "The full submission script also launches `mpirun -n 4` with `#SBATCH -n 4` on 1 node, which is incompatible with the required 8-rank runtime layout `[1,1,2,4]` and the task requirement of 2 nodes x 4 GPUs."
+  ],
+  "warnings": [
+    "`main.py` depends on an external file `sink_three_baryon_local9q.py` via `exec(open(sink_file).read())`; if that sink file is not present in the run directory or does not assign `two_pt_result`, the job will fail immediately. This is a packaging/submission risk that should be confirmed.",
+    "Because the multi-hadron contraction lives entirely in the external sink file and that file text is not shown here, this review cannot confirm that the implementation truly uses one combined `multi_hadron_2pt` contraction with per-baryon `P_plus` projectors rather than an unintended product of separate baryon correlators."
+  ],
+  "notes": "Static analysis did not report syntax-level issues, and the main script otherwise follows the expected flat PyQUDA batch-job structure, consumes `resource_path`, uses stout-smeared links for the inversions, and writes txt output from rank 0."
+}

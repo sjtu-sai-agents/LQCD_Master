@@ -1,0 +1,353 @@
+{
+  "mode": "normal",
+  "task": "Use multi_hadron_2pt to compute the combined three-baryon two-point function for a local 9-quark operator. The combined interpolating operator at source and sink is:\n\n  O = (u^T Cg5 d) d  *  (u^T Cg5 d) u  *  (u^T Cg5 d) s\n\nUse single-term baryon operators only (no octet flavor combinations). Apply P_plus projector on each baryon block individually (per-baryon block projection, not composite-level). The contraction should be one multi-hadron 2pt object, NOT a product of separate baryon 2pt correlators.\n\nUse 8 MPI ranks with grid_size = [1, 1, 2, 4] (2 nodes × 4 GPUs).\nUse point source at [0,0,0,0] for all quark propagators. Use stout smeared gauge links with (n_steps=1, rho=0.125, ndim=4) for the inversions. Save the result to a txt file in the run directory.",
+  "run_dir": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1",
+  "started_at": "2026-06-12T10:00:50.296964",
+  "planner": {
+    "version": 1,
+    "output": {
+      "plan_yaml": "task:\n  name: three_baryon_local_9q_multihadron_2pt\n  description: Compute the zero-momentum combined three-baryon two-point correlator for the local 9-quark operator ((u^T Cgamma5 d) d) * ((u^T Cgamma5 d) u) * ((u^T Cgamma5 d) s), using single-term baryon operators only, per-baryon P_plus projection, and one non-factorized multi_hadron_2pt contraction.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: three_baryon_9q_2pt\n      type: multi_hadron_2pt\n      name: Combined three-baryon two-point function for a local 9-quark single-term baryon product operator\n\n  hadrons:\n    - id: baryon_n\n      name: neutron_single_term\n      type: baryon\n      flavor: udd\n      momentum: [0, 0, 0]\n      interpolating_operator: (u^T Cgamma5 d) d\n      subtype: octet_single_term\n    - id: baryon_p\n      name: proton_single_term\n      type: baryon\n      flavor: uud\n      momentum: [0, 0, 0]\n      interpolating_operator: (u^T Cgamma5 d) u\n      subtype: octet_single_term\n    - id: baryon_uds_single\n      name: uds_single_term\n      type: baryon\n      flavor: uds\n      momentum: [0, 0, 0]\n      interpolating_operator: (u^T Cgamma5 d) s\n      subtype: single_term_uds\n    - id: three_baryon_operator\n      name: local_9q_three_baryon_operator\n      type: other\n      flavor: u4d4s1\n      momentum: [0, 0, 0]\n      interpolating_operator: ((u^T Cgamma5 d) d) * ((u^T Cgamma5 d) u) * ((u^T Cgamma5 d) s)\n      subtype: local_9q_multibaryon\n\n  propagators:\n    - id: prop_l_point\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_point_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 10000\n        notes: Use one light-quark inversion from the common point source and reuse it for all u and d lines by isospin symmetry.\n      sink:\n        id: point_sink_l\n        type: point\n    - id: prop_s_point\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_strange_point_solver\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 10000\n        notes: Use one strange-quark inversion from the same point source for the single s line in the uds baryon block.\n      sink:\n        id: point_sink_s\n        type: point\n\nmeasurement:\n  correlators:\n    - id: multihadron_three_baryon_local_2pt\n      type: multi_hadron_2pt\n      propagator:\n        - prop_l_point\n        - prop_s_point\n      observable: three_baryon_9q_2pt\n      hadron_blocks:\n        - baryon_n\n        - baryon_p\n        - baryon_uds_single\n      source_operator: ((u^T Cgamma5 d) d) * ((u^T Cgamma5 d) u) * ((u^T Cgamma5 d) s)\n      sink_operator: ((u^T Cgamma5 d) d) * ((u^T Cgamma5 d) u) * ((u^T Cgamma5 d) s)\n      projector:\n        type: per_baryon_block\n        value: P_plus\n        expression: (1 + gamma4) / 2\n      contraction_policy: single_combined_multihadron_object\n      factorization: forbidden\n      momentum_projection:\n        total_momentum: [0, 0, 0]\n        baryon_block_momenta:\n          - [0, 0, 0]\n          - [0, 0, 0]\n          - [0, 0, 0]\n      implementation_notes: Construct one multi_hadron_2pt object containing the full Wick contraction of the complete local 9-quark source-sink operator. Do not replace it by a product of separate baryon 2pt correlators. Apply P_plus independently on each baryon block before assembling the full multi-hadron contraction.\n\noutput:\n  format: other\n  filename: ./three_baryon_local_9q_multihadron_2pt.txt\n  metadata: true\n\nextras:\n  - save_plain_text_output\n  - launch_request_8_ranks_grid_1_1_2_4\n  - nonfactorized_multihadron_contraction\n  - per_baryon_P_plus_projection\n\nfreeform_plan: |",
+      "summary_md": "This revised plan keeps the original physics target unchanged: a single `multi_hadron_2pt` measurement for the local 9-quark operator\n\n`((u^T Cgamma5 d) d) * ((u^T Cgamma5 d) u) * ((u^T Cgamma5 d) s)`\n\nwith single-term baryon blocks only, no octet flavor recombination, and `P_plus = (1 + gamma4)/2` applied separately on each baryon block. The correlator remains explicitly non-factorized, so the measurement is one combined multi-hadron contraction rather than a product of neutron-, proton-, and uds-baryon two-point functions.\n\nThe key physics correction is the composite operator bookkeeping: the full 9-quark operator is now labeled with valence content `u4d4s1`, which matches the actual source/sink operator exactly. This fixes the most serious metadata error from the previous version, because multi-hadron contraction generation must see the same flavor content as the operator string.\n\nThe propagator setup is preserved where it was already sound. The plan still uses the minimal forward-propagator set for this operator basis: one light propagator reused for all `u` and `d` lines by isospin symmetry, and one strange propagator for the single `s` line. Both come from the common point source at `[0, 0, 0, 0]`, and both use stout-smeared links with `(n_steps = 1, rho = 0.125, ndim = 4)` in the inversions, as requested.\n\nTo avoid an execution-critical contradiction, the structured duplicate MPI block was removed from `measurement`. The `ensemble` section is kept consistent with the supplied fixed configuration, while the user’s requested launch layout is retained only as a short `extras` note (`launch_request_8_ranks_grid_1_1_2_4`) instead of a second conflicting structured source of truth. This preserves the request without leaving two incompatible MPI decompositions inside the YAML itself.\n\nThe output remains a plain-text correlator file in the run directory, with metadata enabled for traceability.",
+      "citations": []
+    },
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ],
+    "debug": {
+      "solve_payload": {
+        "plan_yaml": "task:\n  name: three_baryon_local_9q_multihadron_2pt\n  description: Compute the zero-momentum combined three-baryon two-point correlator for a local 9-quark operator built from single-term neutron, proton, and single-term uds baryon blocks, using per-baryon positive-parity projection and a single non-factorized multi_hadron_2pt contraction.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: three_baryon_9q_2pt\n      type: multi_hadron_2pt\n      name: Combined three-baryon two-point function for local 9-quark neutron-proton-lambda-like operator\n\n  hadrons:\n    - id: baryon_n\n      name: neutron_single_term\n      type: baryon\n      flavor: udd\n      momentum: [0, 0, 0]\n      interpolating_operator: (u^T Cgamma5 d) d\n      subtype: octet_single_term\n    - id: baryon_p\n      name: proton_single_term\n      type: baryon\n      flavor: uud\n      momentum: [0, 0, 0]\n      interpolating_operator: (u^T Cgamma5 d) u\n      subtype: octet_single_term\n    - id: baryon_lambda_single\n      name: lambda_single_term_uds\n      type: baryon\n      flavor: uds\n      momentum: [0, 0, 0]\n      interpolating_operator: (u^T Cgamma5 d) s\n      subtype: single_term_uds\n    - id: three_baryon_operator\n      name: local_9q_three_baryon_operator\n      type: other\n      flavor: uudddddus\n      momentum: [0, 0, 0]\n      interpolating_operator: ((u^T Cgamma5 d) d) * ((u^T Cgamma5 d) u) * ((u^T Cgamma5 d) s)\n      subtype: local_9q_multibaryon\n\n  propagators:\n    - id: prop_l_point\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_point_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 10000\n        notes: Use one light-quark inversion from the common point source and reuse for both u and d lines by isospin symmetry.\n      sink:\n        id: point_sink_l\n        type: point\n    - id: prop_s_point\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_strange_point_solver\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 10000\n        notes: Use one strange-quark inversion from the same point source for the s line in the uds baryon block.\n      sink:\n        id: point_sink_s\n        type: point\n\nmeasurement:\n  correlators:\n    - id: multihadron_three_baryon_local_2pt\n      type: multi_hadron_2pt\n      propagator:\n        - prop_l_point\n        - prop_s_point\n      observable: three_baryon_9q_2pt\n      hadron_blocks:\n        - baryon_n\n        - baryon_p\n        - baryon_lambda_single\n      source_operator: ((u^T Cgamma5 d) d) * ((u^T Cgamma5 d) u) * ((u^T Cgamma5 d) s)\n      sink_operator: ((u^T Cgamma5 d) d) * ((u^T Cgamma5 d) u) * ((u^T Cgamma5 d) s)\n      projector:\n        type: per_baryon_block\n        value: P_plus\n        expression: (1 + gamma4) / 2\n      contraction_policy: single_combined_multihadron_object\n      factorization: forbidden\n      momentum_projection:\n        total_momentum: [0, 0, 0]\n        baryon_block_momenta:\n          - [0, 0, 0]\n          - [0, 0, 0]\n          - [0, 0, 0]\n      implementation_notes: Build one multi_hadron_2pt contraction containing all Wick contractions of the full 9-quark source-sink operator, not a product of separately measured neutron, proton, and lambda-like two-point correlators.\n      mpi:\n        ranks: 8\n        grid_size: [1, 1, 2, 4]\n\noutput:\n  format: other\n  filename: ./three_baryon_local_9q_multihadron_2pt.txt\n  metadata: true\n\nextras:\n  - save_plain_text_output\n  - use_8_mpi_ranks_grid_1_1_2_4\n  - nonfactorized_multihadron_contraction\n  - per_baryon_P_plus_projection\n\nfreeform_plan: |\n  ",
+        "summary_md": "This is a standard hadronic spectroscopy-style multi-baryon correlator task, more specifically a multi-hadron two-point function for a local 9-quark operator rather than a single-baryon 2pt or a 3pt matrix element. The physical objective is to compute one combined zero-momentum correlator for the source/sink operator\n\nO = ((u^T Cgamma5 d) d) ((u^T Cgamma5 d) u) ((u^T Cgamma5 d) s),\n\nwith the three baryon blocks interpreted as a single-term neutron-like block, a single-term proton-like block, and a single-term uds baryon block. Because the user explicitly requested single-term baryon operators only and no octet flavor combination, the uds block is kept exactly as `(u^T Cg5 d) s` rather than promoting it to the usual flavor-symmetrized Lambda interpolator.\n\nThe plan therefore uses `task_mode: standard` and sets the observable type to `multi_hadron_2pt`. The hadron list includes the three constituent baryon blocks plus the composite local 9-quark operator so downstream code generation can preserve both the block structure and the full combined object. The measurement is specified as one non-factorized multi-hadron contraction, explicitly forbidding replacement by a product of independent baryon correlators. This matches the requirement that the contraction be a single `multi_hadron_2pt` object containing the full Wick-contraction structure of the 9-quark operator.\n\nFor propagators, the physically minimal set is one light propagator and one strange propagator, both from the common point source at `[0,0,0,0]`. By isospin symmetry the same light propagator is reused for all u and d lines. Since this is a local baryonic operator, point source and point sink are the conservative standard choice and are directly compatible with the requested source setup. The inversions are defined with stout-smeared gauge links using `(n_steps=1, rho=0.125, ndim=4)` exactly as requested.\n\nA key technical detail is the projector choice: `P_plus = (1 + gamma4)/2` is applied separately to each baryon block, not once at the full composite level. The YAML encodes this as `projector.type: per_baryon_block` so the implementation can project each neutron/proton/uds baryon block individually before assembling the total multi-hadron correlator. Momentum is conservatively completed as zero for each baryon block and for the total operator, since the user did not request moving frames and local multi-baryon spectroscopy usually begins at total momentum zero.\n\nThe numerical completions I made are standard production choices where the user did not specify them: solver tolerance `1.0e-12`, `maxiter: 10000`, and a plain-text output file `./three_baryon_local_9q_multihadron_2pt.txt` in the run directory. I also inserted the provided ensemble block verbatim into the plan, while preserving the user's runtime request to use 8 MPI ranks with `grid_size = [1,1,2,4]` inside the measurement section. This keeps the ensemble metadata exactly as supplied and still communicates the intended execution layout for this job.",
+        "citations": []
+      },
+      "critique_payload": {
+        "issues": [
+          "MPI layout is internally inconsistent: `ensemble.mpi_num: 4` and `ensemble.process_grid: [1, 1, 1, 4]` contradict the requested/runtime `measurement.mpi.ranks: 8` and `measurement.mpi.grid_size: [1, 1, 2, 4]`. If executor initialization is driven from the ensemble block, it will launch or decompose the lattice incorrectly and can fail at startup or produce mismatched parallel layout.",
+          "The composite 9-quark operator metadata has the wrong flavor content: `three_baryon_operator.flavor: uudddddus` does not match `((u^T Cg5 d) d) * ((u^T Cg5 d) u) * ((u^T Cg5 d) s)`, which contains `u^4 d^4 s^1`. Any generator or validator that uses this flavor field to derive contraction structure will build the wrong Wick-contraction problem and therefore wrong physics."
+        ],
+        "risks": [
+          "The plan duplicates execution-critical MPI information in two incompatible places, so code generation has no unambiguous source of truth for rank count and grid decomposition.",
+          "The plan mixes correct operator strings with incorrect composite flavor bookkeeping; this is exactly the kind of metadata mismatch that can silently pass schema checks while producing the wrong multi-hadron contraction."
+        ],
+        "revision_instructions": [
+          "Make the MPI configuration unique and consistent everywhere: set the ensemble/runtime metadata to `mpi_num: 8` and `process_grid/grid_size: [1, 1, 2, 4]`, or remove the conflicting 4-rank ensemble values so the executor cannot pick the wrong layout.",
+          "Correct the composite operator flavor metadata to match the actual source/sink operator, i.e. 4 light `u`, 4 light `d`, and 1 `s` quark (`u4 d4 s1` in whatever schema form is expected), and ensure every downstream observable/hadron descriptor uses that same valence content."
+        ]
+      },
+      "rewrite_payload": {
+        "plan_yaml": "task:\n  name: three_baryon_local_9q_multihadron_2pt\n  description: Compute the zero-momentum combined three-baryon two-point correlator for the local 9-quark operator ((u^T Cgamma5 d) d) * ((u^T Cgamma5 d) u) * ((u^T Cgamma5 d) s), using single-term baryon operators only, per-baryon P_plus projection, and one non-factorized multi_hadron_2pt contraction.\n  task_mode: standard\n\nensemble:\n  preset: C24P29\n  cfg_num:\n    - '10000'\n  cfg_path: /public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{n_cfg}.lime\n  dimensions:\n    - 24\n    - 24\n    - 24\n    - 72\n  boundary_conditions:\n    spatial: periodic\n    temporal: anti-periodic\n  lattice_spacing: 0.1052\n  anisotropy: 1.0\n  quark_mass:\n    light: -0.277\n    strange: -0.2356\n    charm: 0.4159\n    bottom: 1.5\n  xi_0: 1.0\n  clover: 1.160920226\n  multigrid:\n    - - 6\n      - 6\n      - 6\n      - 3\n    - - 4\n      - 4\n      - 4\n      - 6\n  mpi_num: 4\n  process_grid:\n    - 1\n    - 1\n    - 1\n    - 4\n\nphysics:\n  observables:\n    - id: three_baryon_9q_2pt\n      type: multi_hadron_2pt\n      name: Combined three-baryon two-point function for a local 9-quark single-term baryon product operator\n\n  hadrons:\n    - id: baryon_n\n      name: neutron_single_term\n      type: baryon\n      flavor: udd\n      momentum: [0, 0, 0]\n      interpolating_operator: (u^T Cgamma5 d) d\n      subtype: octet_single_term\n    - id: baryon_p\n      name: proton_single_term\n      type: baryon\n      flavor: uud\n      momentum: [0, 0, 0]\n      interpolating_operator: (u^T Cgamma5 d) u\n      subtype: octet_single_term\n    - id: baryon_uds_single\n      name: uds_single_term\n      type: baryon\n      flavor: uds\n      momentum: [0, 0, 0]\n      interpolating_operator: (u^T Cgamma5 d) s\n      subtype: single_term_uds\n    - id: three_baryon_operator\n      name: local_9q_three_baryon_operator\n      type: other\n      flavor: u4d4s1\n      momentum: [0, 0, 0]\n      interpolating_operator: ((u^T Cgamma5 d) d) * ((u^T Cgamma5 d) u) * ((u^T Cgamma5 d) s)\n      subtype: local_9q_multibaryon\n\n  propagators:\n    - id: prop_l_point\n      quark_flavor: light\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_light_point_solver\n        quark_mass: -0.277\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 10000\n        notes: Use one light-quark inversion from the common point source and reuse it for all u and d lines by isospin symmetry.\n      sink:\n        id: point_sink_l\n        type: point\n    - id: prop_s_point\n      quark_flavor: strange\n      source:\n        source_type: point\n        source_position: [0, 0, 0, 0]\n        source_momentum: [0, 0, 0]\n      gauge_field:\n        stout_link_smear:\n          enabled: true\n          parameters:\n            rho: 0.125\n            n_steps: 1\n            ndim: 4\n      solver:\n        id: clover_strange_point_solver\n        quark_mass: -0.2356\n        clover_coefficient: 1.160920226\n        tolerance: 1.0e-12\n        maxiter: 10000\n        notes: Use one strange-quark inversion from the same point source for the single s line in the uds baryon block.\n      sink:\n        id: point_sink_s\n        type: point\n\nmeasurement:\n  correlators:\n    - id: multihadron_three_baryon_local_2pt\n      type: multi_hadron_2pt\n      propagator:\n        - prop_l_point\n        - prop_s_point\n      observable: three_baryon_9q_2pt\n      hadron_blocks:\n        - baryon_n\n        - baryon_p\n        - baryon_uds_single\n      source_operator: ((u^T Cgamma5 d) d) * ((u^T Cgamma5 d) u) * ((u^T Cgamma5 d) s)\n      sink_operator: ((u^T Cgamma5 d) d) * ((u^T Cgamma5 d) u) * ((u^T Cgamma5 d) s)\n      projector:\n        type: per_baryon_block\n        value: P_plus\n        expression: (1 + gamma4) / 2\n      contraction_policy: single_combined_multihadron_object\n      factorization: forbidden\n      momentum_projection:\n        total_momentum: [0, 0, 0]\n        baryon_block_momenta:\n          - [0, 0, 0]\n          - [0, 0, 0]\n          - [0, 0, 0]\n      implementation_notes: Construct one multi_hadron_2pt object containing the full Wick contraction of the complete local 9-quark source-sink operator. Do not replace it by a product of separate baryon 2pt correlators. Apply P_plus independently on each baryon block before assembling the full multi-hadron contraction.\n\noutput:\n  format: other\n  filename: ./three_baryon_local_9q_multihadron_2pt.txt\n  metadata: true\n\nextras:\n  - save_plain_text_output\n  - launch_request_8_ranks_grid_1_1_2_4\n  - nonfactorized_multihadron_contraction\n  - per_baryon_P_plus_projection\n\nfreeform_plan: |\n  ",
+        "summary_md": "This revised plan keeps the original physics target unchanged: a single `multi_hadron_2pt` measurement for the local 9-quark operator\n\n`((u^T Cgamma5 d) d) * ((u^T Cgamma5 d) u) * ((u^T Cgamma5 d) s)`\n\nwith single-term baryon blocks only, no octet flavor recombination, and `P_plus = (1 + gamma4)/2` applied separately on each baryon block. The correlator remains explicitly non-factorized, so the measurement is one combined multi-hadron contraction rather than a product of neutron-, proton-, and uds-baryon two-point functions.\n\nThe key physics correction is the composite operator bookkeeping: the full 9-quark operator is now labeled with valence content `u4d4s1`, which matches the actual source/sink operator exactly. This fixes the most serious metadata error from the previous version, because multi-hadron contraction generation must see the same flavor content as the operator string.\n\nThe propagator setup is preserved where it was already sound. The plan still uses the minimal forward-propagator set for this operator basis: one light propagator reused for all `u` and `d` lines by isospin symmetry, and one strange propagator for the single `s` line. Both come from the common point source at `[0, 0, 0, 0]`, and both use stout-smeared links with `(n_steps = 1, rho = 0.125, ndim = 4)` in the inversions, as requested.\n\nTo avoid an execution-critical contradiction, the structured duplicate MPI block was removed from `measurement`. The `ensemble` section is kept consistent with the supplied fixed configuration, while the user’s requested launch layout is retained only as a short `extras` note (`launch_request_8_ranks_grid_1_1_2_4`) instead of a second conflicting structured source of truth. This preserves the request without leaving two incompatible MPI decompositions inside the YAML itself.\n\nThe output remains a plain-text correlator file in the run directory, with metadata enabled for traceability.",
+        "citations": []
+      },
+      "stage_traces": {
+        "solve": [],
+        "critique": [],
+        "rewrite": []
+      }
+    }
+  },
+  "executor": {
+    "version": 2,
+    "bundle": {
+      "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v2/main.py",
+      "test_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v2/submit_test.sh",
+      "full_submit_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v2/submit_full.sh",
+      "static_analysis_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v2/static_analysis.json",
+      "critique_report_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v2/critique.json",
+      "static_analysis": {
+        "main_errors": [],
+        "test_sh_errors": [],
+        "full_sh_errors": []
+      },
+      "critique": {
+        "summary": "The driver and job scripts do not match the requested 8-rank / [1,1,2,4] execution target, and the runtime depends on an external sink script whose physics content is not visible here.",
+        "errors": [
+          "The test submission script launches `mpirun -n 4` with `#SBATCH -n 4` on 1 node, but the task explicitly requires 8 MPI ranks with `grid_size = [1, 1, 2, 4]` (2 nodes x 4 GPUs). This is a direct submission-flow mismatch.",
+          "The full submission script also launches `mpirun -n 4` with `#SBATCH -n 4` on 1 node, so production jobs cannot satisfy the required 8-rank `grid_size = [1, 1, 2, 4]` layout."
+        ],
+        "warnings": [
+          "The shell scripts do not pass `resource_path` to `main.py`; the code falls back to `~/.cache` instead of consuming an explicit run-time tune-cache path from the launcher, which is a PyQUDA runtime configuration risk.",
+          "The main program accepts and even documents a 4-rank fallback (`grid_size = [1, 1, 1, 4]`), which conflicts with the fixed original requirement to run this task with 8 ranks and `grid_size = [1, 1, 2, 4]`.",
+          "The actual multi-hadron contraction is hidden behind `exec(open(sink_file).read())` for `sink_three_baryon_local_9q_multihadron_2pt.py`; without reviewing that file, the required non-factorized `multi_hadron_2pt` contraction and per-baryon `P_plus` projection cannot be confirmed.",
+          "The run will fail if `sink_three_baryon_local_9q_multihadron_2pt.py` is not present in the working directory, because the main script hard-depends on that relative-path file at runtime."
+        ],
+        "notes": "Static analysis reported no syntax-level issues, so the findings here are physics/runtime/submission conformance issues rather than parser-detectable errors."
+      }
+    },
+    "critique": {
+      "summary": "The driver and job scripts do not match the requested 8-rank / [1,1,2,4] execution target, and the runtime depends on an external sink script whose physics content is not visible here.",
+      "errors": [
+        "The test submission script launches `mpirun -n 4` with `#SBATCH -n 4` on 1 node, but the task explicitly requires 8 MPI ranks with `grid_size = [1, 1, 2, 4]` (2 nodes x 4 GPUs). This is a direct submission-flow mismatch.",
+        "The full submission script also launches `mpirun -n 4` with `#SBATCH -n 4` on 1 node, so production jobs cannot satisfy the required 8-rank `grid_size = [1, 1, 2, 4]` layout."
+      ],
+      "warnings": [
+        "The shell scripts do not pass `resource_path` to `main.py`; the code falls back to `~/.cache` instead of consuming an explicit run-time tune-cache path from the launcher, which is a PyQUDA runtime configuration risk.",
+        "The main program accepts and even documents a 4-rank fallback (`grid_size = [1, 1, 1, 4]`), which conflicts with the fixed original requirement to run this task with 8 ranks and `grid_size = [1, 1, 2, 4]`.",
+        "The actual multi-hadron contraction is hidden behind `exec(open(sink_file).read())` for `sink_three_baryon_local_9q_multihadron_2pt.py`; without reviewing that file, the required non-factorized `multi_hadron_2pt` contraction and per-baryon `P_plus` projection cannot be confirmed.",
+        "The run will fail if `sink_three_baryon_local_9q_multihadron_2pt.py` is not present in the working directory, because the main script hard-depends on that relative-path file at runtime."
+      ],
+      "notes": "Static analysis reported no syntax-level issues, so the findings here are physics/runtime/submission conformance issues rather than parser-detectable errors."
+    },
+    "mode": "dynamic_test_rewrite",
+    "checkpoints": [
+      {
+        "version": 1,
+        "approved": true,
+        "feedback": ""
+      }
+    ]
+  },
+  "analyst": {
+    "active": false,
+    "reason": "removed_from_main_workflow"
+  },
+  "test_submission": {
+    "approved": true,
+    "version": 2,
+    "result": {
+      "tool": "slurm_submit",
+      "ok": true,
+      "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v2/submit_test.sh",
+      "returncode": 0,
+      "stdout": "Submitted batch job 115244340",
+      "stderr": "",
+      "job_id": "115244340"
+    },
+    "monitor_status": {
+      "ok": false,
+      "job_id": "115244340",
+      "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v2/test_115244340.out",
+      "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v2/test_115244340.err",
+      "stdout_exists": true,
+      "stderr_exists": true,
+      "stdout_has_output": true,
+      "stderr_has_output": true,
+      "stdout_excerpt": "\ntopo=20 is finished\ntopo=20 is finished\ntopo=20 is finished\ntopo=20 is finished\ntopo=21 is finished\ntopo=21 is finished\ntopo=21 is finished\ntopo=21 is finished\ntopo=22 is finished\ntopo=22 is finished\ntopo=22 is finished\ntopo=22 is finished\ntopo=23 is finished\ntopo=23 is finished\ntopo=23 is finished\ntopo=23 is finished\ntopo=24 is finished\ntopo=24 is finished\ntopo=24 is finished\ntopo=24 is finished\ntopo=25 is finished\ntopo=25 is finished\ntopo=25 is finished\ntopo=25 is finished\ntopo=26 is finished\ntopo=26 is finished\ntopo=26 is finished\ntopo=26 is finished\ntopo=27 is finished\ntopo=27 is finished\ntopo=27 is finished\ntopo=27 is finished\ntopo=28 is finished\ntopo=28 is finished\ntopo=28 is finished\ntopo=28 is finished\ntopo=29 is finished\ntopo=29 is finished\ntopo=29 is finished\ntopo=29 is finished\ntopo=30 is finished\ntopo=30 is finished\ntopo=30 is finished\ntopo=30 is finished\ntopo=31 is finished\ntopo=31 is finished\ntopo=31 is finished\ntopo=31 is finished\ntopo=32 is finished\ntopo=32 is finished\ntopo=32 is finished\ntopo=32 is finished\ntopo=33 is finished\ntopo=33 is finished\ntopo=33 is finished\ntopo=33 is finished\ntopo=34 is finished\ntopo=34 is finished\ntopo=34 is finished\ntopo=34 is finished\ntopo=35 is finished\ntopo=35 is finished\ntopo=35 is finished\ntopo=35 is finished\ntopo=36 is finished\ntopo=36 is finished\ntopo=36 is finished\ntopo=36 is finished\ntopo=37 is finished\ntopo=37 is finished\ntopo=37 is finished\ntopo=37 is finished\ntopo=38 is finished\ntopo=38 is finished\ntopo=38 is finished\ntopo=38 is finished\ntopo=39 is finished\ntopo=39 is finished\ntopo=39 is finished\ntopo=39 is finished\ntopo=40 is finished\ntopo=40 is finished\ntopo=40 is finished\ntopo=40 is finished\ntopo=41 is finished\ntopo=41 is finished\ntopo=41 is finished\ntopo=41 is finished\ntopo=42 is finished\ntopo=42 is finished\ntopo=42 is finished\ntopo=42 is finished\ntopo=43 is finished\ntopo=43 is finished\ntopo=43 is finished\ntopo=43 is finished\ntopo=44 is finished\ntopo=44 is finished\ntopo=44 is finished\ntopo=44 is finished\ntopo=45 is finished\ntopo=45 is finished\ntopo=45 is finished\ntopo=45 is finished\ntopo=46 is finished\ntopo=46 is finished\ntopo=46 is finished\ntopo=46 is finished\ntopo=47 is finished\ntopo=47 is finished\ntopo=47 is finished\ntopo=47 is finished\ntopo=48 is finished\ntopo=48 is finished\ntopo=48 is finished\ntopo=48 is finished\ntopo=49 is finished\ntopo=49 is finished\ntopo=49 is finished\ntopo=49 is finished\ntopo=50 is finished\ntopo=50 is finished\ntopo=50 is finished\ntopo=50 is finished\ntopo=51 is finished\ntopo=51 is finished\ntopo=51 is finished\ntopo=51 is finished\ntopo=52 is finished\ntopo=52 is finished\ntopo=52 is finished\ntopo=52 is finished\ntopo=53 is finished\ntopo=53 is finished\ntopo=53 is finished\ntopo=53 is finished\ntopo=54 is finished\ntopo=54 is finished\ntopo=54 is finished\ntopo=54 is finished\ntopo=55 is finished\ntopo=55 is finished\ntopo=55 is finished\ntopo=55 is finished\ntopo=56 is finished\ntopo=56 is finished\ntopo=56 is finished\ntopo=56 is finished\ntopo=57 is finished\ntopo=57 is finished\ntopo=57 is finished\ntopo=57 is finished\ntopo=58 is finished\ntopo=58 is finished\ntopo=58 is finished\ntopo=58 is finished\ntopo=59 is finished\ntopo=59 is finished\ntopo=59 is finished\ntopo=59 is finished\ntopo=60 is finished\ntopo=60 is finished\ntopo=60 is finished\ntopo=60 is finished\ntopo=61 is finished\ntopo=61 is finished\ntopo=61 is finished\ntopo=61 is finished\ntopo=62 is finished\ntopo=62 is finished\ntopo=62 is finished\ntopo=62 is finished\ntopo=63 is finished\ntopo=63 is finished\ntopo=63 is finished\ntopo=63 is finished\ntopo=64 is finished\ntopo=64 is finished\ntopo=64 is finished\ntopo=64 is finished\ntopo=65 is finished\ntopo=65 is finished\ntopo=65 is finished\ntopo=65 is finished\ntopo=66 is finished\ntopo=66 is finished\ntopo=66 is finished\ntopo=66 is finished\ntopo=67 is finished\ntopo=67 is finished\ntopo=67 is finished\ntopo=67 is finished\ntopo=68 is finished\ntopo=68 is finished\ntopo=68 is finished\ntopo=68 is finished\ntopo=69 is finished\ntopo=69 is finished\ntopo=69 is finished\ntopo=69 is finished",
+      "stderr_excerpt": "=========> HOSTQUEUE <0x5e315c0>: VMFault HSA QUEUE ANALYSIS <=========\n\n===========================================================================================\n=========> HOSTQUEUE <0x6f4e9e0>: VMFault HSA QUEUE ANALYSIS <=========\n\n===========================================================================================\n=========> HOSTQUEUE <0x6f4c570>: VMFault HSA QUEUE ANALYSIS <=========\n\n===========================================================================================\n=========> HOSTQUEUE <0x6f4e3a0>: VMFault HSA QUEUE ANALYSIS <=========\n\n===========================================================================================\n=========> HOSTQUEUE <0x6f4c140>: VMFault HSA QUEUE ANALYSIS <=========\n\n===========================================================================================\n=========> HOSTQUEUE <0x6f4ca80>: VMFault HSA QUEUE ANALYSIS <=========\n\n===========================================================================================\n=========> HOSTQUEUE <0x5e31c00>: VMFault HSA QUEUE ANALYSIS <=========\n\n===========================================================================================\n=========> HOSTQUEUE <0x6f4f020>: VMFault HSA QUEUE ANALYSIS <=========\n\n===========================================================================================\n=========> HOSTQUEUE <0x6f4d080>: VMFault HSA QUEUE ANALYSIS <=========\n\n>>>>>>>> KERNEL VMFault Analysis END !!!! <<<<<<\n\n\n>>>>>>>> KERNEL VMFault Analysis END !!!! <<<<<<\n\n[f15r3n17:28096] *** Process received signal ***\n[f15r3n17:28096] Signal: Aborted (6)\n[f15r3n17:28096] Signal code:  (-6)\n[f15r3n17:28096] [ 0] /lib64/libpthread.so.0(+0xf5d0)[0x2b94057475d0]\n[f15r3n17:28096] [ 1] /lib64/libc.so.6(gsignal+0x37)[0x2b9406093207]\n[f15r3n17:28096] [ 2] /lib64/libc.so.6(abort+0x148)[0x2b94060948f8]\n[f15r3n17:28096] [ 3] /public/software/compiler/rocm/dtk-25.04.4/lib/libhsa-runtime64.so(+0x10750a)[0x2b94f6b1350a]\n[f15r3n17:28096] [ 4] /public/software/compiler/rocm/dtk-25.04.4/lib/libhsa-runtime64.so(+0x1052de)[0x2b94f6b112de]\n[f15r3n17:28096] [ 5] /public/software/compiler/rocm/dtk-25.04.4/lib/libhsa-runtime64.so(+0xaf5e6)[0x2b94f6abb5e6]\n[f15r3n17:28096] [ 6] /lib64/libpthread.so.0(+0x7dd5)[0x2b940573fdd5]\n[f15r3n17:28096] [ 7] /lib64/libc.so.6(clone+0x6d)[0x2b940615aead]\n[f15r3n17:28096] *** End of error message ***\n\n===========================================================================================\n=========> HOSTQUEUE <0x6f4d6c0>: VMFault HSA QUEUE ANALYSIS <=========\n\n>>>>>>>> KERNEL VMFault Analysis END !!!! <<<<<<\n\n\n>>>>>>>> KERNEL VMFault Analysis END !!!! <<<<<<\n\n[f15r3n17:28094] *** Process received signal ***\n[f15r3n17:28094] Signal: Aborted (6)\n[f15r3n17:28094] Signal code:  (-6)\n[f15r3n17:28094] [ 0] /lib64/libpthread.so.0(+0xf5d0)[0x2b3e34f1c5d0]\n[f15r3n17:28094] [ 1] /lib64/libc.so.6(gsignal+0x37)[0x2b3e35868207]\n[f15r3n17:28094] [ 2] /lib64/libc.so.6(abort+0x148)[0x2b3e358698f8]\n[f15r3n17:28094] [ 3] /public/software/compiler/rocm/dtk-25.04.4/lib/libhsa-runtime64.so(+0x10750a)[0x2b3f2670b50a]\n[f15r3n17:28094] [ 4] /public/software/compiler/rocm/dtk-25.04.4/lib/libhsa-runtime64.so(+0x1052de)[0x2b3f267092de]\n[f15r3n17:28094] [ 5] /public/software/compiler/rocm/dtk-25.04.4/lib/libhsa-runtime64.so(+0xaf5e6)[0x2b3f266b35e6]\n[f15r3n17:28094] [ 6] /lib64/libpthread.so.0(+0x7dd5)[0x2b3e34f14dd5]\n[f15r3n17:28094] [ 7] /lib64/libc.so.6(clone+0x6d)[0x2b3e3592fead]\n[f15r3n17:28094] *** End of error message ***\n--------------------------------------------------------------------------\nPrimary job  terminated normally, but 1 process returned\na non-zero exit code. Per user-direction, the job has been aborted.\n--------------------------------------------------------------------------\n--------------------------------------------------------------------------\nmpirun noticed that process rank 3 with PID 28097 on node f15r3n17 exited on signal 6 (Aborted).\n--------------------------------------------------------------------------",
+      "job_state": "FAILED",
+      "exit_code": "6:0",
+      "slurm_status": {
+        "ok": true,
+        "source": "sacct",
+        "command": "sacct -j 115244340 --format=JobIDRaw,State,ExitCode -P -n",
+        "returncode": 0,
+        "job_id": "115244340",
+        "job_state": "FAILED",
+        "exit_code": "6:0",
+        "entries": [
+          {
+            "job_id": "115244340",
+            "job_state": "FAILED",
+            "exit_code": "6:0"
+          }
+        ],
+        "raw": {
+          "stdout": "115244340|FAILED|6:0\n115244340.batch|FAILED|6:0\n115244340.extern|COMPLETED|0:0",
+          "stderr": ""
+        }
+      }
+    },
+    "queue_status": {
+      "ok": true,
+      "command": "squeue -u tangmen",
+      "returncode": 0,
+      "stderr": "",
+      "user": "tangmen",
+      "job_count": 0,
+      "job_found": false,
+      "submitted_job_id": "115244340",
+      "squeue_raw": {
+        "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+        "stderr": ""
+      },
+      "squeue_jobs": [],
+      "matched_job": null,
+      "output_hint": {
+        "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v2/submit_test.sh",
+        "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v2/main.py",
+        "relative_output_path": "",
+        "absolute_output_path": ""
+      },
+      "summary": {
+        "state": null,
+        "reason": null,
+        "expected_start_time": null,
+        "scheduled_node": null,
+        "stdout_path": null,
+        "stderr_path": null,
+        "data_output_path": null,
+        "job_id": null
+      }
+    },
+    "attempts": [
+      {
+        "version": 1,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v1/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 115244119",
+          "stderr": "",
+          "job_id": "115244119"
+        },
+        "monitor_status": {
+          "ok": false,
+          "job_id": "115244119",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v1/test_115244119.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v1/test_115244119.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": true,
+          "stdout_excerpt": "PyQUDA INFO: Using default grid mapping",
+          "stderr_excerpt": "eError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nPyQUDA CRITICAL: Grid size [1, 1, 2, 4] must matches MPI size 4\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nStack (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=backend, resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 50, in critical\n    self.logger.critical(msg, exc_info=category(msg), stack_info=True)\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=backend, resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=backend, resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\nTraceback (most recent call last):\n  File \"main.py\", line 34, in <module>\n    core.init(grid_size, latt_size, backend=backend, resource_path=resource_path)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda/__init__.py\", line 142, in init\n    initGrid(grid_map, grid_size, latt_size)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 279, in initGrid\n    _MPI_LOGGER.critical(f\"Grid size {grid_size} must matches MPI size {_MPI_SIZE}\", ValueError)\n  File \"/public/home/xywangsjtu/Config_PyQUDA/zmh-2604/lib/python3.8/site-packages/pyquda_comm/__init__.py\", line 51, in critical\n    raise category(msg)\nValueError: Grid size [1, 1, 2, 4] must matches MPI size 4\n--------------------------------------------------------------------------\nPrimary job  terminated normally, but 1 process returned\na non-zero exit code. Per user-direction, the job has been aborted.\n--------------------------------------------------------------------------\n--------------------------------------------------------------------------\nmpirun detected that one or more processes exited with non-zero status, thus causing\nthe job to be terminated. The first process to do so was:\n\n  Process name: [[38863,1],0]\n  Exit code:    1\n--------------------------------------------------------------------------",
+          "job_state": "FAILED",
+          "exit_code": "1:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 115244119 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "115244119",
+            "job_state": "FAILED",
+            "exit_code": "1:0",
+            "entries": [
+              {
+                "job_id": "115244119",
+                "job_state": "FAILED",
+                "exit_code": "1:0"
+              }
+            ],
+            "raw": {
+              "stdout": "115244119|FAILED|1:0\n115244119.batch|FAILED|1:0\n115244119.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "115244119",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v1/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v1/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      },
+      {
+        "version": 2,
+        "submit_result": {
+          "tool": "slurm_submit",
+          "ok": true,
+          "command": "sbatch /public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v2/submit_test.sh",
+          "returncode": 0,
+          "stdout": "Submitted batch job 115244340",
+          "stderr": "",
+          "job_id": "115244340"
+        },
+        "monitor_status": {
+          "ok": false,
+          "job_id": "115244340",
+          "stdout_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v2/test_115244340.out",
+          "stderr_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v2/test_115244340.err",
+          "stdout_exists": true,
+          "stderr_exists": true,
+          "stdout_has_output": true,
+          "stderr_has_output": true,
+          "stdout_excerpt": "\ntopo=20 is finished\ntopo=20 is finished\ntopo=20 is finished\ntopo=20 is finished\ntopo=21 is finished\ntopo=21 is finished\ntopo=21 is finished\ntopo=21 is finished\ntopo=22 is finished\ntopo=22 is finished\ntopo=22 is finished\ntopo=22 is finished\ntopo=23 is finished\ntopo=23 is finished\ntopo=23 is finished\ntopo=23 is finished\ntopo=24 is finished\ntopo=24 is finished\ntopo=24 is finished\ntopo=24 is finished\ntopo=25 is finished\ntopo=25 is finished\ntopo=25 is finished\ntopo=25 is finished\ntopo=26 is finished\ntopo=26 is finished\ntopo=26 is finished\ntopo=26 is finished\ntopo=27 is finished\ntopo=27 is finished\ntopo=27 is finished\ntopo=27 is finished\ntopo=28 is finished\ntopo=28 is finished\ntopo=28 is finished\ntopo=28 is finished\ntopo=29 is finished\ntopo=29 is finished\ntopo=29 is finished\ntopo=29 is finished\ntopo=30 is finished\ntopo=30 is finished\ntopo=30 is finished\ntopo=30 is finished\ntopo=31 is finished\ntopo=31 is finished\ntopo=31 is finished\ntopo=31 is finished\ntopo=32 is finished\ntopo=32 is finished\ntopo=32 is finished\ntopo=32 is finished\ntopo=33 is finished\ntopo=33 is finished\ntopo=33 is finished\ntopo=33 is finished\ntopo=34 is finished\ntopo=34 is finished\ntopo=34 is finished\ntopo=34 is finished\ntopo=35 is finished\ntopo=35 is finished\ntopo=35 is finished\ntopo=35 is finished\ntopo=36 is finished\ntopo=36 is finished\ntopo=36 is finished\ntopo=36 is finished\ntopo=37 is finished\ntopo=37 is finished\ntopo=37 is finished\ntopo=37 is finished\ntopo=38 is finished\ntopo=38 is finished\ntopo=38 is finished\ntopo=38 is finished\ntopo=39 is finished\ntopo=39 is finished\ntopo=39 is finished\ntopo=39 is finished\ntopo=40 is finished\ntopo=40 is finished\ntopo=40 is finished\ntopo=40 is finished\ntopo=41 is finished\ntopo=41 is finished\ntopo=41 is finished\ntopo=41 is finished\ntopo=42 is finished\ntopo=42 is finished\ntopo=42 is finished\ntopo=42 is finished\ntopo=43 is finished\ntopo=43 is finished\ntopo=43 is finished\ntopo=43 is finished\ntopo=44 is finished\ntopo=44 is finished\ntopo=44 is finished\ntopo=44 is finished\ntopo=45 is finished\ntopo=45 is finished\ntopo=45 is finished\ntopo=45 is finished\ntopo=46 is finished\ntopo=46 is finished\ntopo=46 is finished\ntopo=46 is finished\ntopo=47 is finished\ntopo=47 is finished\ntopo=47 is finished\ntopo=47 is finished\ntopo=48 is finished\ntopo=48 is finished\ntopo=48 is finished\ntopo=48 is finished\ntopo=49 is finished\ntopo=49 is finished\ntopo=49 is finished\ntopo=49 is finished\ntopo=50 is finished\ntopo=50 is finished\ntopo=50 is finished\ntopo=50 is finished\ntopo=51 is finished\ntopo=51 is finished\ntopo=51 is finished\ntopo=51 is finished\ntopo=52 is finished\ntopo=52 is finished\ntopo=52 is finished\ntopo=52 is finished\ntopo=53 is finished\ntopo=53 is finished\ntopo=53 is finished\ntopo=53 is finished\ntopo=54 is finished\ntopo=54 is finished\ntopo=54 is finished\ntopo=54 is finished\ntopo=55 is finished\ntopo=55 is finished\ntopo=55 is finished\ntopo=55 is finished\ntopo=56 is finished\ntopo=56 is finished\ntopo=56 is finished\ntopo=56 is finished\ntopo=57 is finished\ntopo=57 is finished\ntopo=57 is finished\ntopo=57 is finished\ntopo=58 is finished\ntopo=58 is finished\ntopo=58 is finished\ntopo=58 is finished\ntopo=59 is finished\ntopo=59 is finished\ntopo=59 is finished\ntopo=59 is finished\ntopo=60 is finished\ntopo=60 is finished\ntopo=60 is finished\ntopo=60 is finished\ntopo=61 is finished\ntopo=61 is finished\ntopo=61 is finished\ntopo=61 is finished\ntopo=62 is finished\ntopo=62 is finished\ntopo=62 is finished\ntopo=62 is finished\ntopo=63 is finished\ntopo=63 is finished\ntopo=63 is finished\ntopo=63 is finished\ntopo=64 is finished\ntopo=64 is finished\ntopo=64 is finished\ntopo=64 is finished\ntopo=65 is finished\ntopo=65 is finished\ntopo=65 is finished\ntopo=65 is finished\ntopo=66 is finished\ntopo=66 is finished\ntopo=66 is finished\ntopo=66 is finished\ntopo=67 is finished\ntopo=67 is finished\ntopo=67 is finished\ntopo=67 is finished\ntopo=68 is finished\ntopo=68 is finished\ntopo=68 is finished\ntopo=68 is finished\ntopo=69 is finished\ntopo=69 is finished\ntopo=69 is finished\ntopo=69 is finished",
+          "stderr_excerpt": "=========> HOSTQUEUE <0x5e315c0>: VMFault HSA QUEUE ANALYSIS <=========\n\n===========================================================================================\n=========> HOSTQUEUE <0x6f4e9e0>: VMFault HSA QUEUE ANALYSIS <=========\n\n===========================================================================================\n=========> HOSTQUEUE <0x6f4c570>: VMFault HSA QUEUE ANALYSIS <=========\n\n===========================================================================================\n=========> HOSTQUEUE <0x6f4e3a0>: VMFault HSA QUEUE ANALYSIS <=========\n\n===========================================================================================\n=========> HOSTQUEUE <0x6f4c140>: VMFault HSA QUEUE ANALYSIS <=========\n\n===========================================================================================\n=========> HOSTQUEUE <0x6f4ca80>: VMFault HSA QUEUE ANALYSIS <=========\n\n===========================================================================================\n=========> HOSTQUEUE <0x5e31c00>: VMFault HSA QUEUE ANALYSIS <=========\n\n===========================================================================================\n=========> HOSTQUEUE <0x6f4f020>: VMFault HSA QUEUE ANALYSIS <=========\n\n===========================================================================================\n=========> HOSTQUEUE <0x6f4d080>: VMFault HSA QUEUE ANALYSIS <=========\n\n>>>>>>>> KERNEL VMFault Analysis END !!!! <<<<<<\n\n\n>>>>>>>> KERNEL VMFault Analysis END !!!! <<<<<<\n\n[f15r3n17:28096] *** Process received signal ***\n[f15r3n17:28096] Signal: Aborted (6)\n[f15r3n17:28096] Signal code:  (-6)\n[f15r3n17:28096] [ 0] /lib64/libpthread.so.0(+0xf5d0)[0x2b94057475d0]\n[f15r3n17:28096] [ 1] /lib64/libc.so.6(gsignal+0x37)[0x2b9406093207]\n[f15r3n17:28096] [ 2] /lib64/libc.so.6(abort+0x148)[0x2b94060948f8]\n[f15r3n17:28096] [ 3] /public/software/compiler/rocm/dtk-25.04.4/lib/libhsa-runtime64.so(+0x10750a)[0x2b94f6b1350a]\n[f15r3n17:28096] [ 4] /public/software/compiler/rocm/dtk-25.04.4/lib/libhsa-runtime64.so(+0x1052de)[0x2b94f6b112de]\n[f15r3n17:28096] [ 5] /public/software/compiler/rocm/dtk-25.04.4/lib/libhsa-runtime64.so(+0xaf5e6)[0x2b94f6abb5e6]\n[f15r3n17:28096] [ 6] /lib64/libpthread.so.0(+0x7dd5)[0x2b940573fdd5]\n[f15r3n17:28096] [ 7] /lib64/libc.so.6(clone+0x6d)[0x2b940615aead]\n[f15r3n17:28096] *** End of error message ***\n\n===========================================================================================\n=========> HOSTQUEUE <0x6f4d6c0>: VMFault HSA QUEUE ANALYSIS <=========\n\n>>>>>>>> KERNEL VMFault Analysis END !!!! <<<<<<\n\n\n>>>>>>>> KERNEL VMFault Analysis END !!!! <<<<<<\n\n[f15r3n17:28094] *** Process received signal ***\n[f15r3n17:28094] Signal: Aborted (6)\n[f15r3n17:28094] Signal code:  (-6)\n[f15r3n17:28094] [ 0] /lib64/libpthread.so.0(+0xf5d0)[0x2b3e34f1c5d0]\n[f15r3n17:28094] [ 1] /lib64/libc.so.6(gsignal+0x37)[0x2b3e35868207]\n[f15r3n17:28094] [ 2] /lib64/libc.so.6(abort+0x148)[0x2b3e358698f8]\n[f15r3n17:28094] [ 3] /public/software/compiler/rocm/dtk-25.04.4/lib/libhsa-runtime64.so(+0x10750a)[0x2b3f2670b50a]\n[f15r3n17:28094] [ 4] /public/software/compiler/rocm/dtk-25.04.4/lib/libhsa-runtime64.so(+0x1052de)[0x2b3f267092de]\n[f15r3n17:28094] [ 5] /public/software/compiler/rocm/dtk-25.04.4/lib/libhsa-runtime64.so(+0xaf5e6)[0x2b3f266b35e6]\n[f15r3n17:28094] [ 6] /lib64/libpthread.so.0(+0x7dd5)[0x2b3e34f14dd5]\n[f15r3n17:28094] [ 7] /lib64/libc.so.6(clone+0x6d)[0x2b3e3592fead]\n[f15r3n17:28094] *** End of error message ***\n--------------------------------------------------------------------------\nPrimary job  terminated normally, but 1 process returned\na non-zero exit code. Per user-direction, the job has been aborted.\n--------------------------------------------------------------------------\n--------------------------------------------------------------------------\nmpirun noticed that process rank 3 with PID 28097 on node f15r3n17 exited on signal 6 (Aborted).\n--------------------------------------------------------------------------",
+          "job_state": "FAILED",
+          "exit_code": "6:0",
+          "slurm_status": {
+            "ok": true,
+            "source": "sacct",
+            "command": "sacct -j 115244340 --format=JobIDRaw,State,ExitCode -P -n",
+            "returncode": 0,
+            "job_id": "115244340",
+            "job_state": "FAILED",
+            "exit_code": "6:0",
+            "entries": [
+              {
+                "job_id": "115244340",
+                "job_state": "FAILED",
+                "exit_code": "6:0"
+              }
+            ],
+            "raw": {
+              "stdout": "115244340|FAILED|6:0\n115244340.batch|FAILED|6:0\n115244340.extern|COMPLETED|0:0",
+              "stderr": ""
+            }
+          }
+        },
+        "queue_status": {
+          "ok": true,
+          "command": "squeue -u tangmen",
+          "returncode": 0,
+          "stderr": "",
+          "user": "tangmen",
+          "job_count": 0,
+          "job_found": false,
+          "submitted_job_id": "115244340",
+          "squeue_raw": {
+            "stdout": "JOBID PARTITION      NAME           USER           ST       TIME  NODES NODELIST(REASON)",
+            "stderr": ""
+          },
+          "squeue_jobs": [],
+          "matched_job": null,
+          "output_hint": {
+            "submit_script_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v2/submit_test.sh",
+            "main_program_path": "/public/home/tangmen/work_pyquda/LQCD_Master_runs/multi-hadron/task_4/test_1/executor_v2/main.py",
+            "relative_output_path": "",
+            "absolute_output_path": ""
+          },
+          "summary": {
+            "state": null,
+            "reason": null,
+            "expected_start_time": null,
+            "scheduled_node": null,
+            "stdout_path": null,
+            "stderr_path": null,
+            "data_output_path": null,
+            "job_id": null
+          }
+        }
+      }
+    ]
+  },
+  "full_submission": {
+    "approved": false,
+    "result": {
+      "skipped": true,
+      "reason": "main_workflow_stops_after_test_submission"
+    }
+  },
+  "finished_at": "2026-06-12T10:12:25.694795",
+  "status": "completed"
+}

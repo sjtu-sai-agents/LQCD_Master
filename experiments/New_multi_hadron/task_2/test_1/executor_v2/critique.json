@@ -1,0 +1,20 @@
+{
+  "summary": "Main driver is close structurally, but the current submission flow violates the required 8-rank layout and the contraction provenance for the executed sink code is not demonstrably trusted from the provided text.",
+  "errors": [
+    "The test and full submission scripts launch `mpirun -n 4` with `#SBATCH -n 4`, but the approved task requires 8 MPI ranks with `grid_size = [1, 1, 2, 4]` whose product is 8; this will fail or misinitialize `core.init(grid_size, ...)` because MPI size does not match the process grid.",
+    "The test and full submission scripts request only 1 node × 4 GPUs, while the approved execution scheme requires 2 nodes × 4 GPUs (8 ranks total); this is a clear submission-flow deviation from the task specification.",
+    "Static analysis confirms unresolved result-variable references in `main.py` (`two_pt_result`, `twopt`, `C_t`); if the executed sink file does not define one of these names exactly, rank 0 will raise `NameError` and no output will be written.",
+    "[static] main.py:71 undefined name: two_pt_result",
+    "[static] main.py:73 undefined name: twopt",
+    "[static] main.py:75 undefined name: C_t"
+  ],
+  "warnings": [
+    "Contraction code in `main.py` is not from the generate_einsum tool — this is a code-generation risk.",
+    "The actual contraction logic is loaded via `exec(open(sink_file).read())` from an external copied sink file, but that file text is not provided here, so it cannot be verified that this is one combined `multi_hadron_2pt` object with full 9-quark Wick contractions rather than factorized baryon products.",
+    "Because the sink file is copied at runtime from `/public/home/tangmen/work_pyquda/LQCD_Master/sink_three_baryon_local9q_multi_hadron_2pt.py`, reproducibility and submission portability depend on an external path outside the run directory; if that file changes or is unavailable, the job behavior changes or fails.",
+    "The sink-file copy is performed only on rank 0 with no explicit synchronization before all ranks execute `exec(open(sink_file).read())`; this is a race risk on distributed filesystems.",
+    "Per the review rule, trusted generated contraction sections should carry a `# FROM generate_einsum (...)` watermark on the first line; since the sink file content is not shown, there is no evidence that the loaded multi-hadron contraction is tool-generated and verified.",
+    "The script uses `exec` and fallback probing of several possible correlator variable names, which is looser than the target flat, deterministic PyQUDA production-script style and makes the executor dependent on undocumented sink-file conventions."
+  ],
+  "notes": "The stout-smeared inversion setup, point source at `[0,0,0,0]`, and reuse of one light propagator for u/d lines are consistent with the approved plan. The static-analysis findings about `two_pt_result`/`twopt`/`C_t` are only conditional runtime failures because those names may be created by the executed sink file."
+}

@@ -1,0 +1,15 @@
+{
+  "summary": "The executor output is close to the requested PyQUDA workflow, but it contains a clear runtime failure and one code-generation trust risk that should be reviewed before submission.",
+  "errors": [
+    "`main.py` uses `two_pt_result` after `exec(open(sink_file).read())`, but static analysis confirms `two_pt_result` is undefined; this will raise a runtime `NameError` on rank 0 and prevent output.",
+    "The main script depends on an external generated file `sink_local_two_baryon_six_quark_2pt.py`, but that file is not shown here; if it is absent in the run directory, `exec(open(sink_file).read())` will fail immediately with `FileNotFoundError`, breaking both test and production submissions.",
+    "[static] main.py:51 undefined name: two_pt_result"
+  ],
+  "warnings": [
+    "Contraction code is delegated to `sink_local_two_baryon_six_quark_2pt.py`, so the review cannot verify from the provided text that the observable is truly one non-factorized `multi_hadron_2pt` six-quark object with per-baryon `P_plus` projection rather than a product of two baryon 2pt correlators; this needs human confirmation against the generated sink file.",
+    "Because the sink/contraction code is not embedded in `main.py`, the required `# FROM generate_einsum` watermark cannot be checked in the reviewed text; if the generated sink file lacks the generator watermark, that is a code-generation risk.",
+    "`main.py` is structurally acceptable as a flat PyQUDA production script, but the use of `exec()` on an external Python file reduces readability and auditability for an LQCD review, especially for verifying the per-block projector placement and local common sink-point contraction semantics.",
+    "The shell scripts are mostly clean, but they hardcode the run directory and rely on `~/.cache` for `resource_path`; on batch systems `~/.cache` may be non-persistent or node-local, which is a runtime/performance risk for QUDA autotuning cache reuse rather than a correctness error."
+  ],
+  "notes": "Static analysis only confirmed the undefined `two_pt_result` issue. No additional clear shell-script errors were evident from the provided text."
+}

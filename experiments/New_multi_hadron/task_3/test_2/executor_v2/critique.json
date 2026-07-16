@@ -1,0 +1,15 @@
+{
+  "summary": "Current executor output has a clear runtime failure and a clear submission mismatch with the approved 8-rank setup; the contraction path also carries a code-generation trust risk unless the sink file is verified as tool-generated.",
+  "errors": [
+    "`main.py` will fail at runtime because `two_pt_result` is undefined at save time (`main.py:59` per static analysis).",
+    "The submission scripts run `mpirun -n 4` with SLURM requesting 4 tasks, but the approved task and `main.py` require 8 MPI ranks with `grid_size = [1, 1, 2, 4]`; this rank/grid mismatch is a clear execution error.",
+    "Both test and full submission scripts use 1 node with 4 GPUs instead of the approved 2 nodes × 4 GPUs / 8 ranks, so the requested production layout is not being executed.",
+    "[static] main.py:59 undefined name: two_pt_result"
+  ],
+  "warnings": [
+    "Contraction code trust risk: `main.py` delegates the actual multi-hadron contraction via `exec(open(sink_file).read())`, but the provided review text does not show whether `sink_uud_uuds_local_9q_2pt.py` begins with `# FROM generate_einsum (multi_hadron_2pt)`. If it does not, this is a code-generation risk.",
+    "The sink file is loaded by relative path only. This is acceptable if the run directory is prepared exactly as expected, but it is a submission-flow risk because missing or misplaced `sink_uud_uuds_local_9q_2pt.py` will cause immediate failure.",
+    "`main.py` itself does not visibly show that the correlator is a single `multi_hadron_2pt` object with per-baryon `P_plus` projection rather than a product of separate baryon 2pt correlators; that physics requirement depends entirely on the unseen sink file and should be human-checked."
+  ],
+  "notes": "Static analysis confirms the undefined-name failure in `main.py`. No additional shell syntax errors were reported, but the MPI/job-resource configuration still clearly deviates from the original task."
+}
