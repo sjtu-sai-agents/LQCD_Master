@@ -25,6 +25,9 @@ from utils.skill_utils import (
     ToolRegistry,
 )
 
+CFG_NUMBER_PLACEHOLDER = "{cfg}"
+
+
 class ExecutorAgent:
     def __init__(
         self,
@@ -70,7 +73,7 @@ class ExecutorAgent:
         version = max(1, int(version))
         return self.run_dir / f"executor_v{version}"
 
-    def generate_and_submit_test(
+    def generate_and_submit(
         self,
         task: str,
         planner_output: dict[str, Any],
@@ -78,7 +81,7 @@ class ExecutorAgent:
         feedback: str | None = None,
         previous_bundle: dict[str, Any] | None = None,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
-        self._print_stage_start("generate_and_submit_test", version=version)
+        self._print_stage_start("generate_and_submit", version=version)
         bundle = self.generate_bundle(
             task=task,
             planner_output=planner_output,
@@ -87,12 +90,13 @@ class ExecutorAgent:
             previous_bundle=previous_bundle,
         )
         version_dir = self._version_dir(version)
-        test_submit_path = Path(str(bundle["test_submit_path"]))
+        submit_path = Path(str(bundle["submit_path"]))
 
-        submit_result = self._submit_test_script(test_submit_path)
-        write_json(version_dir / "submit_test_result.json", submit_result)
+        self._require_ready_bundle(bundle)
+        submit_result = self._submit_script(submit_path)
+        write_json(version_dir / "submit_result.json", submit_result)
         self._print_stage_done(
-            "generate_and_submit_test",
+            "generate_and_submit",
             version=version,
             extra=f"submit_ok={submit_result.get('ok')} | job_id={submit_result.get('job_id')}",
         )
@@ -183,7 +187,7 @@ class ExecutorAgent:
                     message=f"validation failed (attempt {validate_attempt + 1}): {error_msg}; retrying with feedback"
                 )
                 missing_fields = {}
-                for key in ["main_program", "test_submit", "full_submit"]:
+                for key in ["main_program", "submit"]:
                     val = final_payload.get(key, None)
                     if isinstance(val, str) and val.strip():
                         missing_fields[key] = val
@@ -191,9 +195,9 @@ class ExecutorAgent:
                         missing_fields[key] = json.dumps(val, indent=2)
                 retry_feedback = (
                     f"Your previous output was incomplete: {error_msg}.\n"
-                    f"You MUST include ALL 4 fields: main_program (complete Python code), "
-                    f"test_submit (SLURM sbatch spec), full_submit (SLURM sbatch spec), "
-                    f"and notes (optional). Please regenerate with the missing field(s)."
+                    f"You MUST include ALL 3 fields: main_program (complete Python code), "
+                    f"submit (SLURM sbatch spec), and notes (optional). "
+                    f"Please regenerate with the missing field(s)."
                 )
                 rewrite_payload, rewrite_trace = self._run_rewriter_stage(
                     task=task,
@@ -213,16 +217,14 @@ class ExecutorAgent:
         final_bundle_data["main_program"] = self._write_sink_files(solve_trace, version_dir, final_bundle_data["main_program"])
         static_report = self._run_static_analysis_stage(
             main_program=final_bundle_data["main_program"],
-            test_submit_script=final_bundle_data["test_submit"],
-            full_submit_script=final_bundle_data["full_submit"],
+            submit_script=final_bundle_data["submit"],
         )
         critique_report, critique_trace = self._run_critique_stage(
             task=task,
             plan_yaml=plan_yaml,
             summary_md=summary_md,
             main_program=final_bundle_data["main_program"],
-            test_submit_script=final_bundle_data["test_submit"],
-            full_submit_script=final_bundle_data["full_submit"],
+            submit_script=final_bundle_data["submit"],
             static_analysis_report=static_report,
         )
         critique_report = self._merge_static_analysis_into_critique(critique_report, static_report)
@@ -248,8 +250,7 @@ class ExecutorAgent:
                 executor_dir=str(version_dir),
                 current_code={
                     "main_program": final_bundle_data["main_program"],
-                    "test_submit": final_bundle_data["test_submit"],
-                    "full_submit": final_bundle_data["full_submit"],
+                    "submit": final_bundle_data["submit"],
                 },
                 critique_summary=critique_report["summary"],
                 errors=critique_report["errors"],
@@ -257,31 +258,35 @@ class ExecutorAgent:
                 feedback=feedback,
             )
             final_payload = rewrite_payload
-            # Suggestion 1 (static check loop): catch ValueError from rewriter, raise critique error to abort loop
             try:
                 final_bundle_data = self._build_bundle_data_from_payload(final_payload, version_dir)
             except ValueError as e:
+                validation_error = f"Rewrite output invalid: {e}"
                 self._print_stage_info(
                     "executor_rewrite", version=version,
-                    message=f"rewrite produced incomplete output: {e}; aborting static check loop"
+                    message=f"{validation_error}; retaining existing errors and continuing"
                 )
-                # Force critque_report to have no errors so the while loop terminates
-                critique_report["errors"] = []
-                critique_report["summary"] = f"Rewrite failed: {e}. Using previous valid bundle."
-                break
+                critique_report = self._record_rewrite_validation_failure(
+                    critique_report=critique_report,
+                    iteration=iteration,
+                    round_number=static_check_round,
+                    rewrite_payload=rewrite_payload,
+                    rewrite_trace=rewrite_trace,
+                    static_report=static_report,
+                    validation_error=validation_error,
+                )
+                continue
             final_bundle_data["main_program"] = self._write_sink_files(rewrite_trace, version_dir, final_bundle_data["main_program"])
             static_report = self._run_static_analysis_stage(
                 main_program=final_bundle_data["main_program"],
-                test_submit_script=final_bundle_data["test_submit"],
-                full_submit_script=final_bundle_data["full_submit"],
+                submit_script=final_bundle_data["submit"],
             )
             critique_report, critique_trace = self._run_critique_stage(
                 task=task,
                 plan_yaml=plan_yaml,
                 summary_md=summary_md,
                 main_program=final_bundle_data["main_program"],
-                test_submit_script=final_bundle_data["test_submit"],
-                full_submit_script=final_bundle_data["full_submit"],
+                submit_script=final_bundle_data["submit"],
                 static_analysis_report=static_report,
             )
             critique_report = self._merge_static_analysis_into_critique(critique_report, static_report)
@@ -306,22 +311,21 @@ class ExecutorAgent:
             )
 
         main_program_path = version_dir / "main.py"
-        test_submit_path = version_dir / "submit_test.sh"
-        full_submit_path = version_dir / "submit_full.sh"
+        submit_path = version_dir / "submit.sh"
         static_analysis_report_path = version_dir / "static_analysis.json"
         critique_report_path = version_dir / "critique.json"
 
         write_text(main_program_path, final_bundle_data["main_program"])
-        write_text(test_submit_path, final_bundle_data["test_submit"])
-        write_text(full_submit_path, final_bundle_data["full_submit"])
+        write_text(submit_path, final_bundle_data["submit"])
         write_json(static_analysis_report_path, static_report)
         write_json(critique_report_path, critique_report)
         self._print_stage_info("executor", version=version, message=f"artifacts_saved={version_dir}")
 
+        bundle_status = "needs_review" if critique_report["errors"] else "ready"
         bundle = {
+            "status": bundle_status,
             "main_program_path": str(main_program_path.resolve()),
-            "test_submit_path": str(test_submit_path.resolve()),
-            "full_submit_path": str(full_submit_path.resolve()),
+            "submit_path": str(submit_path.resolve()),
             "static_analysis_report_path": str(static_analysis_report_path.resolve()),
             "critique_report_path": str(critique_report_path.resolve()),
             "static_analysis": static_report,
@@ -344,43 +348,68 @@ class ExecutorAgent:
                 "critique_payload": self.critique_payload,
                 "rewrite_payload": self.rewrite_payload,
                 "stage_traces": self.stage_traces,
-                "final_submit_specs": {
-                    "test_submit": final_bundle_data["test_submit_spec"],
-                    "full_submit": final_bundle_data["full_submit_spec"],
-                },
+                "final_submit_spec": final_bundle_data["submit_spec"],
                 "bundle": bundle,
                 "trajectory": self.trajectory,
             },
         )
         return bundle
 
-    def submit_full(self, bundle: dict[str, Any], version: int) -> dict[str, Any]:
-        self._print_stage_start("submit_full", version=version)
+    def submit(self, bundle: dict[str, Any], version: int) -> dict[str, Any]:
+        self._print_stage_start("submit", version=version)
         version_dir = self._version_dir(version)
-        script_path = str(bundle.get("full_submit_path", ""))
-        result = self.submit_tool.submit(script_path)
-        write_json(version_dir / "submit_full_result.json", result)
+        script_path = Path(str(bundle.get("submit_path", "")))
+        self._require_ready_bundle(bundle)
+        result = self._submit_script(script_path)
+        write_json(version_dir / "submit_result.json", result)
         self._print_stage_done(
-            "submit_full",
-            version=version,
-            extra=(
-                f"ok={result.get('ok')} | job_id={result.get('job_id')}"
-            ),
-        )
-        return result
-
-    def submit_test(self, bundle: dict[str, Any], version: int) -> dict[str, Any]:
-        self._print_stage_start("submit_test", version=version)
-        version_dir = self._version_dir(version)
-        script_path = Path(str(bundle.get("test_submit_path", "")))
-        result = self._submit_test_script(script_path)
-        write_json(version_dir / "submit_test_result.json", result)
-        self._print_stage_done(
-            "submit_test",
+            "submit",
             version=version,
             extra=f"ok={result.get('ok')} | job_id={result.get('job_id')}",
         )
         return result
+
+    def _require_ready_bundle(self, bundle: dict[str, Any]) -> None:
+        critique = bundle.get("critique", {})
+        errors = critique.get("errors", []) if isinstance(critique, dict) else []
+        if not isinstance(errors, list):
+            errors = []
+        status = str(bundle.get("status", "needs_review" if errors else "ready"))
+
+        if (status != "ready" or errors) and not bundle.get("human_approved", False):
+            raise RuntimeError(
+                "Refusing to submit an executor bundle that still requires review. "
+                "Resolve the critique errors or record explicit human approval first."
+            )
+
+    def _record_rewrite_validation_failure(
+        self,
+        *,
+        critique_report: dict[str, Any],
+        iteration: dict[str, Any],
+        round_number: int,
+        rewrite_payload: dict[str, Any],
+        rewrite_trace: list[dict[str, Any]],
+        static_report: dict[str, Any],
+        validation_error: str,
+    ) -> dict[str, Any]:
+        report = dict(critique_report)
+        errors = list(report.get("errors", []))
+        if validation_error not in errors:
+            errors.append(validation_error)
+        report["errors"] = errors
+        report["summary"] = validation_error
+        iteration["static_check_rewrite_rounds"].append(
+            {
+                "round": round_number,
+                "rewrite_payload": rewrite_payload,
+                "rewrite_trace": rewrite_trace,
+                "validation_error": validation_error,
+                "static_analysis": static_report,
+                "critique": report,
+            }
+        )
+        return report
 
     def collect_evidence_paths(self, bundle: dict[str, Any], version: int) -> list[str]:
         version_dir = self._version_dir(version)
@@ -389,7 +418,7 @@ class ExecutorAgent:
             for p in sorted(version_dir.rglob("*")):
                 if p.is_file() and p.suffix in {".npy", ".out", ".err", ".json", ".log", ".txt"}:
                     files.append(str(p.resolve()))
-        for key in ["main_program_path", "test_submit_path", "full_submit_path"]:
+        for key in ["main_program_path", "submit_path"]:
             p = str(bundle.get(key, ""))
             if p and p not in files:
                 files.append(p)
@@ -432,8 +461,7 @@ class ExecutorAgent:
         plan_yaml: str,
         summary_md: str,
         main_program: str,
-        test_submit_script: str,
-        full_submit_script: str,
+        submit_script: str,
         static_analysis_report: dict[str, Any],
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         self._active_stage = "executor_critique"
@@ -445,8 +473,7 @@ class ExecutorAgent:
                 "plan_yaml": plan_yaml,
                 "summary_md": summary_md,
                 "main_program": main_program,
-                "test_submit_script": test_submit_script,
-                "full_submit_script": full_submit_script,
+                "submit_script": submit_script,
                 "static_analysis_report": static_analysis_report,
             },
         )
@@ -525,14 +552,12 @@ class ExecutorAgent:
         self,
         *,
         main_program: str,
-        test_submit_script: str,
-        full_submit_script: str,
+        submit_script: str,
     ) -> dict[str, Any]:
         self._print_stage_start("executor_static_analysis")
         report = self._analyze_bundle_static(
             main_program=main_program,
-            test_submit_script=test_submit_script,
-            full_submit_script=full_submit_script,
+            submit_script=submit_script,
         )
         self.static_analysis_payload = report
         self.stage_traces["executor_static_analysis"] = []
@@ -562,7 +587,7 @@ class ExecutorAgent:
 
     def _flatten_static_analysis_errors(self, static_report: dict[str, Any]) -> list[str]:
         errors: list[str] = []
-        for key in ("main_errors", "test_sh_errors", "full_sh_errors"):
+        for key in ("main_errors", "submit_sh_errors"):
             for item in static_report.get(key, []) or []:
                 text = str(item).strip()
                 if text:
@@ -595,18 +620,13 @@ class ExecutorAgent:
 
     def _build_bundle_data_from_payload(self, payload: dict[str, Any], version_dir: Path) -> dict[str, Any]:
         main_program = self._require_payload_field(payload, "main_program")
-        test_submit_spec = self._require_submit_spec(payload, "test_submit", expected_program="main.py")
-        full_submit_spec = self._require_submit_spec(payload, "full_submit", expected_program="main.py")
-        test_submit_spec = self._normalize_submit_spec_paths(test_submit_spec, version_dir, stem="test")
-        full_submit_spec = self._normalize_submit_spec_paths(full_submit_spec, version_dir, stem="full")
-        test_submit = self._render_submit_script(test_submit_spec, script_dir=version_dir)
-        full_submit = self._render_submit_script(full_submit_spec, script_dir=version_dir)
+        submit_spec = self._require_submit_spec(payload, "submit", expected_program="main.py")
+        submit_spec = self._normalize_submit_spec_paths(submit_spec, version_dir, stem="submit")
+        submit = self._render_submit_script(submit_spec, script_dir=version_dir)
         return {
             "main_program": main_program,
-            "test_submit": test_submit,
-            "full_submit": full_submit,
-            "test_submit_spec": test_submit_spec,
-            "full_submit_spec": full_submit_spec,
+            "submit": submit,
+            "submit_spec": submit_spec,
         }
 
     def _load_previous_code(self, previous_bundle: dict[str, Any] | None) -> dict[str, str] | None:
@@ -622,12 +642,11 @@ class ExecutorAgent:
             return read_text(path)
         return {
             "main_program": _safe_read("main_program_path"),
-            "test_submit": _safe_read("test_submit_path"),
-            "full_submit": _safe_read("full_submit_path"),
+            "submit": _safe_read("submit_path"),
         }
 
-    def _submit_test_script(self, script_path: Path) -> dict[str, Any]:
-        self._print_stage_info("submit_test", message=f"submit_script={script_path}")
+    def _submit_script(self, script_path: Path) -> dict[str, Any]:
+        self._print_stage_info("submit", message=f"submit_script={script_path}")
         return self.submit_tool.submit(str(script_path))
 
     def _collect_input_facts(self) -> dict[str, Any]:
@@ -965,10 +984,8 @@ class ExecutorAgent:
                 f"Plan summary:\n{payload.get('summary_md', '')}\n\n"
                 "Current main program:\n"
                 f"{payload.get('main_program', '')}\n\n"
-                "Current test submission script:\n"
-                f"{payload.get('test_submit_script', '')}\n\n"
-                "Current full submission script:\n"
-                f"{payload.get('full_submit_script', '')}\n\n"
+                "Current submission script:\n"
+                f"{payload.get('submit_script', '')}\n\n"
                 "Static analysis report:\n"
                 f"{json.dumps(payload.get('static_analysis_report') or {}, ensure_ascii=False, indent=2)}\n"
             )
@@ -998,13 +1015,11 @@ class ExecutorAgent:
         self,
         *,
         main_program: str,
-        test_submit_script: str,
-        full_submit_script: str,
+        submit_script: str,
     ) -> dict[str, Any]:
         return analyze_bundle_static(
             main_program=main_program,
-            test_submit_script=test_submit_script,
-            full_submit_script=full_submit_script,
+            submit_script=submit_script,
         )
 
     def _print_stage_start(self, stage: str, *, version: int | None = None, extra: str = "") -> None:
@@ -1071,23 +1086,21 @@ class ExecutorAgent:
             )
 
         args = run.get("args")
-        if not isinstance(args, (list, str)):
-            raise ValueError(f"executor model submit spec must use run.args as list[str] or str: {key}")
-        if isinstance(args, list):
-            args = [str(item) for item in args if str(item).strip()]
-
-        array = job.get("array")
-        if array is None:
-            array = ""
-        elif not isinstance(array, str):
-            array = str(array)
+        if not isinstance(args, list):
+            raise ValueError(f"executor model submit spec must use run.args as list[str]: {key}")
+        args = [str(item) for item in args if str(item).strip()]
+        cfg_occurrences = sum(item.count(CFG_NUMBER_PLACEHOLDER) for item in args)
+        if cfg_occurrences != 1:
+            raise ValueError(
+                f"executor model submit spec run.args must include exactly one "
+                f"{CFG_NUMBER_PLACEHOLDER!r} configuration placeholder: {key}"
+            )
 
         return {
             "job": {
                 "name": str(job["name"]).strip(),
                 "output": str(job["output"]).strip(),
                 "error": str(job["error"]).strip(),
-                "array": array.strip(),
                 "time": str(job["time"]).strip(),
             },
             "run": {
@@ -1127,9 +1140,6 @@ class ExecutorAgent:
         lines.append(f"#SBATCH -p {self._require_config_value(slurm_cfg, 'partition')}")
         lines.append(f"#SBATCH --output={job['output']}")
         lines.append(f"#SBATCH --error={job['error']}")
-        array = str(job.get("array", "")).strip()
-        if array:
-            lines.append(f"#SBATCH --array={array}")
         lines.append(f"#SBATCH --nodes={self._require_config_value(slurm_cfg, 'nodes')}")
         lines.append(f"#SBATCH -n {ntasks}")
         lines.append(f"#SBATCH --gres={self._require_config_value(slurm_cfg, 'gres')}")
@@ -1176,17 +1186,50 @@ class ExecutorAgent:
         launch = build_runtime_launch(runtime_cfg)
         if not launch:
             raise ValueError("submit config missing required runtime launch settings")
-        args = run.get("args", [])
-        if isinstance(args, list):
-            arg_text = " ".join([str(item) for item in args])
-#            arg_text = shlex.join([str(item) for item in args])
-        else:
-            arg_text = str(args).strip()
-        command_parts = [launch, run["program"]]
-        if arg_text:
-            command_parts.append(arg_text)
-        lines.extend(["", " ".join(command_parts).rstrip(), ""])
+        default_cfg = self._default_cfg_number(ensemble_cfg)
+        single_command = self._render_command_line(run, launch, default_cfg)
+        batch_command = self._render_command_line(run, launch, "$task_id")
+        start, end, step = self._parse_cfg_range(slurm_cfg)
+        lines.extend(
+            [
+                "",
+                single_command,
+                "",
+                "# Batch production loop: uncomment after verifying the single-cfg run.",
+                f"# for task_id in $(seq {start} {step} {end}); do",
+                f'#     {batch_command} || echo "[skip] cfg=$task_id failed, continue"',
+                "# done",
+                "",
+            ]
+        )
         return "\n".join(lines)
+
+    def _default_cfg_number(self, ensemble_cfg: dict[str, Any]) -> str:
+        cfg_nums = ensemble_cfg.get("cfg_num", [])
+        if not isinstance(cfg_nums, list) or not cfg_nums:
+            raise ValueError("submit config requires at least one ensemble.cfg_num value")
+        default_cfg = str(cfg_nums[0]).strip()
+        if not default_cfg:
+            raise ValueError("submit config ensemble.cfg_num contains an empty value")
+        return default_cfg
+
+    def _parse_cfg_range(self, slurm_cfg: dict[str, Any]) -> tuple[int, int, int]:
+        raw = str(slurm_cfg.get("array", "")).strip()
+        match = re.fullmatch(r"(\d+)-(\d+)(?::(\d+))?", raw)
+        if not match:
+            raise ValueError("submit config slurm.array must use start-end[:step] format")
+        start = int(match.group(1))
+        end = int(match.group(2))
+        step = int(match.group(3) or "1")
+        if start > end or step <= 0:
+            raise ValueError("submit config slurm.array must have start <= end and a positive step")
+        return start, end, step
+
+    def _render_command_line(self, run: dict[str, Any], launch: str, cfg_value: str) -> str:
+        args = [str(item).replace(CFG_NUMBER_PLACEHOLDER, cfg_value) for item in run["args"]]
+        if any(CFG_NUMBER_PLACEHOLDER in item for item in args):
+            raise ValueError("submit script rendering left an unresolved configuration placeholder")
+        return " ".join([launch, str(run["program"]), *args]).rstrip()
 
     def _require_config_value(self, section: dict[str, Any], key: str) -> str:
         value = section.get(key)

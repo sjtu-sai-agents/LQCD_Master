@@ -66,8 +66,7 @@ class WorkflowOrchestrator:
             "started_at": datetime.now().isoformat(),
             "planner": {},
             "executor": {},
-            "test_submission": {},
-            "full_submission": {},
+            "submission": {},
         }
         self._save_state()
 
@@ -78,17 +77,13 @@ class WorkflowOrchestrator:
         print("==================== [ Executor ] ====================")
         bundle, exec_version = self._run_executor_stage(planner_output)
         if self.test_mode:
-            self.state["test_submission"] = {
+            self.state["submission"] = {
                 "approved": False,
                 "result": {"skipped": True, "reason": "test_mode"},
             }
-            self.state["full_submission"] = {
-                "approved": False,
-                "result": {"skipped": True, "reason": "not_submitted_in_main_workflow"},
-            }
             self._save_state()
         else:
-            self._run_test_submission_stage(bundle, exec_version, planner_output)
+            self._run_submission_stage(bundle, exec_version, planner_output)
 
         self.state["finished_at"] = datetime.now().isoformat()
         self.state["status"] = "completed"
@@ -151,6 +146,7 @@ class WorkflowOrchestrator:
         self.state["executor"] = {
             "version": exec_version,
             "bundle": bundle,
+            "status": bundle.get("status", "needs_review"),
             "critique": bundle.get("critique", {}),
             "mode": "generate_only",
             "checkpoints": [],
@@ -192,13 +188,14 @@ class WorkflowOrchestrator:
 
             self.state["executor"]["version"] = exec_version
             self.state["executor"]["bundle"] = bundle
+            self.state["executor"]["status"] = bundle.get("status", "needs_review")
             self.state["executor"]["critique"] = bundle.get("critique", {})
             self.state["executor"]["mode"] = "generate_only"
             self._save_state()
 
         return bundle, exec_version
 
-    def _run_test_submission_stage(
+    def _run_submission_stage(
         self,
         bundle: dict[str, Any],
         version: int,
@@ -212,8 +209,8 @@ class WorkflowOrchestrator:
 
         while True:
             version_dir = self.executor._version_dir(current_version)
-            result = self.executor.submit_test(bundle=current_bundle, version=current_version)
-            print("[Queue] Waiting for test job output...")
+            result = self.executor.submit(bundle=current_bundle, version=current_version)
+            print("[Queue] Waiting for job output...")
             monitor_status = self._wait_for_test_job_output(
                 bundle=current_bundle,
                 submitted_job_id=result.get("job_id"),
@@ -233,17 +230,13 @@ class WorkflowOrchestrator:
             }
             attempts.append(attempt)
 
-            self.state["test_submission"] = {
+            self.state["submission"] = {
                 "approved": True,
                 "version": current_version,
                 "result": result,
                 "monitor_status": monitor_status,
                 "queue_status": queue_status,
                 "attempts": attempts,
-            }
-            self.state["full_submission"] = {
-                "approved": False,
-                "result": {"skipped": True, "reason": "main_workflow_stops_after_test_submission"},
             }
             self._save_state()
 
@@ -276,6 +269,7 @@ class WorkflowOrchestrator:
                 raise
             self.state["executor"]["version"] = current_version
             self.state["executor"]["bundle"] = current_bundle
+            self.state["executor"]["status"] = current_bundle.get("status", "needs_review")
             self.state["executor"]["critique"] = current_bundle.get("critique", {})
             self.state["executor"]["mode"] = "dynamic_test_rewrite"
             self._save_state()
@@ -360,7 +354,7 @@ class WorkflowOrchestrator:
         }
 
     def _extract_output_hint(self, bundle: dict[str, Any]) -> dict[str, Any]:
-        script_path = Path(str(bundle.get("test_submit_path", "")))
+        script_path = Path(str(bundle.get("submit_path", "")))
         main_program_path = Path(str(bundle.get("main_program_path", "")))
         script_text = read_text(script_path)
         out_match = re.search(r"--out\s+([^\s]+)", script_text)
@@ -472,7 +466,7 @@ class WorkflowOrchestrator:
         bundle: dict[str, Any],
         submitted_job_id: str | None,
     ) -> dict[str, str]:
-        script_path = Path(str(bundle.get("test_submit_path", "")))
+        script_path = Path(str(bundle.get("submit_path", "")))
         script_text = read_text(script_path)
         stdout_match = re.search(r"^#SBATCH --output=(.+)$", script_text, flags=re.MULTILINE)
         stderr_match = re.search(r"^#SBATCH --error=(.+)$", script_text, flags=re.MULTILINE)
@@ -760,8 +754,7 @@ class WorkflowOrchestrator:
 
     def _checkpoint_executor(self, bundle: dict[str, Any], version: int) -> tuple[bool, str]:
         shared_code = read_text(Path(str(bundle.get("main_program_path", ""))))
-        test_submit = read_text(Path(str(bundle.get("test_submit_path", ""))))
-        full_submit = read_text(Path(str(bundle.get("full_submit_path", ""))))
+        submit_script = read_text(Path(str(bundle.get("submit_path", ""))))
         critique = bundle.get("critique", {})
         summary = str(critique.get("summary", "")).strip()
         errors = critique.get("errors", [])
@@ -770,8 +763,10 @@ class WorkflowOrchestrator:
             errors = []
         if not isinstance(warnings, list):
             warnings = []
-        checkpoint_title = "Scripts generated. Approval will trigger the test submission and queue inspection"
-        prompt_text = "[Executor Checkpoint] Press Enter to submit the test job, or provide revision feedback: "
+        status = str(bundle.get("status", "needs_review" if errors else "ready"))
+        requires_review = status != "ready" or bool(errors)
+        checkpoint_title = "Submission script generated. Approval will trigger the single-cfg job and queue inspection"
+        prompt_text = "[Executor Checkpoint] Press Enter to submit the single-cfg job, or provide revision feedback: "
         if self.test_mode:
             checkpoint_title = "Scripts generated. Test mode is active, so no job will be submitted"
             prompt_text = "[Executor Checkpoint] Press Enter to finish, or provide revision feedback: "
@@ -782,11 +777,8 @@ class WorkflowOrchestrator:
         print("PYQUDA CODE")
         print(shared_code)
         print("-" * 80)
-        print("TEST SUBMIT SCRIPT")
-        print(test_submit)
-        print("-" * 80)
-        print("FULL SUBMIT SCRIPT")
-        print(full_submit)
+        print("SUBMIT SCRIPT")
+        print(submit_script)
         print("-" * 80)
         print("PLAN SUMMARY")
         print(summary or "(none)")
@@ -800,6 +792,12 @@ class WorkflowOrchestrator:
         print("=" * 80)
 
         if self.non_interactive:
+            if requires_review:
+                details = "\n".join(f"- {item}" for item in errors) or "- bundle status requires review"
+                return False, (
+                    "The executor bundle still requires review. Resolve every issue before resubmission:\n"
+                    f"{details}"
+                )
             return True, ""
 
         try:
@@ -809,6 +807,11 @@ class WorkflowOrchestrator:
             raw = input(prompt_text)
         feedback = raw.strip()
         if not feedback:
+            bundle["human_approved"] = True
+            bundle["human_approval"] = {
+                "approved_at": datetime.now().isoformat(),
+                "approved_with_unresolved_errors": requires_review,
+            }
             return True, ""
         return False, feedback
 

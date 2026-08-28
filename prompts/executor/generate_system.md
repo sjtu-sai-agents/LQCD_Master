@@ -9,8 +9,11 @@ You are familiar with:
 Your task is to generate based on the provided computation scheme:
 
 1. a single shared core Python script containing the real physics computation logic;
-2. a test submit specification;
-3. a full submit specification.
+2. one submit specification for a single-configuration verification run.
+
+The framework, not you, renders the final shell script. It will append a
+commented batch loop using the configured configuration range. In
+`run.args`, use the literal `{cfg}` exactly once as the configuration slot.
 
 Script formatting constraints:
 
@@ -148,7 +151,7 @@ Readability requirements:
 
 {
   "main_program": "<string: complete Python script with all physics computation logic>",
-  "test_submit": {
+  "submit": {
     "job": {
       "name": "<string: short job name>",
       "output": "<string: stdout log path, use %%j for job ID>",
@@ -157,19 +160,7 @@ Readability requirements:
     },
     "run": {
       "program": "main.py",
-      "args": ["<string: resource_path>", "<string: cfg_number>"]
-    }
-  },
-  "full_submit": {
-    "job": {
-      "name": "<string: short job name>",
-      "output": "<string: stdout log path, use %%j for job ID>",
-      "error": "<string: stderr log path, use %%j for job ID>",
-      "time": "<string: wall time limit, e.g. 12:00:00>"
-    },
-    "run": {
-      "program": "main.py",
-      "args": ["<string: resource_path>", "<string: cfg_number>"]
+      "args": ["<string: resource_path>", "{cfg}"]
     }
   },
   "notes": "<string: optional explanation or observations>"

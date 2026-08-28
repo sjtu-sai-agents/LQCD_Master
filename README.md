@@ -57,6 +57,7 @@ Natural-language task
 **Key design decisions:**
 
 - **Human in the loop.** Every stage has a checkpoint — the system never submits to the cluster without confirmation.
+- **Single submission script.** The Executor writes one `submit.sh`: its active command verifies the first configured configuration, while a configured batch loop is appended in comments for explicit human activation.
 - **Auto-debugging.** If static analysis detects `errors` in generated code, the executor rewrites automatically (capped at `executor_static_check_rounds`). Warnings are shown but don't block.
 - **Skill routing.** Domain knowledge (correlator theory, PyQUDA API, analysis methods) is injected into LLM prompts per stage, selected by relevance to the current task.
 

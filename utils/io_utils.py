@@ -40,10 +40,6 @@ def extract_json_from_text(text: str) -> dict[str, Any]:
     if not text:
         return {}
 
-    if text.startswith("```"):
-        text = re.sub(r"^```(?:json)?\\s*", "", text)
-        text = re.sub(r"\\s*```$", "", text)
-
     try:
         obj = json.loads(text)
         if isinstance(obj, dict):
@@ -51,16 +47,32 @@ def extract_json_from_text(text: str) -> dict[str, Any]:
     except json.JSONDecodeError:
         pass
 
-    start = text.find("{")
-    end = text.rfind("}")
-    if start >= 0 and end > start:
-        snippet = text[start : end + 1]
+    fenced_blocks = re.findall(
+        r"```(?:json)?\s*(.*?)\s*```",
+        text,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    for block in fenced_blocks:
         try:
-            obj = json.loads(snippet)
+            obj = json.loads(block)
             if isinstance(obj, dict):
                 return obj
         except json.JSONDecodeError:
-            return {"raw_text": text}
+            continue
+
+    decoder = json.JSONDecoder()
+    candidates: list[tuple[int, dict[str, Any]]] = []
+    for match in re.finditer(r"\{", text):
+        try:
+            obj, end = decoder.raw_decode(text[match.start() :])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict):
+            candidates.append((match.start() + end, obj))
+
+    if candidates:
+        return max(candidates, key=lambda item: item[0])[1]
+
     return {"raw_text": text}
 
 

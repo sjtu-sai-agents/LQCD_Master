@@ -10,18 +10,15 @@ from typing import Any
 def analyze_bundle_static(
     *,
     main_program: str,
-    test_submit_script: str,
-    full_submit_script: str,
+    submit_script: str,
 ) -> dict[str, Any]:
     program_report = analyze_python_static(main_program)
     pyquda_report = analyze_pyquda_usage(main_program)
-    test_report = analyze_shell_static(test_submit_script, script_name="submit_test.sh")
-    full_report = analyze_shell_static(full_submit_script, script_name="submit_full.sh")
+    submit_report = analyze_shell_static(submit_script, script_name="submit.sh")
 
     return {
         "main_errors": list(program_report["errors"]) + list(pyquda_report["errors"]),
-        "test_sh_errors": list(test_report["errors"]),
-        "full_sh_errors": list(full_report["errors"]),
+        "submit_sh_errors": list(submit_report["errors"]),
     }
 
 

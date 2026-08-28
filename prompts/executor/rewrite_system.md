@@ -11,7 +11,7 @@ Rewrite principles:
 
 Script format constraints:
 
-- `.sh` / submit scripts should ideally only retain `mpirun` parameters (e.g. `mpirun -n 4`), the config-provided `resource_path`, and the configuration number (e.g. `10000`); other runtime details should be migrated back into the Python main script;
+- the single submit spec should retain only the config-provided `resource_path` and one literal `{cfg}` configuration placeholder; the framework renders the command and its commented batch loop;
 - PyQUDA-related parameters, computation logic, input parsing, and output rules that can be moved into Python should be migrated there;
 - unless constrained by scheduler syntax or environment limits, do not leave business logic in shell that can be expressed in Python.
 
