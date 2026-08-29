@@ -479,7 +479,7 @@ gauge_raw = io.readChromaQIOGauge(cfg_path)
 gauge_raw.toDevice()
 
 gauge_stout = gauge_raw.copy()          # copy BEFORE smearing
-gauge_stout.stoutSmear(n_step, rho, ndim)  # for Dirac inversion
+gauge_stout.stoutSmear(n_steps, rho, dir_ignore)  # for Dirac inversion
 ```
 
 - `gauge_raw` — **raw links**, used only for covariant displacement

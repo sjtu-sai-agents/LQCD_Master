@@ -53,9 +53,9 @@ tol = 1.0e-10
 maxiter = 10000
 multigrid = [[6, 6, 6, 3], [4, 4, 4, 6]]
 
-stout_nstep = 1
-stout_rho = 0.125
-stout_ndim = 4
+n_steps = 1
+rho = 0.125
+dir_ignore = 4
 
 Gamma_cur_bit = 1   # gamma(1) for vector current
 Gamma_T_bit = 1     # projector gamma(1)
@@ -74,7 +74,7 @@ gauge = io.readChromaQIOGauge(cfg_path)
 gauge.toDevice()
 
 gauge_stout = gauge.copy()
-gauge_stout.stoutSmear(stout_nstep, stout_rho, stout_ndim)
+gauge_stout.stoutSmear(n_steps, rho, dir_ignore)
 ```
 
 ### 4. Dirac operators
