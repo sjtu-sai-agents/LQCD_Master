@@ -12,6 +12,7 @@ from typing import Any
 
 import yaml
 
+from utils import freeform
 from utils.config_utils import build_prompt_submit_config_yaml, build_runtime_launch, load_yaml_mapping, resolve_submit_config_presets
 from utils.io_utils import extract_json_from_text, read_text, write_json, write_text
 from utils.prompt_loader import PromptLoader
@@ -68,6 +69,21 @@ class ExecutorAgent:
         self.trajectory: dict[str, Any] = {"iterations": []}
         self._active_stage: str = ""
         self._tool_count_by_stage: dict[str, int] = {}
+        # Freeform tasks: results of the probe job (None = not run), set by the orchestrator.
+        self.probe_results: dict[str, Any] | None = None
+
+    def set_probe_results(self, probe_results: dict[str, Any] | None) -> None:
+        self.probe_results = probe_results
+
+    def default_cfg(self) -> str:
+        return self._default_cfg_number(self.submit_config.get("ensemble", {}))
+
+    def _freeform_block(self, plan_yaml: str, stage: str) -> str:
+        if not freeform.is_freeform(plan_yaml):
+            return ""
+        return "\n" + freeform.render_executor_block(
+            plan_yaml, probe_results=self.probe_results, stage=stage
+        ) + "\n"
 
     def _version_dir(self, version: int) -> Path:
         version = max(1, int(version))
@@ -354,6 +370,83 @@ class ExecutorAgent:
             },
         )
         return bundle
+
+    def generate_probe(self, *, task: str, planner_output: dict[str, Any]) -> dict[str, Any]:
+        """Freeform tasks: write one small probe job that answers the plan's probe questions."""
+        plan_yaml = str(planner_output.get("plan_yaml", ""))
+        probes = freeform.declared_probes(plan_yaml)
+        probe_dir = self.run_dir / "probe"
+        probe_dir.mkdir(parents=True, exist_ok=True)
+        submit_config_yaml = build_prompt_submit_config_yaml(self.raw_submit_config, self.ensemble_presets)
+        input_facts_yaml = yaml.safe_dump(self._collect_input_facts(), allow_unicode=True, sort_keys=False).strip()
+        probe_lines = "\n".join(
+            f"- {p.get('id', f'p{i + 1}')}: {p.get('question', '')}\n  method: {p.get('method', '')}"
+            for i, p in enumerate(probes)
+        )
+        base_message = (
+            f"{self.prompt_loader.load('executor/probe_user.md')}\n\n"
+            f"Original task:\n{task}\n\n"
+            f"Approved plan YAML:\n{plan_yaml}\n\n"
+            f"Probe questions:\n{probe_lines}\n\n"
+            f"Time limit: {freeform.PROBE_TIME_LIMIT}\n\n"
+            "Fixed submission configuration (do not override existing settings):\n"
+            f"{submit_config_yaml or '(none)'}\n\n"
+            f"Probe directory (the job runs here):\n{probe_dir}\n\n"
+            "Observed input facts from the filesystem:\n"
+            f"{input_facts_yaml or '(none)'}\n"
+        )
+
+        self._print_stage_start("executor_probe", extra=f"probes={len(probes)}")
+        message = base_message
+        last_error = ""
+        payload: dict[str, Any] = {}
+        trace: list[dict[str, Any]] = []
+        probe_program = ""
+        submit_spec: dict[str, Any] = {}
+        for attempt in range(2):
+            payload, trace = self._chat_json_autonomous(message, stage="executor_probe", task=task)
+            payload = self._normalize_payload(payload)
+            try:
+                probe_program = self._require_payload_field(payload, "probe_program")
+                submit_spec = self._require_submit_spec(payload, "submit", expected_program="probe.py")
+                last_error = ""
+                break
+            except ValueError as e:
+                last_error = str(e)
+                self._print_stage_info("executor_probe", message=f"invalid output (attempt {attempt + 1}): {last_error}")
+                message = (
+                    f"{base_message}\n\nYour previous output was invalid: {last_error}. "
+                    "Return the complete JSON with probe_program and submit."
+                )
+        if last_error:
+            raise ValueError(f"probe generation failed: {last_error}")
+
+        submit_spec["job"]["time"] = freeform.PROBE_TIME_LIMIT
+        submit_spec = self._normalize_submit_spec_paths(submit_spec, probe_dir, stem="probe")
+        submit_script = self._render_submit_script(submit_spec, script_dir=probe_dir)
+        static_report = self._analyze_bundle_static(main_program=probe_program, submit_script=submit_script)
+        static_errors = self._flatten_static_analysis_errors(static_report)
+
+        probe_path = probe_dir / "probe.py"
+        submit_path = probe_dir / "probe_submit.sh"
+        write_text(probe_path, probe_program)
+        write_text(submit_path, submit_script)
+        bundle = {
+            "status": "needs_review" if static_errors else "ready",
+            "probe_program_path": str(probe_path.resolve()),
+            "submit_path": str(submit_path.resolve()),
+            "static_errors": static_errors,
+            "notes": str(payload.get("notes", "")).strip(),
+            "probes": probes,
+        }
+        write_json(probe_dir / "generation.json", {"bundle": bundle, "payload": payload, "trace": trace, "static_analysis": static_report})
+        self._print_stage_done("executor_probe", tool_calls=len(trace), extra=f"status={bundle['status']}")
+        return bundle
+
+    def submit_probe(self, bundle: dict[str, Any]) -> dict[str, Any]:
+        result = self._submit_script(Path(str(bundle.get("submit_path", ""))))
+        write_json(self.run_dir / "probe" / "submit_result.json", result)
+        return result
 
     def submit(self, bundle: dict[str, Any], version: int) -> dict[str, Any]:
         self._print_stage_start("submit", version=version)
@@ -959,6 +1052,7 @@ class ExecutorAgent:
             "executor_generate": "executor/generate_system.md",
             "executor_critique": "executor/critique_system.md",
             "executor_rewrite": "executor/rewrite_system.md",
+            "executor_probe": "executor/probe_system.md",
         }
         return self.prompt_loader.load(mapping[stage])
 
@@ -975,6 +1069,7 @@ class ExecutorAgent:
                 f"{payload.get('executor_dir', '(unknown)')}\n\n"
                 "Observed input facts from the filesystem:\n"
                 f"{payload.get('input_facts_yaml') or '(none)'}\n"
+                f"{self._freeform_block(str(payload.get('plan_yaml', '')), 'generate')}"
             )
         if stage == "executor_critique":
             return (
@@ -988,6 +1083,7 @@ class ExecutorAgent:
                 f"{payload.get('submit_script', '')}\n\n"
                 "Static analysis report:\n"
                 f"{json.dumps(payload.get('static_analysis_report') or {}, ensure_ascii=False, indent=2)}\n"
+                f"{self._freeform_block(str(payload.get('plan_yaml', '')), 'critique')}"
             )
         if stage == "executor_rewrite":
             feedback = str(payload.get("feedback") or "").strip()
@@ -1008,6 +1104,7 @@ class ExecutorAgent:
                 "Static analysis report:\n"
                 f"{json.dumps(payload.get('static_analysis_report') or {}, ensure_ascii=False, indent=2)}\n"
                 f"User feedback:\n{feedback or '(none)'}\n"
+                f"{self._freeform_block(str(payload.get('plan_yaml', '')), 'rewrite')}"
             )
         raise ValueError(f"unknown executor stage: {stage}")
 

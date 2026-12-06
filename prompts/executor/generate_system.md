@@ -126,7 +126,7 @@ Common reference patterns:
 - DISCONNECTED DIAGRAM: step 4-5: compute all-to-all or stochastic propagator -> loop over volume -> trace of propagator at each site -> volume sum.
 - [ADDITIONAL TYPES]: the above list is not exhaustive. If your task type is not listed, rely on the universal skeleton and your LQCD physics knowledge to build the correct code.
 
-⚠️ IMPORTANT: If the plan YAML contains a `freeform_plan` field (i.e., task_mode: freeform), that means the task does not follow any standard hadron/propagator/correlator pattern. In that case, the universal skeleton above still applies — ignore the per-type reference patterns and instead follow the physical steps described in `freeform_plan`.
+⚠️ IMPORTANT: If the plan YAML contains a `freeform_plan` field (i.e., task_mode: freeform), that means the task does not follow any standard hadron/propagator/correlator pattern. In that case, the universal skeleton above still applies — ignore the per-type reference patterns and instead implement `freeform_plan.steps` in order, save the result as declared in `freeform_plan.output`, and then add a step 7: evaluate the declared verification checks and write the checks file, as described in the "Freeform task contract" block of the user message. These checks are the one exception to the "no runtime checks" and "no postprocessing" rules above: they record pass/fail values only and must never assert, raise or exit.
 
 Before writing code, carefully READ the relevant SKILL.md for your task type:
 - pyquda-tool: for propagators, contractions, covariant shifts, sequential sources

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .executor import ExecutorAgent
+from utils import freeform
 from utils.io_utils import read_text, write_json, write_text
 from .planner import PlannerAgent
 
@@ -73,6 +74,7 @@ class WorkflowOrchestrator:
     def run(self) -> dict[str, Any]:
         print("==================== [ Planner ] ====================")
         planner_output, planner_version = self._run_planner_stage()
+        self._run_probe_stage(planner_output)
         print()
         print("==================== [ Executor ] ====================")
         bundle, exec_version = self._run_executor_stage(planner_output)
@@ -126,6 +128,99 @@ class WorkflowOrchestrator:
             self._save_state()
 
         return planner_output, planner_version
+
+    def _run_probe_stage(self, planner_output: dict[str, Any]) -> None:
+        """Freeform tasks: run one small probe job to settle open API questions before code generation."""
+        plan_yaml = str(planner_output.get("plan_yaml", ""))
+        if not freeform.is_freeform(plan_yaml) or not freeform.declared_probes(plan_yaml):
+            return
+
+        def skip(reason: str) -> None:
+            print(f"[Probe] skipped: {reason}")
+            results = {"skipped": True, "reason": reason}
+            self.executor.set_probe_results(results)
+            self.state["probe"] = results
+            self._save_state()
+
+        print()
+        print("==================== [ Probe ] ====================")
+        if self.test_mode:
+            skip("test mode, no job submission")
+            return
+        try:
+            bundle = self.executor.generate_probe(task=self.task, planner_output=planner_output)
+        except Exception as e:
+            skip(f"probe generation failed: {type(e).__name__}: {e}")
+            return
+
+        approved = self._checkpoint_probe(bundle)
+        if not approved:
+            skip("declined at the probe checkpoint")
+            return
+
+        submit_result = self.executor.submit_probe(bundle)
+        if not submit_result.get("ok"):
+            skip(f"probe submission failed: {submit_result.get('error') or submit_result.get('stderr') or 'unknown'}")
+            return
+
+        print("[Probe] Waiting for probe job output...")
+        monitor = self._wait_for_test_job_output(
+            bundle=bundle,
+            submitted_job_id=submit_result.get("job_id"),
+            timeout_seconds=1200,
+        )
+        stdout_path = str(monitor.get("stdout_path") or "")
+        stdout_text = read_text(Path(stdout_path)) if stdout_path else ""
+        results = {
+            "skipped": False,
+            "job_id": submit_result.get("job_id"),
+            "ok": bool(monitor.get("ok")),
+            "job_state": monitor.get("job_state"),
+            "exit_code": monitor.get("exit_code"),
+            "error": monitor.get("error"),
+            "stdout_excerpt": self._truncate_text_tail(stdout_text, max_chars=8000),
+            "stderr_excerpt": monitor.get("stderr_excerpt", ""),
+        }
+        write_json(self.run_dir / "probe" / "probe_results.json", results)
+        print("[Probe] Probe output:")
+        print(results["stdout_excerpt"] or "(empty)")
+        if results["stderr_excerpt"]:
+            print("[Probe] Probe stderr (tail):")
+            print(results["stderr_excerpt"])
+        self.executor.set_probe_results(results)
+        self.state["probe"] = results
+        self._save_state()
+
+    def _checkpoint_probe(self, bundle: dict[str, Any]) -> bool:
+        print("\n" + "=" * 80)
+        print("[Probe Checkpoint] Probe job generated. Approval submits one short single-cfg job.")
+        print("-" * 80)
+        print("PROBE QUESTIONS")
+        for probe in bundle.get("probes", []):
+            print(f"- {probe.get('id')}: {probe.get('question')}")
+        print("-" * 80)
+        print("PROBE CODE")
+        print(read_text(Path(str(bundle.get("probe_program_path", "")))))
+        print("-" * 80)
+        print("SUBMIT SCRIPT")
+        print(read_text(Path(str(bundle.get("submit_path", "")))))
+        static_errors = bundle.get("static_errors") or []
+        if static_errors:
+            print("-" * 80)
+            print("STATIC ANALYSIS ERRORS")
+            print("\n".join(f"- {item}" for item in static_errors))
+        print("=" * 80)
+
+        if self.non_interactive:
+            return bundle.get("status") == "ready"
+
+        prompt_text = "[Probe Checkpoint] Press Enter to submit the probe job, or type 'skip' to continue without it: "
+        try:
+            from prompt_toolkit import prompt
+            raw = prompt(prompt_text)
+        except ImportError:
+            raw = input(prompt_text)
+        return raw.strip().lower() not in {"skip", "s", "n", "no"}
 
     def _run_executor_stage(self, planner_output: dict[str, Any]) -> tuple[dict[str, Any], int]:
         exec_version = 1
@@ -222,6 +317,12 @@ class WorkflowOrchestrator:
             )
             write_json(version_dir / "queue_status.json", queue_status)
 
+            plan_yaml = str(planner_output.get("plan_yaml", ""))
+            if freeform.is_freeform(plan_yaml) and freeform.declared_checks(plan_yaml):
+                checks_report = self._evaluate_freeform_checks(version_dir, plan_yaml, monitor_status)
+                monitor_status["checks"] = checks_report
+                write_json(version_dir / "checks_report.json", checks_report)
+
             attempt = {
                 "version": current_version,
                 "submit_result": result,
@@ -241,10 +342,12 @@ class WorkflowOrchestrator:
             self._save_state()
 
             if not self._test_monitor_has_error(monitor_status):
+                self._record_freeform_verdict(monitor_status)
                 return
 
             if dynamic_test_round >= max_dynamic_test_rounds:
-                print("[Executor] Test stderr detected, but executor_dynamic_test_rounds has been exhausted")
+                print("[Executor] Test errors or failed checks detected, but executor_dynamic_test_rounds has been exhausted")
+                self._record_freeform_verdict(monitor_status)
                 return
 
             dynamic_test_round += 1
@@ -491,7 +594,44 @@ class WorkflowOrchestrator:
         job_state = str(monitor_status.get("job_state", "")).strip().upper()
         exit_code = str(monitor_status.get("exit_code", "")).strip()
         error = str(monitor_status.get("error", "")).strip()
-        return bool(stderr_excerpt) or self._slurm_status_indicates_failure(job_state=job_state, exit_code=exit_code) or bool(error)
+        checks = monitor_status.get("checks")
+        checks_failed = isinstance(checks, dict) and not checks.get("ok", False)
+        return (
+            bool(stderr_excerpt)
+            or self._slurm_status_indicates_failure(job_state=job_state, exit_code=exit_code)
+            or bool(error)
+            or checks_failed
+        )
+
+    def _evaluate_freeform_checks(
+        self,
+        version_dir: Path,
+        plan_yaml: str,
+        monitor_status: dict[str, Any],
+    ) -> dict[str, Any]:
+        cfg = self.executor.default_cfg()
+        report = freeform.evaluate_checks_file(version_dir / freeform.checks_filename(cfg), plan_yaml)
+        if report.get("error") and not monitor_status.get("ok", False):
+            # The job itself failed; a missing checks file is a consequence, not a separate finding.
+            report["error"] = f"{report['error']} (job did not complete successfully)"
+        print("[Checks] Freeform verification checks:")
+        print(freeform.format_checks_report(report))
+        return report
+
+    def _record_freeform_verdict(self, monitor_status: dict[str, Any]) -> None:
+        checks = monitor_status.get("checks")
+        if not isinstance(checks, dict):
+            return
+        verified = bool(checks.get("ok"))
+        self.state["freeform_verification"] = {
+            "verified": verified,
+            "report": checks,
+        }
+        self._save_state()
+        if verified:
+            print("[Checks] All declared checks passed. The result is still a freeform result: review the new steps before production.")
+        else:
+            print("[Checks] UNVERIFIED: declared checks failed or are missing. Do not enable the batch loop before reviewing them.")
 
     def _build_test_failure_feedback(self, monitor_status: dict[str, Any]) -> str:
         stderr_excerpt = str(monitor_status.get("stderr_excerpt", "")).strip()
@@ -502,6 +642,15 @@ class WorkflowOrchestrator:
         lines = [
             "The submitted test job failed during dynamic testing. Rewrite the implementation to fix the failing test run.",
         ]
+        checks = monitor_status.get("checks")
+        if isinstance(checks, dict) and not checks.get("ok", False):
+            lines.extend(
+                [
+                    "",
+                    "Freeform verification checks did not all pass (fix the computation, not the check):",
+                    freeform.format_checks_report(checks),
+                ]
+            )
         if job_state or exit_code:
             lines.extend(
                 [
@@ -737,6 +886,18 @@ class WorkflowOrchestrator:
         print(str(output.get("summary_md", "")))
         print("-" * 80)
         print(f"Citations: {output.get('citations', [])}")
+        validation = output.get("freeform_validation")
+        if isinstance(validation, dict):
+            print("-" * 80)
+            print("FREEFORM CONTRACT")
+            errors = validation.get("errors") or []
+            warnings = validation.get("warnings") or []
+            print("errors:" if errors else "errors: (none)")
+            for item in errors:
+                print(f"- {item}")
+            print("warnings:" if warnings else "warnings: (none)")
+            for item in warnings:
+                print(f"- {item}")
         print("=" * 80)
 
         if self.non_interactive:
@@ -782,6 +943,18 @@ class WorkflowOrchestrator:
         print("-" * 80)
         print("PLAN SUMMARY")
         print(summary or "(none)")
+        plan_yaml = str((self.state.get("planner", {}).get("output") or {}).get("plan_yaml", ""))
+        if freeform.is_freeform(plan_yaml):
+            print("-" * 80)
+            print("FREEFORM: NEW STEPS (review these lines first)")
+            news = freeform.new_steps(plan_yaml)
+            print("\n".join(f"- {st.get('id')}: {st.get('action')}" for st in news) if news else "(none)")
+            print("FREEFORM: DECLARED CHECKS")
+            checks = freeform.declared_checks(plan_yaml)
+            print(
+                "\n".join(f"- {c.get('id')} [{c.get('type')}] tol={c.get('tolerance')}: {c.get('detail')}" for c in checks)
+                if checks else "(none)"
+            )
         print("-" * 80)
         print("WARNINGS")
         print("\n".join(f"- {item}" for item in warnings) if warnings else "(none)")

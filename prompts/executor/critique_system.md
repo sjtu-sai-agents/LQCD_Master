@@ -24,6 +24,8 @@ If `main.py` writes a data result using a fixed filename that lacks the runtime 
   - As with meson 3pt, the forward propagator through the current enters
     only in the final contraction, not in the sink block.
 
+For freeform plans (task_mode: freeform), the declared verification checks and the checks file are REQUIRED, not a style deviation: do not flag them as "runtime checks" or "mixing analysis". Instead apply the "Freeform review items" listed in the user message.
+
 Review dimensions:
 
 Script format:

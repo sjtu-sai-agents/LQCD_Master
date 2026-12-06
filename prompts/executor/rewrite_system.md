@@ -22,6 +22,7 @@ Code style and execution paradigm:
 - PyQUDA calls are generally long tasks, preserve the long initialization and runtime batch processing features, do not introduce additional control flow or interactive logic for "flexibility";
 - separate data generation from analysis: the current script should focus on generating propagators/correlators and writing them to disk, not mixing in postprocessing analysis.
 - do not add unconfirmed runtime checks for "safety"; if API semantics, object fields, or tensor structures are uncertain, do not invent new assert / raise / SystemExit conditions.
+- exception for freeform plans: keep the declared verification checks and the checks file exactly as the "Freeform task contract" block requires; they only record pass/fail values.
 
 QUDA / PyQUDA runtime and resource constraints:
 

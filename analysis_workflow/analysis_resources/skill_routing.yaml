@@ -1,0 +1,44 @@
+# Analysis workflow 专用 skill 路由配置
+#
+# 独立于 Measurement 的 configs/skills.yaml（后者归 Measurement 所有，
+# 不可改动）。本文件仅覆盖 Analysis workflow 的 planner / executor /
+# paper_writer 三阶段，复用 utils/skill_utils.SkillRouter 的
+# registry + config_path 解耦设计，无需新子类。
+
+# 默认候选 skill 池。candidate_skills() 以此为起点，再叠加
+# stage_forced_skills 的强制项。
+enabled_skills:
+  - lqcd-2pt-analysis
+
+disabled_skills: []
+
+# 按 stage 强制注入的 skill。key 必须与各 agent 传给
+# _run_stage(stage=...) 的实际 stage 字符串对齐。
+#
+# 实际 stage 名（从三个 agent 文件提取）：
+#   - AnalysisPlannerAgent : solve / critique / rewrite
+#   - AnalysisExecutorAgent: generate / critique / rewrite
+#   - PaperWriterAgent     : write / critique / rewrite
+#
+# 注意：这些 stage 名不含 planner*/executor* 前缀，故 _stage_group()
+# （planner*→planner，executor*→executor，其余原样）会原样返回
+# stage 串；因此这里必须按「实际 stage 名」逐一写出 key。
+# critique / rewrite 三个 agent 共用，只需一条即可全覆盖。
+stage_forced_skills:
+  solve: [lqcd-2pt-analysis]
+  critique: [lqcd-2pt-analysis]
+  rewrite: [lqcd-2pt-analysis]
+  generate: [lqcd-2pt-analysis]
+  write: [lqcd-2pt-analysis]
+
+# 各 skill 启用时附加的工具（叠加在 fallback_tools 之后）。
+#
+# 注意：不要给 analysis 阶段暴露任何外部工具。这些阶段是确定性的物理计算
+# 与结果撰写，数据全部来自本地 data_profile，无需（也不应）联网搜索或任意
+# 代码执行：
+#   - `execute`（任意 Python）会被 LLM 当交互式 REPL 重复探测环境/重算统计量；
+#   - `web_search`/`web_parse` 在上游（如 Serper）返回 400/超时时会卡死整个
+#     run（LLM 反复重试，主循环 8 轮 × 每次 20s 超时 → 20+ 分钟无产出）；
+# 脚本执行与静态检查由 executor 阶段外的确定性代码完成。
+skill_tools:
+  lqcd-2pt-analysis: []

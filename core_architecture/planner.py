@@ -7,6 +7,7 @@ from typing import Any
 import json
 import yaml
 
+from utils import freeform
 from utils.config_utils import build_prompt_ensemble_yaml, load_yaml_mapping, resolve_submit_config_presets
 from utils.io_utils import extract_json_from_text, write_json, write_text
 from utils.prompt_loader import PromptLoader
@@ -108,6 +109,7 @@ class PlannerAgent:
         )
 
         output = self._to_planner_output(self.rewrite_payload, fallback=self.solve_payload)
+        output = self._enforce_freeform_contract(task, output)
         self._persist_final(output)
         return output
 
@@ -140,8 +142,56 @@ class PlannerAgent:
             "citations": current.get("citations", []),
         })
         self.rewrite_payload = rewritten_payload
+        output = self._enforce_freeform_contract(task, output)
         self._persist_final(output)
         return output
+
+    def _enforce_freeform_contract(self, task: str, output: dict[str, Any]) -> dict[str, Any]:
+        """Validate a freeform plan; give the rewrite stage one chance to fix contract violations."""
+        plan_yaml = str(output.get("plan_yaml", ""))
+        if not freeform.is_freeform(plan_yaml):
+            return output
+
+        validation = freeform.validate_freeform_plan(plan_yaml)
+        if validation["errors"]:
+            print(f"[Planner] [freeform] {len(validation['errors'])} contract violation(s); one rewrite to fix them")
+            feedback = "Freeform contract violations (fix all of them):\n" + "\n".join(
+                f"- {item}" for item in validation["errors"]
+            )
+            fixed_payload = self._run_stage(
+                stage="rewrite_freeform_contract",
+                build_messages=lambda: self._build_stage_user_message(
+                    stage="planner_rewrite",
+                    payload={
+                        "task": task,
+                        "solve_payload": {
+                            "plan_yaml": plan_yaml,
+                            "summary_md": output.get("summary_md", ""),
+                            "citations": output.get("citations", []),
+                        },
+                        "critique_payload": {"issues": validation["errors"]},
+                        "fixed_facts_yaml": self.fixed_facts_yaml,
+                        "feedback": feedback,
+                    },
+                    task=task,
+                ),
+                task=task,
+            )
+            fixed = self._to_planner_output(fixed_payload, fallback=output)
+            fixed_validation = freeform.validate_freeform_plan(str(fixed.get("plan_yaml", "")))
+            if len(fixed_validation["errors"]) <= len(validation["errors"]):
+                output, validation = fixed, fixed_validation
+
+        output["freeform_validation"] = validation
+        status = "ok" if not validation["errors"] else f"{len(validation['errors'])} unresolved error(s)"
+        print(f"[Planner] [freeform] contract check: {status}, {len(validation['warnings'])} warning(s)")
+        return output
+
+    def _freeform_guide(self) -> str:
+        ensemble_cfg = self.raw_submit_config.get("ensemble", {}) or {}
+        cfg_nums = ensemble_cfg.get("cfg_num") or []
+        cfg = str(cfg_nums[0]).strip() if isinstance(cfg_nums, list) and cfg_nums else ""
+        return freeform.render_planner_guide(str(ensemble_cfg.get("preset", "")).strip(), cfg)
 
     def _persist_final(self, output: dict[str, Any]) -> None:
         write_text(self.planner_dir / "plan.yaml", str(output.get("plan_yaml", "")))
@@ -292,17 +342,27 @@ class PlannerAgent:
                 "Ensemble information (must be written into the `ensemble:` section of `plan_yaml` using these values directly where applicable):\n"
                 f"{payload.get('fixed_facts_yaml') or '(none)'}\n\n"
                 "Plan template (the ensemble block is intentionally omitted here; you must insert it from the provided ensemble information):\n"
-                f"{self.prompt_loader.load('planner/plan_template.yaml')}\n"
+                f"{self.prompt_loader.load('planner/plan_template.yaml')}\n\n"
+                f"{self._freeform_guide()}\n"
             )
         if stage == "planner_critique":
+            solve_payload = payload.get("solve_payload", {}) or {}
+            guide = ""
+            if freeform.is_freeform(str(solve_payload.get("plan_yaml", ""))):
+                guide = f"\n{self._freeform_guide()}\n"
             return (
                 f"{self.prompt_loader.load('planner/critique_user.md')}\n\n"
                 f"Original task:\n{payload.get('task', '')}\n\n"
                 "Solve-stage output:\n"
-                f"{json.dumps(payload.get('solve_payload', {}), ensure_ascii=False, indent=2)}\n"
+                f"{json.dumps(solve_payload, ensure_ascii=False, indent=2)}\n"
+                f"{guide}"
             )
         if stage == "planner_rewrite":
             feedback = str(payload.get("feedback") or "").strip()
+            previous_plan = str((payload.get("solve_payload", {}) or {}).get("plan_yaml", ""))
+            critique_text = json.dumps(payload.get("critique_payload", {}), ensure_ascii=False).lower()
+            needs_guide = freeform.is_freeform(previous_plan) or "freeform" in critique_text or "freeform" in feedback.lower()
+            guide = f"\n{self._freeform_guide()}\n" if needs_guide else ""
             feedback_block = f"\nUser feedback:\n{feedback}\n" if feedback else ""
             return (
                 f"{self.prompt_loader.load('planner/rewrite_user.md')}\n\n"
@@ -316,6 +376,7 @@ class PlannerAgent:
                 f"{payload.get('fixed_facts_yaml') or '(none)'}\n\n"
                 "Plan template (the ensemble block is intentionally omitted here; you must keep or restore it from the provided ensemble information):\n"
                 f"{self.prompt_loader.load('planner/plan_template.yaml')}\n"
+                f"{guide}"
             )
         raise ValueError(f"unknown planner stage: {stage}")
 

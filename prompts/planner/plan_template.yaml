@@ -3,7 +3,7 @@ task:
   description: <task_description>
   # task_mode: standard（默认，标准 hadrons/propagators/correlators 结构）
   #          freeform（适用于不含标准链条的 LQCD 任务，如拓扑荷、Polyakov 圈等）
-  #          当 task_mode=freeform 时，请使用 freeform_plan 描述完整物理方案
+  #          当 task_mode=freeform 时，请按文末结构填写 freeform_plan
   task_mode: standard | freeform
 
 physics:
@@ -59,7 +59,35 @@ output:
 
 extras: []
 
-# 【freeform 模式】仅当 task_mode=freeform 时启用
-# 用自由文本描述完整物理目标、计算步骤、数据输出
-freeform_plan: |
-  <物理目标、观测量、计算步骤等自由描述>
+# 【freeform 模式】仅当 task_mode=freeform 时填写；standard 模式下删除整个 freeform_plan 段
+# freeform 模式下 physics/measurement 段保持最小（可留空列表），完整方案写在这里
+freeform_plan:
+  goal: <一句话物理目标>
+  steps:                       # 按执行顺序列出计算步骤
+    - id: s1
+      action: <这一步做什么，例如：读 Coulomb 规范固定组态并做 stout 涂抹>
+      status: known            # known：skill/参考代码里已有现成写法；new：没有先例，需要验证或探索
+      api_hint: <可选：预计使用的 PyQUDA 函数>
+    - id: s2
+      action: <新步骤>
+      status: new
+      open_questions:          # status=new 时列出不确定的地方
+        - <例如：covDev 的方向编号 4/5/6 是否表示负方向？>
+  output:
+    file_pattern: <必须包含 {cfg}，例如 result_cfg_{cfg}.txt>
+    columns: <每列含义，例如 "dir z t re im">
+    shape: <可选：行数或维度说明>
+  checks:                      # 只能从验证菜单中选，1-4 项，必须包含 sanity
+    - id: c1
+      type: sanity
+      covers: [s1, s2]
+      detail: <检查内容>
+    - id: c2
+      type: reduce_to_known    # sanity | reduce_to_known | symmetry | trivial_gauge
+      covers: [s2]
+      detail: <哪个特例应退化为哪个已知结果>
+      reference: <参考目录中的文件路径，或 in_run:<本次运行中的另一个量>>
+      tolerance: 1.0e-8        # 除 sanity 外必填
+  probes: []                   # 可选，0-3 个；形如 {id: p1, question: <要确认的问题>, method: <在小作业里怎么确认>}
+  assumptions:
+    - <明确写出的假设>
