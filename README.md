@@ -177,6 +177,19 @@ Controls which domain-knowledge modules are injected at each pipeline stage. Fiv
 
 ---
 
+## Codex Plugin
+
+A self-contained OpenAI Codex plugin (`plugins/lqcd-master/`, registered via `.agents/plugins/marketplace.json`) is also included alongside the standalone pipeline:
+
+```bash
+codex plugin marketplace add /path/to/LQCD_Master
+codex plugin add lqcd-master@lqcd-master-marketplace
+```
+
+See [`plugins/lqcd-master/README.md`](plugins/lqcd-master/README.md) for skills, MCP tools, and usage details, and [`experiments/Codex_Plugin_GPT_6.2_Astra_high/summary.md`](experiments/Codex_Plugin_GPT_6.2_Astra_high/summary.md) for the offline benchmark run.
+
+---
+
 ## License
 
 MIT — see [LICENSE](LICENSE) for details.

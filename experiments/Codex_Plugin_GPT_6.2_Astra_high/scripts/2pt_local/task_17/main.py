@@ -1,0 +1,73 @@
+# Run: mpirun -n 4 python3 main.py ~/.cache 10000
+import gc
+import sys
+
+import cupy as cp
+import numpy as np
+from opt_einsum import contract
+from pyquda_utils import core, gamma, io, source
+
+resource_path = sys.argv[1]
+cfg_num = int(sys.argv[2]) if len(sys.argv) > 2 else 10000
+cfg_path = (
+    "/public/share/weiwang/clqcd/beta6.20_mu-0.2770_ms-0.2400_L24x72/"
+    f"Configurations/Original/beta6.20_mu-0.2770_ms-0.2400_L24x72_cfg_{cfg_num}.lime"
+)
+latt_size = [24, 24, 24, 72]
+grid_size = [1, 1, 1, 4]
+source_position = [0, 0, 0, 0]
+m_s, m_c = -0.2356, 0.4159
+tol_s, tol_c = 1.0e-10, 1.0e-14
+xi_0 = 1.0
+csw = 1.160920226
+maxiter = 10000
+multigrid = [[6, 6, 6, 3], [4, 4, 4, 6]]
+
+core.init(grid_size, latt_size, backend="cupy", resource_path=resource_path)
+latt_info = core.LatticeInfo(latt_size, t_boundary=-1, anisotropy=1.0)
+gauge_raw = io.readChromaQIOGauge(cfg_path)
+gauge_raw.toDevice()
+gauge_stout = gauge_raw.copy()
+del gauge_raw
+gauge_stout.stoutSmear(1, 0.125, 4)
+
+pt_src = source.source12(latt_info, "point", source_position)
+dirac_s = core.getDirac(latt_info, m_s, tol_s, maxiter, xi_0, csw, csw, multigrid)
+with dirac_s.useGauge(gauge_stout):
+    prop_s = core.invertPropagator(dirac_s, pt_src)
+del dirac_s
+
+dirac_c = core.getDirac(latt_info, m_c, tol_c, maxiter, xi_0, csw, csw, multigrid)
+with dirac_c.useGauge(gauge_stout):
+    prop_c = core.invertPropagator(dirac_c, pt_src)
+del dirac_c, pt_src, gauge_stout
+
+# Baryon 2pt: eps_{abc} (s^T Cg1 s) (I4 c), projector=P_plus
+
+epsilon = cp.zeros((3, 3, 3), dtype=cp.complex128)
+epsilon[0, 1, 2] = epsilon[1, 2, 0] = epsilon[2, 0, 1] = 1.0
+epsilon[2, 1, 0] = epsilon[1, 0, 2] = epsilon[0, 2, 1] = -1.0
+
+I4 = cp.eye(4, dtype=cp.complex128)
+Gt = cp.asarray(gamma.gamma(8), dtype=cp.complex128)
+Tmat = 0.5 * (I4 + Gt)  # P_plus
+Cg1 = cp.asarray(gamma.gamma(11), dtype=cp.complex128)  # = C @ Gx = Gx @ C
+
+c2_local = (
+    - contract('AB, abc, CD, def, EF, wtzyxFEfc, wtzyxDBeb, wtzyxCAda -> t', Cg1, epsilon, Cg1, epsilon, Tmat, prop_c.data, prop_s.data, prop_s.data)
+    + contract('AB, abc, CD, def, EF, wtzyxFEfc, wtzyxDAea, wtzyxCBdb -> t', Cg1, epsilon, Cg1, epsilon, Tmat, prop_c.data, prop_s.data, prop_s.data)
+)
+
+C_t = core.gatherLattice(c2_local.get(), [0, -1, -1, -1])
+if core.getMPIRank() == 0:
+    C_t = np.asarray(C_t).reshape(latt_size[3])
+    t = np.arange(latt_size[3])
+    np.savetxt(
+        f"omega_c0_2pt_{cfg_num}.txt",
+        np.column_stack((t, C_t.real, C_t.imag)),
+        fmt=["%d", "%.16e", "%.16e"],
+    )
+
+del prop_s, prop_c, c2_local
+gc.collect()
+cp.get_default_memory_pool().free_all_blocks()
